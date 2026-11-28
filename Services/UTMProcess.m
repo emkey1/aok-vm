@@ -22,6 +22,22 @@
 #import <pthread.h>
 #import <TargetConditionals.h>
 
+// QEMU stops by calling exit(), which runs every atexit handler registered
+// after ours (the one in -startDylibThread: that ends the QEMU thread) before
+// ours. OpenSSL 1.1 registers OPENSSL_cleanup with atexit the first time it
+// is used, normally when the display client connects to a machine that has
+// just started, so a machine that stopped within seconds of starting tore
+// OpenSSL down under the connecting client (-[CSConnection connect] crashed
+// on a destroyed lock). Initialised here first with OPENSSL_INIT_NO_ATEXIT,
+// it registers nothing. Looked up at run time: not every target links it.
+__attribute__((constructor))
+static void initOpenSSLWithoutAtexit(void) {
+    int (*init)(uint64_t, const void *) = dlsym(RTLD_DEFAULT, "OPENSSL_init_crypto");
+    if (init) {
+        init(0x00080000L /* OPENSSL_INIT_NO_ATEXIT */, NULL);
+    }
+}
+
 extern NSString *const kUTMErrorDomain;
 
 @interface UTMProcess ()
