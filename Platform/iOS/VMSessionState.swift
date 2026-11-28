@@ -562,9 +562,29 @@ extension VMSessionState {
          * hour old, its disk too. So the VM is paused before it is saved and stays paused until the app comes
          * back; and with Run in Background on, when it is meant to run on, it is not saved at all (ended, it
          * starts again as after a power cut, with its disk as it last wrote it).
+         *
+         * Unless it is to run on, the VM is paused whether or not it is saved: iOS freezes the app in the
+         * background, and a VM left running keeps its clock running through the freeze (QEMU's virtual clock
+         * is the host's while the VM runs). Thawed, the guest sees that time pass at once, and a guest that
+         * was timing a wait panics: Mac OS X on two CPUs, waiting for the other CPU in fpu_switch, stopped with
+         * "System Failure: cpu=1; code=0000000A (Lock timeout)" as the app came back. A paused VM's clock
+         * stops.
          */
         if shouldAutosaveBackground && vmState == .started && shouldRunInBackground {
             logger.info("Not saving a snapshot: the VM runs on in the background")
+        } else if vmState == .started && !shouldRunInBackground && !shouldAutosaveBackground {
+            logger.info("Pausing for the background")
+            Task {
+                do {
+                    try await vm.pause()
+                    self.isPausedForBackground = true
+                } catch {
+                    logger.error("error pausing: \(error)")
+                }
+                if !self.isInBackground {
+                    self.resumeAfterBackground()
+                }
+            }
         } else if shouldAutosaveBackground && vmState == .started {
             logger.info("Pausing and saving snapshot")
             var task: UIBackgroundTaskIdentifier = .invalid
