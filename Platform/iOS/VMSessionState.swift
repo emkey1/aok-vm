@@ -83,6 +83,13 @@ import SwiftUI
 
     private var hasAutosave: Bool = false
 
+    /// AOK VM: the app is in the background (between didEnterBackground and didEnterForeground).
+    private var isInBackground: Bool = false
+
+    /// AOK VM: the VM was paused to be saved as the app went to the background, and is to be resumed when it
+    /// comes back.
+    private var isPausedForBackground: Bool = false
+
     private var backgroundTask: UIBackgroundTaskIdentifier?
 
     init(for vm: any UTMSpiceVirtualMachine) {
@@ -547,8 +554,19 @@ extension VMSessionState {
     func didEnterBackground() {
         #if !os(visionOS)
         logger.info("Entering background")
-        if shouldAutosaveBackground && vmState == .started {
-            logger.info("Saving snapshot")
+        isInBackground = true
+        /*
+         * AOK VM: a saved state is restored with the disk as it was when it was saved (QEMU's snapshot holds
+         * both), so a VM that ran on after the save would, restored, lose all it wrote since: upstream saved
+         * and let the VM run on, and a VM that ran an hour in the background and was then ended came back an
+         * hour old, its disk too. So the VM is paused before it is saved and stays paused until the app comes
+         * back; and with Run in Background on, when it is meant to run on, it is not saved at all (ended, it
+         * starts again as after a power cut, with its disk as it last wrote it).
+         */
+        if shouldAutosaveBackground && vmState == .started && shouldRunInBackground {
+            logger.info("Not saving a snapshot: the VM runs on in the background")
+        } else if shouldAutosaveBackground && vmState == .started {
+            logger.info("Pausing and saving snapshot")
             var task: UIBackgroundTaskIdentifier = .invalid
             task = UIApplication.shared.beginBackgroundTask {
                 logger.info("Save snapshot task end")
@@ -557,11 +575,17 @@ extension VMSessionState {
             }
             Task {
                 do {
+                    try await vm.pause()
+                    self.isPausedForBackground = true
                     try await vm.saveSnapshot(name: nil)
                     self.hasAutosave = true
                     logger.info("Save snapshot complete")
                 } catch {
                     logger.error("error saving snapshot: \(error)")
+                }
+                // back already, while it was being saved
+                if !self.isInBackground {
+                    self.resumeAfterBackground()
                 }
                 UIApplication.shared.endBackgroundTask(task)
                 task = .invalid
@@ -581,7 +605,13 @@ extension VMSessionState {
     func didEnterForeground() {
         #if !os(visionOS)
         logger.info("Entering foreground!")
-        if (hasAutosave && vmState == .started) {
+        isInBackground = false
+        if isPausedForBackground {
+            // (a save still going on resumes the VM itself when it ends)
+            if vmState == .paused {
+                resumeAfterBackground()
+            }
+        } else if (hasAutosave && vmState == .started) {
             logger.info("Deleting snapshot")
             vm.requestVmDeleteState()
         }
@@ -593,6 +623,18 @@ extension VMSessionState {
         }
         #endif
         #endif
+    }
+
+    /// AOK VM: the VM paused for the background runs again, and the state saved then, which it now runs past,
+    /// is deleted (requestVmResume does both).
+    private func resumeAfterBackground() {
+        guard isPausedForBackground else {
+            return
+        }
+        logger.info("Resuming after the background, and deleting the snapshot")
+        isPausedForBackground = false
+        hasAutosave = false
+        vm.requestVmResume()
     }
 
     private func showBackgroundExpireNotification() {
