@@ -44,3 +44,27 @@ kept pages in all their contexts, and it waits for them as for the global flush.
 one-CPU gates again (ctxtest four ways, transcripts, vectest), and the control, the pages never sent: Tiger
 stopped at the Apple logo with one CPU at 0x000af534 for two minutes. On the A9 before it (two CPUs, engine
 58c886455a, where two CPUs still took the global flush): 300 fork+exec 32 s; par.sh 67 / 153 / 264 s.
+
+## On the Air: context copies, lmw/stmw, dcbz (engine f6eb83651c, 1fc7a15bf5, 2026-11-29)
+
+MBP5 was out; the user's Air (Apple M5) ran these, from `~/aok-vm-bench` with the A9's Tiger disk
+(`~/aok-vm-work/a9/tiger.qcow2`) as the base, the repo's `osx-run.sh` taught build directories
+(`build-tl`, `build-old`), and dtc, keycodemapdb and berkeley-soft/testfloat fetched from GitHub mirrors (GitLab
+was unreachable from the travel network). `selfprof.py SAMPLE [N]`: the vCPU thread's own samples per function.
+Xbench's CPU tests end within 15 s of Start now: sample from 1 s (`SAMPLE_AT=1`), and `XB_WAITS=10`, since Tiger's
+screensaver keeps the result picture moving afterwards (one run waited two hours on it).
+
+| vCPU share, Xbench under Tiger | before | after |
+|---|---|---|
+| memmove in tlb_context_switch (CPU tests) | 3.6% | ~0 |
+| tlb_flush_page_locked (UI tests) | 2.4% | 0.3% |
+| helper_lmw/stmw and their probes (CPU tests) | ~3% | gone |
+| helper_dcbz, its probe and memset (CPU tests) | ~8% | aok_gadget_ppc_dcbz 1.2% |
+
+`p6.sh`, one machine at a time in turn: CPU/thread/memory 62.48, 60.08 (new) against 57.28, 54.09 (b0b45c889e);
+Quartz/UI 18.21 against 16.87, 17.49 (a first new run read 11.51, Quartz 22.43 against 35-39 in the others: the
+Air busy). ctxtest gained T9 (the victim TLB across a switch to a VSID never used; run first, while one can be
+had) and T10 (dcbz: the line, its neighbours, the reservation); its result block is 44 words now.
+
+What is left in the profile (UI tests): aok_ppc_lookup_pc 1.9%, the jump-cache clearing of the page-wise tlbie
+(OUTLINED_FUNCTION_23 1.5%) and its loop over contexts (1.6%), cpu_tb_exec 0.8%, BQL waits 0.6%.
