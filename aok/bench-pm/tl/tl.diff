@@ -1,0 +1,194 @@
+commit 58c886455a99ff602abe40e177d8b6406c00f87e
+Author: Mike Miller <emkey1@oneopa.com>
+Date:   Sun Nov 29 08:04:42 2026 +0000
+
+    target/ppc: aok: tlbie flushes its page in every TLB context
+    
+    QEMU's tlbie on a 32-bit hash MMU asks for the whole TLB to be flushed at
+    the next sync, and that flush discarded every address space's TLB set
+    aside by tlb_context_switch(). Mac OS X issues one for each mapping it
+    changes. With one CPU the gadget's tlbie now flushes the page at once in
+    the 16 segments, in the TLB in use and in every context set aside
+    (tlb_flush_page_all_contexts(): up to 128 pages recorded per context,
+    applied when it is switched back to). Two CPUs keep the global flush;
+    QEMU_AOK_TLBIE_GLOBAL gives it back on one.
+    
+    Under Tiger, Xbench Quartz/UI: contexts discarded 51k -> 7k, switches
+    that found nothing 154k -> 64k; Xbench scores within noise; 300 fork+exec
+    over ssh 4.6, 4.8 s against 5.8, 6.0 s (interleaved). ctxtest passes
+    four ways and fails at T2 with either half of the change taken out; the
+    kit's transcripts, vectest, avstress identical; Mac OS 9 boots.
+    
+    Assisted-by: Claude:claude-opus-5-5
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/accel/tcg/cputlb.c b/accel/tcg/cputlb.c
+index 5ec1d37f76..281ee5ca14 100644
+--- a/accel/tcg/cputlb.c
++++ b/accel/tcg/cputlb.c
+@@ -366,6 +366,10 @@ void tlb_init(CPUState *cpu)
+  * when it is next put to use, and not read before.
+  */
+ #define TLB_CONTEXTS 8
++/* Pages flushed while a context was set aside, flushed from it when it comes back */
++#define TLB_CONTEXT_PENDING 128
++
++static void tlb_flush_page_locked(CPUState *cpu, int midx, vaddr page);
+ 
+ typedef struct CPUTLBContext {
+     bool allocated;             /* the tables and the jump cache exist */
+@@ -376,6 +380,8 @@ typedef struct CPUTLBContext {
+     CPUTLBDesc d[NB_MMU_MODES];
+     CPUTLBDescFast f[NB_MMU_MODES];
+     CPUJumpCache *jc;
++    unsigned npend;
++    vaddr pend[TLB_CONTEXT_PENDING];
+ } CPUTLBContext;
+ 
+ typedef struct CPUTLBContexts {
+@@ -421,6 +427,36 @@ static void tlb_contexts_drop_locked(CPUState *cpu)
+     tlb_context_stats[2] += any;
+ }
+ 
++void tlb_flush_page_all_contexts(CPUState *cpu, vaddr addr)
++{
++    CPUTLBContexts *cs = cpu->tlb_contexts;
++
++    assert_cpu_is_self(cpu);
++    addr &= TARGET_PAGE_MASK;
++
++    qemu_spin_lock(&cpu->neg.tlb.c.lock);
++    for (int i = 0; i < NB_MMU_MODES; i++) {
++        tlb_flush_page_locked(cpu, i, addr);
++    }
++    for (int k = 0; cs && k < TLB_CONTEXTS; k++) {
++        CPUTLBContext *c = &cs->c[k];
++
++        if (k == cs->cur || !c->valid) {
++            continue;
++        }
++        if (c->npend == TLB_CONTEXT_PENDING) {
++            /* Too many: flushed whole when next put to use. */
++            c->valid = false;
++            continue;
++        }
++        c->pend[c->npend++] = addr;
++    }
++    qemu_spin_unlock(&cpu->neg.tlb.c.lock);
++
++    tb_jmp_cache_clear_page(cpu, addr - TARGET_PAGE_SIZE);
++    tb_jmp_cache_clear_page(cpu, addr);
++}
++
+ void tlb_contexts_drop(CPUState *cpu)
+ {
+     if (cpu->tlb_contexts) {
+@@ -462,6 +498,7 @@ bool tlb_context_switch(CPUState *cpu, const void *old_key,
+     memcpy(from->key, old_key, len);
+     from->used = ++cs->clock;
+     from->valid = true;
++    from->npend = 0;
+ 
+     /*
+      * ... for the one with the new key; or else one to start empty: one
+@@ -503,6 +540,18 @@ bool tlb_context_switch(CPUState *cpu, const void *old_key,
+     qatomic_set(&cpu->tb_jmp_cache, to->jc);
+     cs->cur = to - cs->c;
+ 
++    /* What tlb_flush_page_all_contexts() flushed while it was set aside. */
++    if (found) {
++        for (unsigned j = 0; j < to->npend; j++) {
++            for (int i = 0; i < NB_MMU_MODES; i++) {
++                tlb_flush_page_locked(cpu, i, to->pend[j]);
++            }
++            tb_jmp_cache_clear_page(cpu, to->pend[j] - TARGET_PAGE_SIZE);
++            tb_jmp_cache_clear_page(cpu, to->pend[j]);
++        }
++    }
++    to->npend = 0;
++
+     if (!found && !fresh) {
+         /* It holds what it was discarded with, or lost its turn with. */
+         for (MMUIdxMap work = cpu->neg.tlb.c.dirty; work; work &= work - 1) {
+diff --git a/include/exec/cputlb.h b/include/exec/cputlb.h
+index e4d1ce4643..91fe7b562c 100644
+--- a/include/exec/cputlb.h
++++ b/include/exec/cputlb.h
+@@ -141,6 +141,18 @@ void tlb_flush_page_all_cpus_synced(CPUState *src, vaddr addr);
+ bool tlb_context_switch(CPUState *cpu, const void *old_key,
+                         const void *new_key, size_t len);
+ 
++/**
++ * tlb_flush_page_all_contexts:
++ * @cpu: CPU whose TLB to flush; the caller is its thread
++ * @addr: virtual address of the page to flush
++ *
++ * Flush @addr, in every MMU mode, from the TLB in use and from every context
++ * set aside by tlb_context_switch(), which keep their other contents (a
++ * context gets the flush when it is next switched to). tlb_flush_page()
++ * would discard the contexts. This CPU only.
++ */
++void tlb_flush_page_all_contexts(CPUState *cpu, vaddr addr);
++
+ /**
+  * tlb_contexts_drop:
+  * @cpu: CPU whose contexts set aside to discard
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index 4415a19cb0..8e8b390142 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -18,6 +18,7 @@
+ #include "helper_regs.h"
+ #include "spr_common.h"
+ #include "exec/helper-proto.h"
++#include "exec/cputlb.h"
+ #include "exec/target_page.h"
+ #include "exec/translation-block.h"
+ #include "accel/tcg/aok.h"
+@@ -160,11 +161,14 @@ static AokPairSet ppc_pairs = { ppc_pair_list, ARRAY_SIZE(ppc_pair_list) };
+ static bool ppc_pairs_on;
+ /* QEMU_AOK_NO_ALTIVEC: AltiVec's own opcode and lvsl, lvsr and the element loads and stores are TCG's again */
+ static bool ppc_altivec_on;
++/* QEMU_AOK_TLBIE_GLOBAL: tlbie flushes the whole TLB at the next sync, as before (aok_ppc_tlbie()) */
++static bool ppc_tlbie_global;
+ 
+ static void __attribute__((constructor)) ppc_pairs_init(void)
+ {
+     ppc_pairs_on = !getenv("QEMU_AOK_NO_PAIRS");
+     ppc_altivec_on = !getenv("QEMU_AOK_NO_ALTIVEC");
++    ppc_tlbie_global = getenv("QEMU_AOK_TLBIE_GLOBAL");
+     ppc_pairs.forward = !getenv("QEMU_AOK_NO_FWD");
+     aok_pair_set_init(&ppc_pairs);
+ }
+@@ -854,9 +858,30 @@ static void aok_ppc_mtdec(CPUPPCState *env, uint64_t pc, uint64_t insn)
+     helper_store_decr(env, env->gpr[(insn >> 21) & 31]);
+ }
+ 
+-/* tlbie: QEMU's helper, and the flush it asks of the next sync or isync, as do_tlbie() generates */
++/*
++ * tlbie: QEMU's helper, and the flush it asks of the next sync or isync, as
++ * do_tlbie() generates. That flush is of the whole TLB, and discards every
++ * address space's TLB set aside (tlb_context_switch()): Mac OS X issues a
++ * tlbie for each mapping it changes, and its window server's address spaces
++ * then started cold after nearly every one. With one CPU, on a 32-bit hash
++ * MMU, the page is flushed at once instead, as the architecture asks: its
++ * entries for every VSID, so at the page's offset in each of the 16
++ * segments, in each address space set aside too. Sooner than the sync is
++ * no harm: an entry gone is fetched again. Two CPUs keep the global flush.
++ */
+ static void aok_ppc_tlbie(CPUPPCState *env, uint64_t pc, uint64_t insn)
+ {
++    CPUState *cs = env_cpu(env);
++
++    if (env->mmu_model == POWERPC_MMU_32B && cs == first_cpu &&
++        !CPU_NEXT(cs) && !ppc_tlbie_global) {
++        target_ulong off = env->gpr[(insn >> 11) & 31] & 0x0ffff000;
++
++        for (target_ulong seg = 0; seg < 16; seg++) {
++            tlb_flush_page_all_contexts(cs, (seg << 28) | off);
++        }
++        return;
++    }
+     helper_tlbie(env, env->gpr[(insn >> 11) & 31]);
+     env->tlb_need_flush |= TLB_NEED_GLOBAL_FLUSH;
+ }
