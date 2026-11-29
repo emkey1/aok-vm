@@ -34,3 +34,13 @@ tlbie: side by side is noise here, `tl-ab2.sh` runs one at a time.
 What the UI sample still shows, for a next look: `__psynch_mutexwait` (2%, the BQL from MMIO), `probe_access`,
 `mmu_lookup1`, `tlb_set_page_full`, `ppc_hash32_xlate` (TLB refills, about 4%), `helper_stmw` (stmw by helper),
 `_platform_memmove`. Two CPUs still take the global flush.
+
+## Two CPUs (engine b0b45c889e, 2026-11-29)
+
+The CPU that issues the `tlbie` flushes the page at once and keeps it; at its next sync the other CPUs flush the
+kept pages in all their contexts, and it waits for them as for the global flush. `fx2.sh`: Tiger on two CPUs,
+300 fork+exec 4.1, 4.1 s against 4.7, 4.7 s (old: `QEMU_AOK_TLBIE_GLOBAL=1`, interleaved); fpmig 300 s, 0 wrong;
+6 minutes of fork/exec on both CPUs with MD5s of six system files read again, 90 rounds, 0 wrong. `ctl2.sh`: the
+one-CPU gates again (ctxtest four ways, transcripts, vectest), and the control, the pages never sent: Tiger
+stopped at the Apple logo with one CPU at 0x000af534 for two minutes. On the A9 before it (two CPUs, engine
+58c886455a, where two CPUs still took the global flush): 300 fork+exec 32 s; par.sh 67 / 153 / 264 s.
