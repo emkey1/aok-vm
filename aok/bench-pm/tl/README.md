@@ -69,7 +69,7 @@ had) and T10 (dcbz: the line, its neighbours, the reservation); its result block
 What is left in the profile (UI tests): aok_ppc_lookup_pc 1.9%, the jump-cache clearing of the page-wise tlbie
 (OUTLINED_FUNCTION_23 1.5%) and its loop over contexts (1.6%), cpu_tb_exec 0.8%, BQL waits 0.6%.
 
-## A tlbie's flush kept as one run (engine 7th commit of the day, after 1fc7a15bf5)
+## A tlbie's flush kept as one run (engine 266cc522cf)
 
 `p7.sh`: switches that found nothing 55,828 -> 42,574, tables flushed to grow 6,072 -> 4,941 over the UI tests.
 Its Xbench times are not usable: another session's suite (ish processes, load 4-7) was running on the Air, and
