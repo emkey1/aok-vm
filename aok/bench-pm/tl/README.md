@@ -111,3 +111,9 @@ too): something on m6 (audiomxd at 73% and configd at 41% the whole time). Over 
 b0b45c889e 485 (11 runs), 1fc7a15bf5 455 (15). f6eb83651c is between and bimodal. `m6-mw.sh` with `mw.diff` (a
 measuring switch, not committed: QEMU_AOK_PPC_MW=0 puts lmw and stmw back on QEMU's helpers) tests the stmw
 expansion directly, on 3566e026fd.
+
+Result, five interleaved rounds on 3566e026fd: gadgets (MW=1) 453, 478, 477, 460, 475 (median 475); helpers (MW=0)
+466, 487, 443, 462, 389 (median 462); b0b45c889e 487, 509, 474, 476, 498 (median 487). Putting lmw and stmw back on
+the helpers does not recover anything, so the stmw expansion is not the cause. The gap left is about 2.5% between
+medians, inside the spread m6 gives every engine, against the 9% the same commits gained on the CPU tests. Closed: not
+worth chasing further on this host.
