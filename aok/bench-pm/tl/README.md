@@ -75,3 +75,21 @@ What is left in the profile (UI tests): aok_ppc_lookup_pc 1.9%, the jump-cache c
 Its Xbench times are not usable: another session's suite (ish processes, load 4-7) was running on the Air, and
 both builds read 2-5 times low. Timing on the Air needs it otherwise idle. `build-old-head.sh` builds build-old
 from the engine's HEAD with the working tree's changes set aside and put back (bash: zsh does not split a list).
+
+## Timed on m6 (Apple M6 Mac mini, 2026-11-30)
+
+The A9's Tiger disk went to m6 compressed (`qemu-img convert -c`, 9.5 -> 4.0 GB, over a Tailscale relay at
+0.8 MB/s) and was expanded there. Engines built on m6 (Homebrew python3.12 for configure: the system 3.9 has no
+tomli). `m6-xb.sh`: Xbench CPU/thread/memory, one machine at a time, the three engines interleaved, one and two
+CPUs (`xb-auto.sh` passes `$XARGS` to osx-run.sh, here `-smp N`), two rounds; host load 1.7-2.4 on 12 cores.
+
+| mean of 2 | 1 CPU: CPU | thread | memory | 2 CPUs: CPU | thread | memory |
+|---|---|---|---|---|---|---|
+| b0b45c889e | 60.5 | 76.1 | 140.4 | 62.2 | 130.1 | 136.0 |
+| 1fc7a15bf5 | 67.1 | 78.6 | 156.4 | 63.6 | 140.3 | 157.3 |
+| 266cc522cf | 61.7 | 77.6 | 151.9 | 65.4 | 144.9 | 158.2 |
+
+Memory: +11% and +16% from the dcbz and stmw gadgets, steady in all eight runs. Two-CPU thread test: +8% at
+1fc7a15bf5, +3% more at 266cc522cf. The CPU-test score is too noisy to rank at two runs: single subtests swing
+(AltiVec Basic 531 against 920-1000; vecLib FFT 29.5 against 44-57). One to watch: GCD Loop on one CPU read
+519, 481 (b0b45c889e), 470, 459 (1fc7a15bf5), 464, 381 (266cc522cf), but not on two CPUs (414-450 for all).
