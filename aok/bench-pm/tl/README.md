@@ -102,3 +102,12 @@ Memory: +11% and +16% from the dcbz and stmw gadgets, steady in all eight runs. 
 `m6-gcd2.sh`, the same binary with `QEMU_AOK_CTX_PAGES`, four runs each: 418 at 2048 (428, 459, 390, 396), 461
 at 128 (478, 449, 439, 477), 468 at 512 (455, 473, 464, 479); 1fc7a15bf5 440 (461, 459, 398, 443). 3566e026fd:
 flushed whole past 512 pages. The 5% between b0b45c889e and 1fc7a15bf5 is still to be explained.
+
+### GCD Loop: which commit lost 5% (b0b45c889e..1fc7a15bf5)
+
+`m6-gcd3.sh`, four rounds: b0b45c889e 405, 485, 471, 494; f6eb83651c (dirty-mode copies) 501, 442, 493, 432;
+1fc7a15bf5 (lmw/stmw and dcbz gadgets) 446, 392, 451, 455. Runs near 390-405 come on every engine now (b0b45c889e
+too): something on m6 (audiomxd at 73% and configd at 41% the whole time). Over all the m6 runs, medians:
+b0b45c889e 485 (11 runs), 1fc7a15bf5 455 (15). f6eb83651c is between and bimodal. `m6-mw.sh` with `mw.diff` (a
+measuring switch, not committed: QEMU_AOK_PPC_MW=0 puts lmw and stmw back on QEMU's helpers) tests the stmw
+expansion directly, on 3566e026fd.

@@ -1,0 +1,36 @@
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index d83b8a0720..f9c1ba9516 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -927,6 +927,17 @@ static void aok_ppc_lmw(CPUPPCState *env, uint64_t pc, uint64_t insn)
+     helper_lmw(env, ea, rd);
+ }
+ 
++/* MEASURING ONLY: QEMU_AOK_PPC_MW=0 puts lmw and stmw back on the helpers */
++static void aok_ppc_stmw(CPUPPCState *env, uint64_t pc, uint64_t insn)
++{
++    unsigned rs = (insn >> 21) & 31, ra = (insn >> 16) & 31;
++    target_ulong ea = (ra ? env->gpr[ra] : 0) + (int16_t)insn;
++
++    aok_ppc_sync(env, pc);
++    helper_stmw(env, ea, rs);
++}
++static int aok_ppc_mw = -1;
++
+ typedef struct Ctx {
+     AokGen g;
+     uint32_t pc;            /* of the TB's first insn */
+@@ -1102,6 +1113,13 @@ static int call(Ctx *c, void (*fn)(CPUPPCState *, uint64_t, uint64_t));
+ 
+ static int multiple(Ctx *c, bool store, unsigned rt, unsigned ra, int32_t d)
+ {
++    if (aok_ppc_mw < 0) {
++        const char *e = getenv("QEMU_AOK_PPC_MW");
++        aok_ppc_mw = !(e && *e == '0');
++    }
++    if (!aok_ppc_mw) {
++        return call(c, store ? aok_ppc_stmw : aok_ppc_lmw);
++    }
+     if (!store && ra >= rt) {
+         return call(c, aok_ppc_lmw);
+     }
