@@ -93,3 +93,12 @@ Memory: +11% and +16% from the dcbz and stmw gadgets, steady in all eight runs. 
 1fc7a15bf5, +3% more at 266cc522cf. The CPU-test score is too noisy to rank at two runs: single subtests swing
 (AltiVec Basic 531 against 920-1000; vecLib FFT 29.5 against 44-57). One to watch: GCD Loop on one CPU read
 519, 481 (b0b45c889e), 470, 459 (1fc7a15bf5), 464, 381 (266cc522cf), but not on two CPUs (414-450 for all).
+
+### GCD Loop: the pages a context owes (engine 3566e026fd)
+
+`m6-gcd.sh` (`XB_MODE=cpu`: xb-auto.sh checks the CPU box alone), five runs each on one CPU: GCD Loop 486
+(466-496) at b0b45c889e, 462 (448-473) at 1fc7a15bf5, 419 (382-464) at 266cc522cf. 266cc522cf let a context owe
+128 tlbie runs, 2,048 pages, each flushed in every dirty mode with two jump-cache pages when it came back.
+`m6-gcd2.sh`, the same binary with `QEMU_AOK_CTX_PAGES`, four runs each: 418 at 2048 (428, 459, 390, 396), 461
+at 128 (478, 449, 439, 477), 468 at 512 (455, 473, 464, 479); 1fc7a15bf5 440 (461, 459, 398, 443). 3566e026fd:
+flushed whole past 512 pages. The 5% between b0b45c889e and 1fc7a15bf5 is still to be explained.
