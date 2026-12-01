@@ -1,0 +1,361 @@
+diff --git a/target/ppc/tcg/aok/gadgets.S b/target/ppc/tcg/aok/gadgets.S
+index 34381b939d..8f6132a36a 100644
+--- a/target/ppc/tcg/aok/gadgets.S
++++ b/target/ppc/tcg/aok/gadgets.S
+@@ -447,15 +447,16 @@
+  * rotation a right one (32 - SH, mod 32); [rA][rS][rB][mask] for rlwnm.
+  */
+     g_ri rlwinm
+-.gadget ppc_rlwimi
+-    ri
++/* rlwimi: rA's bits outside the mask kept (x9, rA's offset, from ri) */
++.macro op_rlwimi
+     ldr w13, [_cpu, x9]
+     ror w10, w10, w11
+     lsr x12, x11, #32
+     and w10, w10, w12
+     bic w13, w13, w12
+     orr w10, w10, w13
+-    put
++.endm
++    g_ri rlwimi
+ .gadget ppc_rlwnm
+     rr
+     ldr x12, [_ip, #24]
+@@ -2059,9 +2060,9 @@ SYM(aok_ppc_lookup_pc):
+ 7:  store_body 32, str, rev, d
+ 
+ /*
+- * General pairs (genpairs.py, from QEMU_AOK_TBCOUNT counts of the workload suite): each half is its
+- * gadget's body; the first, instead of dispatching, steps _ip on to the second's operands. A load or
+- * store half keeps its own slow path, naming its own insn.
++ * General pairs (genpairs.py, from QEMU_AOK_TBCOUNT counts of the workload suite, and a second round from
++ * Xbench's Quartz and UI tests): each half is its gadget's body; the first, instead of dispatching, steps
++ * _ip on to the second's operands. A load or store half keeps its own slow path, naming its own insn.
+  */
+ .gadget ppc_f2_lwz_d__addi
+     load_body 32, ldr, rev, , d, 0, , 1
+@@ -2406,6 +2407,226 @@ SYM(aok_ppc_lookup_pc):
+     op_rlwinm
+     str w10, [_cpu, x9]
+     gret 3
++.gadget ppc_f2_rlwimi__add
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_rlwinm__rlwimi
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_rlwimi__rlwinm
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_mullw__addi
++    rr
++    op_mullw
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_add__rlwimi
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_rlwimi__stw_d
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    store_body 32, str, rev, d, 0, , 0
++.gadget ppc_f2_addi__rlwimi
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_rlwimi__rlwimi
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_add__stw_d
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    store_body 32, str, rev, d, 0, , 0
++.gadget ppc_f2_rlwimi__addi
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_addi__mullw
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    rr
++    op_mullw
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_stw_d__rlwimi
++    store_body 32, str, rev, d, 0, , 1
++7:
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_lwz_d__b
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    leave 0
++.gadget ppc_f2_lbz_x__rlwinm
++    load_body 8, ldrb, , , x, 0, , 1
++7:
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_rlwinm__mullw
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    rr
++    op_mullw
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_addi__b
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    leave 0
++.gadget ppc_f2_mullw__rlwinm
++    rr
++    op_mullw
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_rlwinm__lbz_x
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    load_body 8, ldrb, , , x, 0, , 0
++.gadget ppc_f2_rlwinm__lwz_d
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    load_body 32, ldr, rev, , d, 0, , 0
++.gadget ppc_f2_lwz_d__subf
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    rr
++    op_subf
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_lbz_x__lbz_x
++    load_body 8, ldrb, , , x, 0, , 1
++7:
++    load_body 8, ldrb, , , x, 0, , 0
++.gadget ppc_f2_lwz_d__lwz_x
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    load_body 32, ldr, rev, , x, 0, , 0
++.gadget ppc_f2_lwz_x__rlwinm
++    load_body 32, ldr, rev, , x, 0, , 1
++7:
++    ri
++    op_rlwinm
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_stw_d__add
++    store_body 32, str, rev, d, 0, , 1
++7:
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_lbz_x__rlwimi
++    load_body 8, ldrb, , , x, 0, , 1
++7:
++    ri
++    op_rlwimi
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_subf__lwz_d
++    rr
++    op_subf
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    load_body 32, ldr, rev, , d, 0, , 0
++.gadget ppc_f2_subf__subf
++    rr
++    op_subf
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    rr
++    op_subf
++    str w10, [_cpu, x9]
++    gret 3
++.gadget ppc_f2_mov__bc_f
++    r1
++    op_mov
++    str w10, [_cpu, x9]
++    add _ip, _ip, #16
++    ldp x9, x10, [_ip]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 16
++1:  leave 32
++.gadget ppc_f2_mov__bc_t
++    r1
++    op_mov
++    str w10, [_cpu, x9]
++    add _ip, _ip, #16
++    ldp x9, x10, [_ip]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 16
++1:  leave 32
+ 
+ /* A compare and a branch on a CR bit: [crf][rA][rB or imm][crf][bit][taken way][fall-through way] */
+ .macro f2_cmpbc cmpname, kind, lt, gt, bcname, set
+diff --git a/target/ppc/tcg/aok/genpairs.py b/target/ppc/tcg/aok/genpairs.py
+index bd37941447..a128e733f5 100644
+--- a/target/ppc/tcg/aok/genpairs.py
++++ b/target/ppc/tcg/aok/genpairs.py
+@@ -8,8 +8,14 @@
+ stw_d addi; lwz_d li; lwz_d lbz_x; add lwz_d; li li; lwz_d stw_d; li addi; addi lwz_x; lwz_d add; mov li;
+ li stw_d; add add; lbz_d rlwinm; lbz_d addi; mov addi; stwu_d mov; xor add; rlwinm xor; li mov; add addi;
+ add rlwinm; lbz_d cmp"""
++# A second round (2026-12-01), from counts of Xbench's Quartz and user-interface tests, where rlwimi and mullw
++# (pixel packing and address arithmetic) are most of what the first left unfused.
++PAIRS2 = """rlwimi add; rlwinm rlwimi; rlwimi rlwinm; mullw addi; add rlwimi; rlwimi stw_d; addi rlwimi; rlwimi rlwimi;
++add stw_d; rlwimi addi; addi mullw; stw_d rlwimi; lwz_d b; lbz_x rlwinm; rlwinm mullw; addi b; mullw rlwinm;
++rlwinm lbz_x; rlwinm lwz_d; lwz_d subf; lbz_x lbz_x; lwz_d lwz_x; lwz_x rlwinm; stw_d add; lbz_x rlwimi;
++subf lwz_d; subf subf; mov bc_f; mov bc_t"""
+ ALU = {'add': ('rr', 'add'), 'addi': ('ri', 'add'), 'rlwinm': ('ri', 'rlwinm'), 'xor': ('rr', 'xor'),
+-       'mov': ('r1', 'mov')}
++       'mov': ('r1', 'mov'), 'rlwimi': ('ri', 'rlwimi'), 'mullw': ('rr', 'mullw'), 'subf': ('rr', 'subf')}
+ MEM = {  # name: (load?, macro args before upd)
+     'lwz_d': (1, '32, ldr, rev, , d'), 'lwz_x': (1, '32, ldr, rev, , x'), 'lbz_x': (1, '8, ldrb, , , x'),
+     'lbz_d': (1, '8, ldrb, , , d'), 'lhz_x': (1, '16, ldrh, rev16, , x'),
+@@ -17,7 +23,9 @@
+ BR = {'b': ['leave 0'],
+       'bl': ['ldr x9, [_ip]', 'add w9, w19, w9', 'str w9, [_cpu, #AOK_PPC_ENV_LR]', 'leave 8'],
+       'bdnz': ['ldr w9, [_cpu, #AOK_PPC_ENV_CTR]', 'sub w9, w9, #1', 'str w9, [_cpu, #AOK_PPC_ENV_CTR]',
+-               'cbz w9, 1f', 'leave 0', '1:  leave 16']}
++               'cbz w9, 1f', 'leave 0', '1:  leave 16'],
++      'bc_t': ['ldp x9, x10, [_ip]', 'ldr w9, [_cpu, x9]', 'tst w9, w10', 'b.eq 1f', 'leave 16', '1:  leave 32'],
++      'bc_f': ['ldp x9, x10, [_ip]', 'ldr w9, [_cpu, x9]', 'tst w9, w10', 'b.ne 1f', 'leave 16', '1:  leave 32']}
+ CMP = {'cmp': ['cmp_g rr']}
+ 
+ def words(g):          # the gadget's word and its operands
+@@ -43,19 +51,20 @@ def part(g, first):
+         return BR[g]
+     raise KeyError(g)
+ 
+-pairs = [tuple(p.split()) for p in PAIRS.replace('\n', ' ').split(';')]
+-out = ['/*', ' * General pairs (genpairs.py, from QEMU_AOK_TBCOUNT counts of the workload suite): each half is its',
+-       " * gadget's body; the first, instead of dispatching, steps _ip on to the second's operands. A load or",
+-       ' * store half keeps its own slow path, naming its own insn.', ' */']
+-for a, b in pairs:
+-    if b == 'cmp':
+-        continue
+-    out.append(f'.gadget ppc_f2_{a}__{b}')
+-    out += ['    ' + l if not l.endswith(':') and not l[:2] in ('1:', '7:') else l for l in part(a, True) + part(b, False)]
++def parse(t):
++    return [tuple(p.split()) for p in t.replace('\n', ' ').split(';') if p.split()[1] != 'cmp']
++out = ['/*', ' * General pairs (genpairs.py, from QEMU_AOK_TBCOUNT counts of the workload suite, and a second round from',
++       " * Xbench's Quartz and UI tests): each half is its gadget's body; the first, instead of dispatching, steps",
++       " * _ip on to the second's operands. A load or store half keeps its own slow path, naming its own insn.", ' */']
++c = ['/* General pairs (genpairs.py): [first][its operands][second\'s operands] */']
++for macro, text in (('GEN_PAIRS', PAIRS), ('GEN_PAIRS2', PAIRS2)):
++    ps = parse(text)
++    for a, b in ps:
++        out.append(f'.gadget ppc_f2_{a}__{b}')
++        out += [l if l[:2] in ('1:', '7:') else '    ' + l for l in part(a, True) + part(b, False)]
++    c.append(f'#define {macro}(X) \\')
++    for i in range(0, len(ps), 4):
++        c.append('    ' + ' '.join(f'X({a}, {b}, {words(a)})' for a, b in ps[i:i + 4]) + (' \\' if i + 4 < len(ps) else ''))
++    print(macro, len(ps), 'pairs')
+ open('genpairs.S', 'w').write('\n'.join(out) + '\n')
+-c = ['/* General pairs (genpairs.py): [first][its operands][second\'s operands] */', '#define GEN_PAIRS(X) \\']
+-ps = [(a, b) for a, b in pairs if b != 'cmp']
+-for i in range(0, len(ps), 4):
+-    c.append('    ' + ' '.join(f'X({a}, {b}, {words(a)})' for a, b in ps[i:i + 4]) + (' \\' if i + 4 < len(ps) else ''))
+ open('genpairs.h', 'w').write('\n'.join(c) + '\n')
+-print(len(ps), 'pairs')
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index 30f2e528bb..20659cae4f 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -163,8 +163,18 @@ MEM_PAIRS(DECL_MEM)
+     X(mov, li, 3) X(li, stw_d, 3) X(add, add, 4) X(lbz_d, rlwinm, 5) \
+     X(lbz_d, addi, 5) X(mov, addi, 3) X(stwu_d, mov, 5) X(xor, add, 4) \
+     X(rlwinm, xor, 4) X(li, mov, 3) X(add, addi, 4) X(add, rlwinm, 4)
++#define GEN_PAIRS2(X) \
++    X(rlwimi, add, 4) X(rlwinm, rlwimi, 4) X(rlwimi, rlwinm, 4) X(mullw, addi, 4) \
++    X(add, rlwimi, 4) X(rlwimi, stw_d, 4) X(addi, rlwimi, 4) X(rlwimi, rlwimi, 4) \
++    X(add, stw_d, 4) X(rlwimi, addi, 4) X(addi, mullw, 4) X(stw_d, rlwimi, 5) \
++    X(lwz_d, b, 5) X(lbz_x, rlwinm, 5) X(rlwinm, mullw, 4) X(addi, b, 4) \
++    X(mullw, rlwinm, 4) X(rlwinm, lbz_x, 4) X(rlwinm, lwz_d, 4) X(lwz_d, subf, 5) \
++    X(lbz_x, lbz_x, 5) X(lwz_d, lwz_x, 5) X(lwz_x, rlwinm, 5) X(stw_d, add, 5) \
++    X(lbz_x, rlwimi, 5) X(subf, lwz_d, 4) X(subf, subf, 4) X(mov, bc_f, 3) \
++    X(mov, bc_t, 3)
+ #define DECL_GEN(a, b, w) void G(f2_##a##__##b)(void);
+ GEN_PAIRS(DECL_GEN)
++GEN_PAIRS2(DECL_GEN)
+ 
+ static const AokPair ppc_pair_list[] = {
+ #define PAIR_RC(a, w) \
+@@ -179,6 +189,7 @@ static const AokPair ppc_pair_list[] = {
+     MEM_PAIRS(PAIR_MEM)
+ #define PAIR_GEN(a, b, w) { G(a), G(b), G(f2_##a##__##b), { NULL }, w },
+     GEN_PAIRS(PAIR_GEN)
++    GEN_PAIRS2(PAIR_GEN)
+ };
+ 
+ static AokPairSet ppc_pairs = { ppc_pair_list, ARRAY_SIZE(ppc_pair_list) };

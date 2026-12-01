@@ -96,3 +96,12 @@ chaining anyway. On MBP5 (`QEMU_AOK_EXITTB_OLD=1` the old way): `etb.txt` one CP
 | User Interface | 29.48, 29.15 | 19.95, 20.01 |
 
 The CPU score moves with AltiVec Basic alone (626 against 990-1024 in one run). Memory +34%, Quartz +27%, UI +47%.
+
+## A second round of pairs: tried, dropped
+
+Counted over Xbench's Quartz and UI tests (`QEMU_AOK_TBCOUNT`, `tbleft.py`), what the first round left unfused is
+led by rlwimi (rlwimi+add 1.8%, rlwinm+rlwimi 1.6%, about 9% in all) and mullw (2.5%). `pairs2-dropped.diff`: 29
+more pairs from `genpairs.py` (PAIRS2), the first round's 48 unchanged. Gates and Mac OS 9 pass. But `p2.txt`, the
+suite, 0.988 (1.2% slower with them), and `m6-p2.sh`, Xbench three rounds each: Quartz 56.85, 57.01, 59.36 against
+55.14, 57.44, 57.30; UI 27.78, 31.04, 31.63 against 27.11, 29.10, 35.19 (noise). More fused gadgets is no longer
+a gain by itself: like the triples, not committed.
