@@ -125,3 +125,13 @@ against 0.42, bzip2 6.16 against 5.32, find 5.80 against 4.05: the iPad at 70-85
 `ipad-ws.sh TAG [ROUNDS]` runs it all from the Air with no tap: start-vm.sh boots the VM, the suite runs over
 Tailscale. `ipad-m4-efe4.txt` (app with efe4b064da, one run): checksums identical; times within a run of
 c782d30242's (fork+exec 9.05 against 8.99, md5 0.60 against 0.57), as the Macs had it (0.5%).
+
+## TLB table floor (see the engine's git log: "a TLB context CPU's tables in use keep at least 4096 entries")
+
+`QEMU_AOK_TLB_MIN_BITS` (a measuring switch, every table): `tm2.txt` 10 bits 1.1%, `tm3.txt` 9 bits 0.9% and
+12 bits 2.5%. The committed form, a 4096-entry floor for tables in use on TLB-context CPUs: `tf.txt` 4.0%
+(`QEMU_AOK_TLB_FLOOR_OLD=1` against). `ws-rss.sh`: phys_footprint after the suite 442 MB against 446.
+
+The M4 iPad's cable link (169.254.250.97:2222) connects but carries nothing: AOK VM's Local Network permission
+is off (an outgoing connection from the guest to the Air's 169.254 address fails at once, "Host is down"), and
+iOS gives a listening app's accepted local connections no data without it. Tailscale is a VPN, not local.
