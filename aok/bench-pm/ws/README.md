@@ -54,3 +54,10 @@ a BAT off (found by switching each half off in turn); such writes flush both ran
 `tbleft.py TBCOUNT NM-OLD NM-NEW`: replays fusion with the current pairs over a count file: dispatches are
 now 69% of gadgets, and what is left unfused is a thin tail (load+cmpi 0.8%, the rest under 0.5%, many of
 them a compare that a compare+branch pair already takes).
+
+## A data BAT leaves the jump cache alone (engine 00ac8433d2)
+
+After 24f1b368fe the sample's next item was `tlb_flush_run_locked.cold.1`, 2.3%: the 33 jump-cache pages each
+DBAT switch cleared. Code is never fetched through a DBAT, so those runs now clear none. `djc.txt`
+(`QEMU_AOK_JC_DBAT=1` the old way): 6.9% faster, md5 1.459, sha1 1.359, tar 1.172, aes 1.167. Since the
+pairs (f0fa80a678), the BAT changes together: md5 1.09 -> 0.37 s, sha1 1.67 -> 0.64 s, the suite about 15%.
