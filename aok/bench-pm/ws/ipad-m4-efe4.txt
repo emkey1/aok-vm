@@ -1,0 +1,27 @@
+ 9:24  up 2 mins, 1 user, load averages: 0.06 0.03 0.01
+forkexec 9.05
+shloop 7.87
+perl 2.84
+python 4.18
+ruby 6.40
+php 5.88
+sqlite 8.13
+sha1 0.88
+aes 0.72
+md5 0.60
+gzip 4.28
+gunzip 0.61
+bzip2 6.24
+bunzip2 2.16
+find 5.98
+lsR 2.11
+tar 3.27
+sum dat 3db9fbd5f1d35db44b0afefef592c191
+sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+sum aes 01b07d993843126b87da3b5327be8367
+sum sqlite 13756|283212312
+sum perl 36212
+sum python d5816f35916d1d9482fb0f1ec201101d
+WS-GUEST-DONE

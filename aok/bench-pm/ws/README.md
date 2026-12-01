@@ -121,3 +121,7 @@ its address: en1 needs DHCP set in Network preferences, or `sudo ipconfig set en
 `ipad-m4-c782.txt`, one run: checksums identical to every Mac run; times against MBP5's two-CPU runs of
 efe4b064da: fork+exec 8.99 against 7.23 s, shell loop 7.60 against 5.86, sqlite 7.94 against 6.38, md5 0.57
 against 0.42, bzip2 6.16 against 5.32, find 5.80 against 4.05: the iPad at 70-85% of MBP5.
+
+`ipad-ws.sh TAG [ROUNDS]` runs it all from the Air with no tap: start-vm.sh boots the VM, the suite runs over
+Tailscale. `ipad-m4-efe4.txt` (app with efe4b064da, one run): checksums identical; times within a run of
+c782d30242's (fork+exec 9.05 against 8.99, md5 0.60 against 0.57), as the Macs had it (0.5%).
