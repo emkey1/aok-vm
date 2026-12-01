@@ -105,3 +105,10 @@ more pairs from `genpairs.py` (PAIRS2), the first round's 48 unchanged. Gates an
 suite, 0.988 (1.2% slower with them), and `m6-p2.sh`, Xbench three rounds each: Quartz 56.85, 57.01, 59.36 against
 55.14, 57.44, 57.30; UI 27.78, 31.04, 31.63 against 27.11, 29.10, 35.19 (noise). More fused gadgets is no longer
 a gain by itself: like the triples, not committed.
+
+## rfi and mtmsr without the main loop (engine 8th of the day, see git log)
+
+QEMU_AOK_STATS over a 90-second boot: the main loop entered 12.1 million times, most of them rfi and mtmsr
+leaving on purpose; their gadgets now look the next TB up themselves (4.1 million). `rl.txt` one CPU (m6) 0.5%,
+`rl2.txt` two CPUs (MBP5) 0.6% (`QEMU_AOK_RFI_MAINLOOP=1` the old way). The round trip is cheap on these hosts;
+committed for the fewer trips, gates passing.
