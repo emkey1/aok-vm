@@ -140,3 +140,17 @@ iOS gives a listening app's accepted local connections no data without it. Tails
 (perl 3.61, ruby 8.67: just after boot, Tiger's indexing); the second against efe4b064da's one run: shell loop
 7.30 against 7.87, sqlite 7.56 against 8.13, php 5.40 against 5.88, python 3.93 against 4.18 (the floor's 6-8%
 on the iPad too); lsR and tar in a second round have a warm cache, not comparable. Checksums identical.
+
+## Where the engine stands (2026-12-01, engine de7924214c)
+
+The suite's sample (`ws-prof.sh`): 87.9% of the vCPU in gadgets; outside them only aok_ppc_lookup_pc (2.9%) is
+over 1% (tlb_flush_page_locked 0.7%, BQL waits 0.6%, mmu_lookup1 0.5% after the TLB floor). An 8192-entry floor
+against 4096: 1.003 (`QEMU_AOK_TLB_FLOOR_BITS`, measuring only), nothing.
+
+The lookups that reach C (`aok_lookup_tb_ptr`, about 1.8% of the vCPU in all): 48.6 million over a boot and one
+suite; at 40 million, the jump cache's two ways for the pc were both empty 15.7 million times (early, while it
+fills), one empty 2.8 million, both full 21.5 million, of which 7.7 million held the pc under other flags: bits
+13 and 25, MSR[FP] and MSR[VR] (Tiger turns FP and AltiVec on per process, lazily, so one library routine has a
+TB for each). A larger cache costs a larger memset at every context switch that finds nothing (65,621 here);
+hashing the FP and VR bits into the slot would keep both TBs but touches tb_lookup, the lookup gadgets and TB
+invalidation for under 1%. Not done.
