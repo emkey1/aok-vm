@@ -1,0 +1,31 @@
+openssl=/usr/pkg/bin/openssl bzip2=/usr/pkg/bin/bzip2 sqlite3=/usr/pkg/bin/sqlite3 php=/usr/bin/php ruby=/usr/bin/ruby python=/usr/bin/python perl=/usr/bin/perl 
+ 9:10  up 16 mins, 3 users, load averages: 0.35 0.26 0.13
+forkexec 8.99
+shloop 7.60
+perl 2.81
+python 3.93
+ruby 6.23
+php 5.89
+sqlite 7.94
+sha1 0.86
+aes 0.71
+md5 0.57
+gzip 4.23
+gunzip 0.60
+bzip2 6.16
+bunzip2 2.13
+find 5.80
+lsR 1.96
+tar 3.18
+size 5289805
+size 16777216
+size 5980516
+sum dat 3db9fbd5f1d35db44b0afefef592c191
+sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+sum aes 01b07d993843126b87da3b5327be8367
+sum sqlite 13756|283212312
+sum perl 36212
+sum python d5816f35916d1d9482fb0f1ec201101d
+WS-GUEST-DONE

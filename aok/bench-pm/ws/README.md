@@ -112,3 +112,12 @@ QEMU_AOK_STATS over a 90-second boot: the main loop entered 12.1 million times, 
 leaving on purpose; their gadgets now look the next TB up themselves (4.1 million). `rl.txt` one CPU (m6) 0.5%,
 `rl2.txt` two CPUs (MBP5) 0.6% (`QEMU_AOK_RFI_MAINLOOP=1` the old way). The round trip is cheap on these hosts;
 committed for the fewer trips, gates passing.
+
+## On the M4 iPad (app build 14 with engine c782d30242, 2026-12-01)
+
+The iPad's own Tiger VM ("Mac OS X Tiger", two CPUs, sungem on en1, DHCP, pkgsrc sshd), reached over Tailscale at
+100.80.152.33:2222 (the cable's 169.254 address and fd..:: tunnel reach the iPad too, but only while the guest has
+its address: en1 needs DHCP set in Network preferences, or `sudo ipconfig set en1 DHCP` after each boot).
+`ipad-m4-c782.txt`, one run: checksums identical to every Mac run; times against MBP5's two-CPU runs of
+efe4b064da: fork+exec 8.99 against 7.23 s, shell loop 7.60 against 5.86, sqlite 7.94 against 6.38, md5 0.57
+against 0.42, bzip2 6.16 against 5.32, find 5.80 against 4.05: the iPad at 70-85% of MBP5.
