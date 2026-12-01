@@ -1,0 +1,58 @@
+1 ipad default forkexec 20.45
+1 ipad default shloop 8.60
+1 ipad default perl 3.16
+1 ipad default python 5.12
+1 ipad default ruby 7.20
+1 ipad default php 6.66
+1 ipad default sqlite 10.25
+1 ipad default sha1 3.62
+1 ipad default aes 1.64
+1 ipad default md5 2.44
+1 ipad default gzip 5.66
+1 ipad default gunzip 0.96
+1 ipad default bzip2 8.19
+1 ipad default bunzip2 2.59
+1 ipad default find 6.89
+1 ipad default lsR 2.36
+1 ipad default tar 6.52
+1 ipad default size 5289805
+1 ipad default size 16777216
+1 ipad default size 5980516
+1 ipad default sum dat 3db9fbd5f1d35db44b0afefef592c191
+1 ipad default sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+1 ipad default sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+1 ipad default sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+1 ipad default sum aes 01b07d993843126b87da3b5327be8367
+1 ipad default sum sqlite 13756|283212312
+1 ipad default sum perl 36212
+1 ipad default sum python d5816f35916d1d9482fb0f1ec201101d
+1 ipad default WS-GUEST-DONE 
+2 ipad default forkexec 18.11
+2 ipad default shloop 8.73
+2 ipad default perl 3.21
+2 ipad default python 4.67
+2 ipad default ruby 7.12
+2 ipad default php 6.19
+2 ipad default sqlite 10.18
+2 ipad default sha1 3.65
+2 ipad default aes 1.68
+2 ipad default md5 2.50
+2 ipad default gzip 5.65
+2 ipad default gunzip 0.96
+2 ipad default bzip2 8.18
+2 ipad default bunzip2 2.62
+2 ipad default find 7.04
+2 ipad default lsR 1.38
+2 ipad default tar 4.86
+2 ipad default size 5289805
+2 ipad default size 16777216
+2 ipad default size 5980516
+2 ipad default sum dat 3db9fbd5f1d35db44b0afefef592c191
+2 ipad default sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+2 ipad default sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+2 ipad default sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+2 ipad default sum aes 01b07d993843126b87da3b5327be8367
+2 ipad default sum sqlite 13756|283212312
+2 ipad default sum perl 36212
+2 ipad default sum python d5816f35916d1d9482fb0f1ec201101d
+2 ipad default WS-GUEST-DONE 

@@ -1,4 +1,13 @@
-# AOK VM 1.0 (release candidate 7)
+# AOK VM 1.0 (release candidate 8)
+## New in build 15
+* **PowerPC Macs faster again, Mac OS X most of all**: a suite of 17 programs under Mac OS X 10.4 (perl, python, ruby, php, sqlite, openssl, md5, gzip, bzip2, find, tar, and starting programs) runs 1.6 times as fast as in build 14 on an M4 iPad Pro, on a two-processor machine: starting a program takes half the time, md5 and sha1 of a file run 4 times as fast, tar 2.4 times, sqlite 1.3 times. Xbench's Memory, Quartz graphics and user-interface tests went up by about a third to a half on a Mac. What changed in the engine:
+  * Mac OS X maps each physical page it clears or copies through a window it switches on and off, about 450,000 times in a few minutes; each switch threw away far more of the translation cache than it had to.
+  * The memory map of each address space is kept when Mac OS X switches between them, and a single page's invalidation (`tlbie`) no longer throws the others away, on one processor or two.
+  * More pairs of instructions run as one step, loads and stores among them, chosen by counting what Mac OS X runs most.
+  * Each address space's map has room for more pages before they evict one another.
+  * Returning from a system call or an interrupt no longer stops at the emulator's main loop, nor takes its global lock (which the two processors of a dual G4 were waiting on).
+  * `lmw`, `stmw` and `dcbz` (saving and restoring registers, clearing memory) run in the engine's own steps instead of QEMU's helpers.
+* **Mac OS 9** gains from most of this too, and starts on one processor or two (on two, only programs written for Mac OS 9's multiprocessing use the second).
 ## New in build 14
 * **PowerPC Macs much faster**: on the gadget engine, floating point runs on the device's own FPU (single precision too), AltiVec's vector instructions run on its vector unit, and a Mac OS X kernel's switches between address spaces no longer throw away the memory map each time. Xbench 1.3 under Mac OS X 10.4, measured on a Mac with the old engine and the new one side by side: the CPU test from 12.5 to about 60 (Floating Point Basic 4 times, vecLib FFT 11 times), the Memory test from 30 to 130, Quartz graphics from 18 to 32. On an M4 iPad Pro the CPU test now reads 47 to 56.
 * **Two-processor Power Macs**: a Power Mac G4 (mac99) machine can have two CPUs, as a dual G4 does. Set its CPU cores to 2 (the machine needs its PMU, as the ready-made settings have); Mac OS X 10.4 starts the second CPU and runs both at once, each on a core of the device. Xbench's thread test ran 1.5 to 1.7 times faster with two, on a Mac; on an iPad the gain depends on how many of its cores are free (an iPad with two cores in all gains little). A Power Mac machine left at the default number of cores keeps one.
