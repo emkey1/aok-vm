@@ -78,3 +78,21 @@ busy time is 83% gadgets, as on one CPU; the waits are halts (qemu_process_cpu_e
 42,000. Counted (`QEMU_AOK_TBCOUNT`, `tbdiff.py`): Tiger runs 12% more gadgets on two CPUs (65.3 against 58.1
 billion): kernel code run once per CPU at boot (counts exactly doubled), a lock spin around 0x33f80 (1.3%), and
 user code in shared libraries (background daemons on the second CPU). The guest's own, not the emulator's.
+
+## rfi and mtmsr without the BQL (engine c782d30242)
+
+Every rfi and IR/DR-changing mtmsr took the BQL to raise CPU_INTERRUPT_EXITTB, though both end their TB without
+chaining anyway. On MBP5 (`QEMU_AOK_EXITTB_OLD=1` the old way): `etb.txt` one CPU 0.5%, `etb2.txt` two CPUs 2.1%
+(fork+exec 5%). Gates and Mac OS 9 pass.
+
+## Xbench, the morning's engine against the day's (m6, one CPU, `m6-xb2.sh`)
+
+| | 00ac8433d2 | b0b45c889e |
+|---|---|---|
+| CPU | 68.99, 62.48 | 67.43, 67.36 |
+| Thread | 83.19, 82.71 | 77.23, 76.31 |
+| Memory | 191.03, 178.64 | 143.84, 132.24 |
+| Quartz | 58.74, 57.16 | 45.82, 45.74 |
+| User Interface | 29.48, 29.15 | 19.95, 20.01 |
+
+The CPU score moves with AltiVec Basic alone (626 against 990-1024 in one run). Memory +34%, Quartz +27%, UI +47%.
