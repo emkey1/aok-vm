@@ -1,0 +1,79 @@
+diff --git a/accel/tcg/cputlb.c b/accel/tcg/cputlb.c
+index ff99e0dfb2..45cc144ad4 100644
+--- a/accel/tcg/cputlb.c
++++ b/accel/tcg/cputlb.c
+@@ -148,21 +148,23 @@ static void tlb_window_reset(CPUTLBDesc *desc, int64_t ns,
+     desc->window_max_entries = max_entries;
+ }
+ 
+-static void tb_jmp_cache_clear_page(CPUState *cpu, vaddr page_addr)
++static void tb_jmp_cache_clear_bucket(CPUState *cpu, unsigned i0)
+ {
+     CPUJumpCache *jc = cpu->tb_jmp_cache;
+-    int i, i0;
+ 
+     if (unlikely(!jc)) {
+         return;
+     }
+-
+-    i0 = tb_jmp_cache_hash_page(page_addr);
+-    for (i = 0; i < TB_JMP_PAGE_SIZE; i++) {
++    for (int i = 0; i < TB_JMP_PAGE_SIZE; i++) {
+         qatomic_set(&jc->array[i0 + i].tb, NULL);
+     }
+ }
+ 
++static void tb_jmp_cache_clear_page(CPUState *cpu, vaddr page_addr)
++{
++    tb_jmp_cache_clear_bucket(cpu, tb_jmp_cache_hash_page(page_addr));
++}
++
+ /**
+  * tlb_mmu_resize_locked() - perform TLB resize bookkeeping; resize if necessary
+  * @desc: The CPUTLBDesc portion of the TLB
+@@ -440,18 +442,42 @@ static void tlb_contexts_drop_locked(CPUState *cpu)
+     tlb_context_stats[2] += any;
+ }
+ 
+-/* A run's pages from the TLB in use (its dirty modes) and the jump cache */
++/*
++ * A run's pages from the TLB in use (its dirty modes) and the jump cache.
++ * The jump cache is hashed on the low bits of the page number, so the 16
++ * pages of a PowerPC tlbie, a segment (256 MB) apart, all clear the same two
++ * jump-cache pages, and consecutive pages share one: each is cleared once.
++ */
+ static void tlb_flush_run_locked(CPUState *cpu, const TLBPageRun *r)
+ {
++    unsigned done[2] = { -1u, -1u };
++    static int jc_all = -1;
++
++    if (jc_all < 0) {
++        const char *e = getenv("QEMU_AOK_JC_ALL");
++        jc_all = e && *e == '1';
++    }
++
+     for (unsigned k = 0; k < r->n; k++) {
+         vaddr addr = (r->addr + k * r->stride) & TARGET_PAGE_MASK;
++        unsigned h[2] = {
++            tb_jmp_cache_hash_page(addr - TARGET_PAGE_SIZE),
++            tb_jmp_cache_hash_page(addr),
++        };
+ 
+         /* a mode not dirty holds nothing (see tlb_desc_copy()) */
+         for (MMUIdxMap w = cpu->neg.tlb.c.dirty; w; w &= w - 1) {
+             tlb_flush_page_locked(cpu, ctz32(w), addr);
+         }
+-        tb_jmp_cache_clear_page(cpu, addr - TARGET_PAGE_SIZE);
+-        tb_jmp_cache_clear_page(cpu, addr);
++        for (int j = 0; j < 2; j++) {
++            if (h[j] != done[0] && h[j] != done[1]) {
++                tb_jmp_cache_clear_bucket(cpu, h[j]);
++            }
++        }
++        if (!jc_all) {
++            done[0] = h[0];
++            done[1] = h[1];
++        }
+     }
+ }
+ 

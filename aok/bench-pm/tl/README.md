@@ -117,3 +117,21 @@ Result, five interleaved rounds on 3566e026fd: gadgets (MW=1) 453, 478, 477, 460
 the helpers does not recover anything, so the stmw expansion is not the cause. The gap left is about 2.5% between
 medians, inside the spread m6 gives every engine, against the 9% the same commits gained on the CPU tests. Closed: not
 worth chasing further on this host.
+
+## A tlbie's jump-cache pages cleared once (engine fe93764877, 2026-12-01)
+
+The jump cache is hashed on the low bits of the page number: a tlbie's 16 pages, 256 MB apart, all clear the same
+two jump-cache pages, 32 clears where two do. Now each is cleared once per run. `m6-jc.sh` with `jcab.diff` (the
+change and a measuring switch, not committed: QEMU_AOK_JC_ALL=1 clears for every page as before), one CPU:
+ctxtest PASS both ways. `m6-jcp.sh`: the UI tests sampled from 1 s (they end in about 40 s; from 60 s a sample
+caught only 270 busy samples), twice each way: `tlb_flush_run_locked.cold.1` 1.5%, 1.6% before, 0.1%, 0.2% after.
+
+| three runs each, interleaved | new | old |
+|---|---|---|
+| User Interface | 24.31, 25.83, 23.42 | 23.40, 23.45, 23.26 |
+| Quartz | 51.17, 50.94, 51.13 | 50.14, 50.78, 50.34 |
+| CPU tests | 71.09, 68.39, 62.97 | 64.55, 68.73, 71.21 |
+| GCD Loop | 491, 391, 483 | 471, 480, 471 |
+
+The CPU tests issue few tlbies and move within m6's noise either way (vecLib FFT 42 against 57 in the same binary).
+
