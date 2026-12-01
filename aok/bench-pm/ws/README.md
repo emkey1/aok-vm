@@ -61,3 +61,20 @@ After 24f1b368fe the sample's next item was `tlb_flush_run_locked.cold.1`, 2.3%:
 DBAT switch cleared. Code is never fetched through a DBAT, so those runs now clear none. `djc.txt`
 (`QEMU_AOK_JC_DBAT=1` the old way): 6.9% faster, md5 1.459, sha1 1.359, tar 1.172, aes 1.167. Since the
 pairs (f0fa80a678), the BAT changes together: md5 1.09 -> 0.37 s, sha1 1.67 -> 0.64 s, the suite about 15%.
+
+## Triples: tried, dropped
+
+`tbleft.py` left about 3.3% of gadgets as an op or a load just before a compare that a compare+branch pair had
+already taken (load+cmpi 0.8%, addi+cmpl 0.5% ...). `triple-dropped.diff`: aok_gen_pair fusing a step with the
+pair after it, and 48 triples from `gentriples.py`. They fired (a short boot: 3.03 million fusions against 2.99),
+and ctxtest passed, and MBP5's four-front-end gates (`flush-gates.sh`, x86, RISC-V, arm64, PowerPC) passed on it;
+but `tri.txt`, three interleaved rounds, geometric mean 0.994 (`QEMU_AOK_NO_TRIPLES=1` against): nothing. Not
+committed.
+
+## Two CPUs: where the time goes (engine 00ac8433d2)
+
+On two CPUs the single-threaded tests run 10-15% slower than on one. A sample (`SMP=2 ws-prof.sh`): each vCPU's
+busy time is 83% gadgets, as on one CPU; the waits are halts (qemu_process_cpu_events), exclusive sections 35 of
+42,000. Counted (`QEMU_AOK_TBCOUNT`, `tbdiff.py`): Tiger runs 12% more gadgets on two CPUs (65.3 against 58.1
+billion): kernel code run once per CPU at boot (counts exactly doubled), a lock spin around 0x33f80 (1.3%), and
+user code in shared libraries (background daemons on the second CPU). The guest's own, not the emulator's.

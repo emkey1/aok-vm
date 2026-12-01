@@ -1,0 +1,673 @@
+diff --git a/accel/tcg/aok.c b/accel/tcg/aok.c
+index 8ce0d576fd..759e529f9c 100644
+--- a/accel/tcg/aok.c
++++ b/accel/tcg/aok.c
+@@ -217,12 +217,49 @@ void aok_pair_set_init(AokPairSet *set)
+     }
+ }
+ 
++static const AokPair *aok_pair_find(const AokPairSet *set, uint64_t a,
++                                    uint64_t b)
++{
++    unsigned slot = aok_pair_slot(a, b);
++
++    for (unsigned i; (i = set->hash[slot]); slot = (slot + 1) & (AOK_PAIR_HASH - 1)) {
++        const AokPair *p = &set->pairs[i - 1];
++
++        if ((uintptr_t)p->a == a && (uintptr_t)p->b == b) {
++            return p;
++        }
++    }
++    return NULL;
++}
++
++/* Take the word at @w out of the stream; what follows moves up. */
++static void aok_gen_drop_word(AokGen *g, uint64_t *w)
++{
++    uint16_t off = (w - g->base) * sizeof(uint64_t);
++
++    memmove(w, w + 1, (g->p - w - 1) * sizeof(*w));
++    g->p--;
++    /* Words this step asked aok_gen_finish to fill in moved with it. */
++    for (int j = 0; j < g->n_fix; j++) {
++        if (g->fix[j].word > w) {
++            g->fix[j].word--;
++        }
++    }
++    /* and the ends of insns already recorded past it (a triple's middle) */
++    for (int j = 0; j < g->n_insns; j++) {
++        if (g->insn_end_off[j] > off) {
++            g->insn_end_off[j] -= sizeof(uint64_t);
++        }
++    }
++}
++
+ void aok_gen_pair(AokGen *g, uint64_t *from, const AokPairSet *set)
+ {
+-    uint64_t *prev = g->pair_prev;
++    uint64_t *prev = g->pair_prev, *prev2 = g->pair_prev2;
+     unsigned slot;
+ 
+     g->pair_prev = NULL;
++    g->pair_prev2 = NULL;
+     if (g->p == from || g->overflow) {
+         return;
+     }
+@@ -272,18 +309,22 @@ void aok_gen_pair(AokGen *g, uint64_t *from, const AokPairSet *set)
+             }
+         }
+         prev[0] = (uintptr_t)fused;
+-        memmove(from, from + 1, (g->p - from - 1) * sizeof(*from));
+-        g->p--;
+-        /* Words this step asked aok_gen_finish to fill in moved with it. */
+-        for (int j = 0; j < g->n_fix; j++) {
+-            if (g->fix[j].word > from) {
+-                g->fix[j].word--;
++        aok_gen_drop_word(g, from);
++        aok_stats.pairs++;
++        /* A triple: the step before, and this pair as its second. */
++        if (prev2) {
++            const AokPair *t = aok_pair_find(set, prev2[0], prev[0]);
++
++            if (t && prev - prev2 == t->a_words) {
++                prev2[0] = (uintptr_t)t->fused;
++                aok_gen_drop_word(g, prev);
++                aok_stats.pairs++;
+             }
+         }
+-        aok_stats.pairs++;
+         return;                 /* a pair is not the head of another */
+     }
+     g->pair_prev = from;
++    g->pair_prev2 = prev;
+ }
+ 
+ const void *aok_gen_next_page(AokGen *g, CPUState *cpu, vaddr addr)
+diff --git a/include/accel/tcg/aok.h b/include/accel/tcg/aok.h
+index b5a8ae6d98..db8af61973 100644
+--- a/include/accel/tcg/aok.h
++++ b/include/accel/tcg/aok.h
+@@ -129,6 +129,8 @@ typedef struct AokGen {
+     struct { uint64_t *word; } fix[8];
+     /* aok_gen_pair: where the last step that was not fused began. */
+     uint64_t *pair_prev;
++    /* and the one before it, if it ends where that begins (for a triple) */
++    uint64_t *pair_prev2;
+ } AokGen;
+ 
+ /*
+@@ -146,6 +148,10 @@ typedef struct AokGen {
+  * CPU state (SLOT), or as its number, in the word's low five bits (REG, and
+  * REG_NOT31 where 31 is not a register) or the five from bit 8 (REG8), the
+  * set's reg_base being register 0's offset.
++ *
++ * A pair's second may itself be a fused gadget: when two steps fuse and the
++ * step before them is a pair's first with the fused gadget as its second,
++ * the three are one (a triple; no forwarding into it).
+  */
+ enum {
+     AOK_PAIR_OP_NONE, AOK_PAIR_OP_SLOT, AOK_PAIR_OP_REG, AOK_PAIR_OP_REG8,
+diff --git a/target/ppc/tcg/aok/gadgets.S b/target/ppc/tcg/aok/gadgets.S
+index 34381b939d..81e6da8fbe 100644
+--- a/target/ppc/tcg/aok/gadgets.S
++++ b/target/ppc/tcg/aok/gadgets.S
+@@ -2447,6 +2447,507 @@ SYM(aok_ppc_lookup_pc):
+     .endif
+ .endr
+ 
++/*
++ * Triples (gentriples.py): an op or a load, then a compare and a branch on a CR bit that are already
++ * one gadget: [f3][the first's operands][the compare's][the branch's]. f3n_ has the pair's forwarding.
++ */
++.gadget ppc_f3_lwz_d__cmpi__bc_t
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lwz_d__cmpi__bc_t
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lwz_d__cmpi__bc_f
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lwz_d__cmpi__bc_f
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_addi__cmpl__bc_t
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lo, hi
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_addi__cmpl__bc_t
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lo, hi
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_addi__cmpl__bc_f
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lo, hi
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_addi__cmpl__bc_f
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lo, hi
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbzu_d__cmp__bc_t
++    load_body 8, ldrb, , , d, 1, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbzu_d__cmp__bc_t
++    load_body 8, ldrb, , , d, 1, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbzu_d__cmp__bc_f
++    load_body 8, ldrb, , , d, 1, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbzu_d__cmp__bc_f
++    load_body 8, ldrb, , , d, 1, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lwz_d__cmp__bc_t
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lwz_d__cmp__bc_t
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lwz_d__cmp__bc_f
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lwz_d__cmp__bc_f
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_add__cmp__bc_t
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_add__cmp__bc_t
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_add__cmp__bc_f
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_add__cmp__bc_f
++    rr
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbz_d__cmp__bc_t
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbz_d__cmp__bc_t
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbz_d__cmp__bc_f
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbz_d__cmp__bc_f
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbz_d__cmpi__bc_t
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbz_d__cmpi__bc_t
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbz_d__cmpi__bc_f
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbz_d__cmpi__bc_f
++    load_body 8, ldrb, , , d, 0, , 1
++7:
++    cmp_body ri, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lwz_d__cmpl__bc_t
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lo, hi
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lwz_d__cmpl__bc_t
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lo, hi
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lwz_d__cmpl__bc_f
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lo, hi
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lwz_d__cmpl__bc_f
++    load_body 32, ldr, rev, , d, 0, , 1
++7:
++    cmp_body rr, lo, hi
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_mov__cmpi__bc_t
++    r1
++    op_mov
++    str w10, [_cpu, x9]
++    add _ip, _ip, #16
++    cmp_body ri, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_mov__cmpi__bc_t
++    r1
++    op_mov
++    str w10, [_cpu, x9]
++    add _ip, _ip, #16
++    cmp_body ri, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_mov__cmpi__bc_f
++    r1
++    op_mov
++    str w10, [_cpu, x9]
++    add _ip, _ip, #16
++    cmp_body ri, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_mov__cmpi__bc_f
++    r1
++    op_mov
++    str w10, [_cpu, x9]
++    add _ip, _ip, #16
++    cmp_body ri, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_addi__cmp__bc_t
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_addi__cmp__bc_t
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_addi__cmp__bc_f
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_addi__cmp__bc_f
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbz_x__cmp__bc_t
++    load_body 8, ldrb, , , x, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbz_x__cmp__bc_t
++    load_body 8, ldrb, , , x, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_lbz_x__cmp__bc_f
++    load_body 8, ldrb, , , x, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_lbz_x__cmp__bc_f
++    load_body 8, ldrb, , , x, 0, , 1
++7:
++    cmp_body rr, lt, gt
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_addi__cmpli__bc_t
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body ri, lo, hi
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_addi__cmpli__bc_t
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body ri, lo, hi
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.eq 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3_addi__cmpli__bc_f
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body ri, lo, hi
++    ldp x9, x10, [_ip, #24]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++.gadget ppc_f3n_addi__cmpli__bc_f
++    ri
++    op_add
++    str w10, [_cpu, x9]
++    add _ip, _ip, #24
++    cmp_body ri, lo, hi
++    ldr x10, [_ip, #32]
++    tst w12, w10
++    b.ne 1f
++    leave 40
++1:  leave 56
++
+ /* ---- AltiVec ---------------------------------------------------------------
+  *
+  * A vector register is sixteen bytes of CPUPPCState, one 128-bit number of
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index 30f2e528bb..7480c6c854 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -165,6 +165,26 @@ MEM_PAIRS(DECL_MEM)
+     X(rlwinm, xor, 4) X(li, mov, 3) X(add, addi, 4) X(add, rlwinm, 4)
+ #define DECL_GEN(a, b, w) void G(f2_##a##__##b)(void);
+ GEN_PAIRS(DECL_GEN)
++/* Triples (gentriples.py): [first, fused compare+branch, triple, first's words] */
++#define TRIPLES(X) \
++    X(lwz_d, f2_cmpi__bc_t, f3_lwz_d__cmpi__bc_t, 5) X(lwz_d, f2n_cmpi__bc_t, f3n_lwz_d__cmpi__bc_t, 5) X(lwz_d, f2_cmpi__bc_f, f3_lwz_d__cmpi__bc_f, 5) \
++    X(lwz_d, f2n_cmpi__bc_f, f3n_lwz_d__cmpi__bc_f, 5) X(addi, f2_cmpl__bc_t, f3_addi__cmpl__bc_t, 4) X(addi, f2n_cmpl__bc_t, f3n_addi__cmpl__bc_t, 4) \
++    X(addi, f2_cmpl__bc_f, f3_addi__cmpl__bc_f, 4) X(addi, f2n_cmpl__bc_f, f3n_addi__cmpl__bc_f, 4) X(lbzu_d, f2_cmp__bc_t, f3_lbzu_d__cmp__bc_t, 5) \
++    X(lbzu_d, f2n_cmp__bc_t, f3n_lbzu_d__cmp__bc_t, 5) X(lbzu_d, f2_cmp__bc_f, f3_lbzu_d__cmp__bc_f, 5) X(lbzu_d, f2n_cmp__bc_f, f3n_lbzu_d__cmp__bc_f, 5) \
++    X(lwz_d, f2_cmp__bc_t, f3_lwz_d__cmp__bc_t, 5) X(lwz_d, f2n_cmp__bc_t, f3n_lwz_d__cmp__bc_t, 5) X(lwz_d, f2_cmp__bc_f, f3_lwz_d__cmp__bc_f, 5) \
++    X(lwz_d, f2n_cmp__bc_f, f3n_lwz_d__cmp__bc_f, 5) X(add, f2_cmp__bc_t, f3_add__cmp__bc_t, 4) X(add, f2n_cmp__bc_t, f3n_add__cmp__bc_t, 4) \
++    X(add, f2_cmp__bc_f, f3_add__cmp__bc_f, 4) X(add, f2n_cmp__bc_f, f3n_add__cmp__bc_f, 4) X(lbz_d, f2_cmp__bc_t, f3_lbz_d__cmp__bc_t, 5) \
++    X(lbz_d, f2n_cmp__bc_t, f3n_lbz_d__cmp__bc_t, 5) X(lbz_d, f2_cmp__bc_f, f3_lbz_d__cmp__bc_f, 5) X(lbz_d, f2n_cmp__bc_f, f3n_lbz_d__cmp__bc_f, 5) \
++    X(lbz_d, f2_cmpi__bc_t, f3_lbz_d__cmpi__bc_t, 5) X(lbz_d, f2n_cmpi__bc_t, f3n_lbz_d__cmpi__bc_t, 5) X(lbz_d, f2_cmpi__bc_f, f3_lbz_d__cmpi__bc_f, 5) \
++    X(lbz_d, f2n_cmpi__bc_f, f3n_lbz_d__cmpi__bc_f, 5) X(lwz_d, f2_cmpl__bc_t, f3_lwz_d__cmpl__bc_t, 5) X(lwz_d, f2n_cmpl__bc_t, f3n_lwz_d__cmpl__bc_t, 5) \
++    X(lwz_d, f2_cmpl__bc_f, f3_lwz_d__cmpl__bc_f, 5) X(lwz_d, f2n_cmpl__bc_f, f3n_lwz_d__cmpl__bc_f, 5) X(mov, f2_cmpi__bc_t, f3_mov__cmpi__bc_t, 3) \
++    X(mov, f2n_cmpi__bc_t, f3n_mov__cmpi__bc_t, 3) X(mov, f2_cmpi__bc_f, f3_mov__cmpi__bc_f, 3) X(mov, f2n_cmpi__bc_f, f3n_mov__cmpi__bc_f, 3) \
++    X(addi, f2_cmp__bc_t, f3_addi__cmp__bc_t, 4) X(addi, f2n_cmp__bc_t, f3n_addi__cmp__bc_t, 4) X(addi, f2_cmp__bc_f, f3_addi__cmp__bc_f, 4) \
++    X(addi, f2n_cmp__bc_f, f3n_addi__cmp__bc_f, 4) X(lbz_x, f2_cmp__bc_t, f3_lbz_x__cmp__bc_t, 5) X(lbz_x, f2n_cmp__bc_t, f3n_lbz_x__cmp__bc_t, 5) \
++    X(lbz_x, f2_cmp__bc_f, f3_lbz_x__cmp__bc_f, 5) X(lbz_x, f2n_cmp__bc_f, f3n_lbz_x__cmp__bc_f, 5) X(addi, f2_cmpli__bc_t, f3_addi__cmpli__bc_t, 4) \
++    X(addi, f2n_cmpli__bc_t, f3n_addi__cmpli__bc_t, 4) X(addi, f2_cmpli__bc_f, f3_addi__cmpli__bc_f, 4) X(addi, f2n_cmpli__bc_f, f3n_addi__cmpli__bc_f, 4)
++#define DECL_TRIPLE(a, b, n, w) void G(n)(void);
++TRIPLES(DECL_TRIPLE)
+ 
+ static const AokPair ppc_pair_list[] = {
+ #define PAIR_RC(a, w) \
+@@ -179,6 +199,8 @@ static const AokPair ppc_pair_list[] = {
+     MEM_PAIRS(PAIR_MEM)
+ #define PAIR_GEN(a, b, w) { G(a), G(b), G(f2_##a##__##b), { NULL }, w },
+     GEN_PAIRS(PAIR_GEN)
++#define PAIR_TRIPLE(a, b, n, w) { G(a), G(b), G(n), { NULL }, w },
++    TRIPLES(PAIR_TRIPLE)
+ };
+ 
+ static AokPairSet ppc_pairs = { ppc_pair_list, ARRAY_SIZE(ppc_pair_list) };
+@@ -1044,9 +1066,9 @@ static void pair_steps(Ctx *c)
+ 
+         aok_gen_pair(&c->g, c->gs[i], &ppc_pairs);
+         if (c->g.p != end) {
+-            /* fused: the gadget's word is gone, and what followed moved up */
++            /* fused: the gadget's word is gone (two, for a triple), and what followed moved up */
+             for (int j = i + 1; j < c->ngs; j++) {
+-                c->gs[j]--;
++                c->gs[j] -= end - c->g.p;
+             }
+         }
+     }
