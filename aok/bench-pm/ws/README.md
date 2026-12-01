@@ -135,3 +135,8 @@ c782d30242's (fork+exec 9.05 against 8.99, md5 0.60 against 0.57), as the Macs h
 The M4 iPad's cable link (169.254.250.97:2222) connects but carries nothing: AOK VM's Local Network permission
 is off (an outgoing connection from the guest to the Air's 169.254 address fails at once, "Host is down"), and
 iOS gives a listening app's accepted local connections no data without it. Tailscale is a VPN, not local.
+
+`ipad-ws.sh de79 2` (app with de7924214c, two rounds in one boot): the first round ran slow in the interpreters
+(perl 3.61, ruby 8.67: just after boot, Tiger's indexing); the second against efe4b064da's one run: shell loop
+7.30 against 7.87, sqlite 7.56 against 8.13, php 5.40 against 5.88, python 3.93 against 4.18 (the floor's 6-8%
+on the iPad too); lsR and tar in a second round have a warm cache, not comparable. Checksums identical.
