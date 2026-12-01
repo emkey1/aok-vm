@@ -35,3 +35,22 @@ from `genpairs.py` (`QEMU_AOK_NO_GEN_PAIRS=1`): 6.9% more, every test faster.
 Checksums the same in every run. Gates on MBP5 for both: ctxtest (a first FAIL read all zeros, the harness's
 fixed 4 s wait on a binary's first, cold launch; three runs after: PASS), the kit 166 lines identical,
 heapstress, tlbfold 0 of 120000, vectors 42/42, AltiVec 720/720.
+
+## Two CPUs (engine f0fa80a678 against fe93764877, MBP5)
+
+`smp2.txt`, three rounds at `-smp 2`, MBP5 (noisier than m6: spreads of 5-8%): geometric mean 3.0% faster,
+fork+exec 14%, the shell loop 15%, sqlite 8%; a few tests within the noise either way. Checksums agree.
+
+## BAT writes (engine 24f1b368fe)
+
+`ws-prof.sh` (a host sample over the suite) after the pairs: 9.4% of the vCPU in `tlb_flush_page_locked` and
+`tlb_flush_page_by_mmuidx_async_0`, all from `helper_store_dbatu`. A counting build: 913,561 DBATU writes over a
+boot and one suite, all DBAT0/1, every one off-to-on or on-to-off of a 128 KB window, 64 pages flushed each.
+The fix flushes the one range that mattered, as one run. `bat1.txt` (`QEMU_AOK_BAT_OLD=1` the old way, a
+measuring switch): 8.4% faster, md5 1.418, sha1 1.375, aes 1.185, gunzip 1.102. `bat2.txt`: the committed
+form, two rounds, the same times. Mac OS 9 hung at 0x00f268d0 with the skip applied to a write that leaves
+a BAT off (found by switching each half off in turn); such writes flush both ranges as before.
+
+`tbleft.py TBCOUNT NM-OLD NM-NEW`: replays fusion with the current pairs over a count file: dispatches are
+now 69% of gadgets, and what is left unfused is a thin tail (load+cmpi 0.8%, the rest under 0.5%, many of
+them a compare that a compare+branch pair already takes).
