@@ -15,3 +15,18 @@ Time against the engine without it, geometric mean over the suite, checksums the
 | RISC-V | 0.979 | 0.964 | 0.962 | 0.956 |
 
 Most of it is xz and sort. Gates (`flush-gates.sh`, the four front ends): every transcript identical.
+
+## Arm: TLB contexts per ASID (`ctx*.txt`, MBP5, against the floor above, engine 47e16fe097)
+
+An ASID change sets the TLB aside instead of flushing it. Geometric means, checksums the same in every run:
+
+| | time against before | rounds |
+|---|---|---|
+| one CPU, tables to 8192 (`ctx1`, `ctx3` m13) | 0.979, 0.976 | 3, 3 |
+| one CPU, tables to 32768 (`ctx3` m15, what was kept) | 0.972 | 3 |
+| two CPUs, tables to 8192 (`ctx2`) | 0.995 | 3 |
+| two CPUs, tables to 32768 (`ctx4`) | 0.999 | 5 |
+
+So: a gain on one CPU (tar 16%, find 9%), none on two. Gates identical on all four front ends.
+`asid/asidrun.sh BINARY SMP ENV` is the stale-translation test (no stale byte; with the queued flushes left out
+on purpose, 44400 a process).
