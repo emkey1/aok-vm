@@ -1120,7 +1120,7 @@ extension UTMQemuVirtualMachineError: LocalizedError {
         case .failedToAccessShortcut:
             return NSLocalizedString("Failed to access data from shortcut.", comment: "UTMQemuVirtualMachine")
         case .emulationNotSupported:
-            return NSLocalizedString("This build of UTM does not support emulating the architecture of this VM.", comment: "UTMQemuVirtualMachine")
+            return NSLocalizedString("This version of AOK VM does not have the engine this machine needs.", comment: "UTMQemuVirtualMachine")
         case .qemuError(let message):
             return message
         case .accessDriveImageFailed: return NSLocalizedString("Failed to access drive image path.", comment: "UTMQemuVirtualMachine")

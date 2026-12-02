@@ -1,4 +1,9 @@
-# AOK VM 1.0 (release candidate 8)
+# AOK VM 1.0 (release candidate 9)
+## New in build 16
+* **A smaller app**: the download is less than half the size it was.
+  * ReactOS is no longer built in. Get it under + and Get a Ready-Made Machine (159 MB). A ReactOS machine you already have stays.
+  * The Alpine machine is now just BusyBox and apk. `apk add openrc` adds a service manager. An Alpine machine you already have stays as it is.
+* **68k Macs are gone**: the app no longer runs Quadra 800 machines. A 68k machine you already have stays in the list but does not start.
 ## New in build 15
 * **PowerPC Macs faster again, Mac OS X most of all**: a suite of 17 programs under Mac OS X 10.4 (perl, python, ruby, php, sqlite, openssl, md5, gzip, bzip2, find, tar, and starting programs) runs 1.6 times as fast as in build 14 on an M4 iPad Pro, on a two-processor machine: starting a program takes half the time, md5 and sha1 of a file run 4 times as fast, tar 2.4 times, sqlite 1.3 times. Xbench's Memory, Quartz graphics and user-interface tests went up by about a third to a half on a Mac. What changed in the engine:
   * Mac OS X maps each physical page it clears or copies through a window it switches on and off, about 450,000 times in a few minutes; each switch threw away far more of the translation cache than it had to.
