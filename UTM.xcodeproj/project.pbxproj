@@ -704,7 +704,6 @@
 		CE68E5492E3C3E0A006B3645 /* VMWizardOSClassicMacView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE68E5472E3C3E0A006B3645 /* VMWizardOSClassicMacView.swift */; };
 		CE68E54A2E3C3E0A006B3645 /* VMWizardOSClassicMacView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE68E5472E3C3E0A006B3645 /* VMWizardOSClassicMacView.swift */; };
 		CE68E54B2E3C3E0A006B3645 /* VMWizardOSClassicMacView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE68E5472E3C3E0A006B3645 /* VMWizardOSClassicMacView.swift */; };
-		CE68E5502E404C4F006B3645 /* qemu-m68k-softmmu.framework in Embed Libraries */ = {isa = PBXBuildFile; fileRef = CE2D63EB22653C7400FC7E63 /* qemu-m68k-softmmu.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		CE6C13CA2B63610C003B7032 /* UTMRemoteMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6C13C92B63610C003B7032 /* UTMRemoteMessage.swift */; };
 		CE6C13CB2B63610C003B7032 /* UTMRemoteMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6C13C92B63610C003B7032 /* UTMRemoteMessage.swift */; };
 		CE6D21DC2553A6ED001D29C5 /* VMConfirmActionModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6D21DB2553A6ED001D29C5 /* VMConfirmActionModifier.swift */; };
@@ -1668,7 +1667,6 @@
 				CEA45F9F263519B5002FA97D /* intl.8.framework in Embed Libraries */,
 				CEA45FA0263519B5002FA97D /* gstreamer-1.0.0.framework in Embed Libraries */,
 				CEA45FA1263519B5002FA97D /* gstvideo-1.0.0.framework in Embed Libraries */,
-				CE68E5502E404C4F006B3645 /* qemu-m68k-softmmu.framework in Embed Libraries */,
 				CEA45FA2263519B5002FA97D /* json-glib-1.0.0.framework in Embed Libraries */,
 				CEA45FA3263519B5002FA97D /* pixman-1.0.framework in Embed Libraries */,
 				CEA45FA4263519B5002FA97D /* jpeg.62.framework in Embed Libraries */,
@@ -3897,7 +3895,6 @@
 			inputPaths = (
 				"$(SRCROOT)/aok/images/machines.json",
 				"$(SRCROOT)/aok/images/bundled/alpine-3.24.2-aarch64.zip",
-				"$(SRCROOT)/aok/images/bundled/reactos-0.4.16.zip",
 				"$(SRCROOT)/aok/images/bundled/kolibrios-0.7.7.0-8930.zip",
 				"$(SRCROOT)/aok/RELEASE-NOTES.md",
 			);
@@ -3907,7 +3904,6 @@
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AOKMachines/machines.json",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AOKMachines/alpine-3.24.2-aarch64.zip",
-				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AOKMachines/reactos-0.4.16.zip",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AOKMachines/kolibrios-0.7.7.0-8930.zip",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AOKReleaseNotes.md",
 			);
@@ -4037,8 +4033,6 @@
 			outputPaths = (
 				"$(SRCROOT)/$(SYSROOT_DIR)/Frameworks/qemu-aarch64-softmmu.framework/qemu-aarch64-softmmu",
 				"$(SRCROOT)/$(SYSROOT_DIR)/lib/qemu-aarch64-softmmu.symbols",
-				"$(SRCROOT)/$(SYSROOT_DIR)/Frameworks/qemu-m68k-softmmu.framework/qemu-m68k-softmmu",
-				"$(SRCROOT)/$(SYSROOT_DIR)/lib/qemu-m68k-softmmu.symbols",
 				"$(SRCROOT)/$(SYSROOT_DIR)/Frameworks/qemu-ppc-softmmu.framework/qemu-ppc-softmmu",
 				"$(SRCROOT)/$(SYSROOT_DIR)/lib/qemu-ppc-softmmu.symbols",
 				"$(SRCROOT)/$(SYSROOT_DIR)/Frameworks/qemu-ppc64-softmmu.framework/qemu-ppc64-softmmu",

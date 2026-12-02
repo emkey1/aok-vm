@@ -41,7 +41,7 @@ ARCH = {"aarch64": "aarch64", "x86_64": "x86_64", "x86": "i386", "riscv64": "ris
         "kolibrios": "x86_64", "kolibrios-extras": "x86_64", "freedos": "x86_64",
         "tinycore": "i386"}
 # The app carries these (the Xcode project's "Copy AOK VM machines" names them too).
-BUNDLED = {"alpine-aarch64", "reactos", "kolibrios"}
+BUNDLED = {"alpine-aarch64", "kolibrios"}
 VERSION = 1
 
 

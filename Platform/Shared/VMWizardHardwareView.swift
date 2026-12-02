@@ -133,6 +133,10 @@ struct VMWizardHardwareView: View {
         }
 
         func isSupported(running os: VMWizardOS) -> Bool {
+            // AOK VM: not a machine whose engine the app does not carry (the 68k one, since build 16)
+            guard UTMQemuVirtualMachine.isSupported(systemArchitecture: architecture) else {
+                return false
+            }
             switch os {
             case .Other: return true
             case .macOS: return [.arm64Virt].contains(self)
