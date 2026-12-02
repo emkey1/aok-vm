@@ -10,3 +10,22 @@ diff --color -Naur a/meson.build b/meson.build
    libslirp_deps += [
      cc.find_library('resolv')
    ]
+diff -Naur a/src/socket.c b/src/socket.c
+--- a/src/socket.c
++++ b/src/socket.c
+@@ -1072,7 +1072,14 @@
+     case AF_INET:
+         if (so->so_faddr.s_addr == INADDR_ANY ||
+             (so->so_faddr.s_addr & loopback_mask) ==
+-                (loopback_addr.s_addr & loopback_mask)) {
++                (loopback_addr.s_addr & loopback_mask) ||
++            /*
++             * A link-local client (169.254/16, such as a computer on a USB
++             * cable). Many guests take that network to be on their own wire
++             * and would ask for the client with ARP, which nothing answers.
++             */
++            (so->so_faddr.s_addr & htonl(IN_CLASSB_NET)) ==
++                htonl(0xa9fe0000)) {
+             so->so_faddr = slirp->vhost_addr;
+         }
+         break;

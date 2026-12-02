@@ -3,6 +3,7 @@
 * **A smaller app**: the download is less than half the size it was.
   * ReactOS is no longer built in. Get it under + and Get a Ready-Made Machine (159 MB). A ReactOS machine you already have stays.
   * The Alpine machine is now just BusyBox and apk. `apk add openrc` adds a service manager. An Alpine machine you already have stays as it is.
+* **Port forwards over a USB cable**: a connection from a computer on the iPad's or iPhone's cable (a 169.254 address) to a forwarded TCP port now reaches a Mac OS X machine. It used to hang.
 * **68k Macs are gone**: the app no longer runs Quadra 800 machines. A 68k machine you already have stays in the list but does not start.
 ## New in build 15
 * **PowerPC Macs faster again, Mac OS X most of all**: a suite of 17 programs under Mac OS X 10.4 (perl, python, ruby, php, sqlite, openssl, md5, gzip, bzip2, find, tar, and starting programs) runs 1.6 times as fast as in build 14 on an M4 iPad Pro, on a two-processor machine: starting a program takes half the time, md5 and sha1 of a file run 4 times as fast, tar 2.4 times, sqlite 1.3 times. Xbench's Memory, Quartz graphics and user-interface tests went up by about a third to a half on a Mac. What changed in the engine:
