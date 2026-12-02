@@ -48,6 +48,7 @@ for arch in $arches; do
     echo "== $arch: modules, initramfs"
     k=$S/k-$arch; rm -rf "$k"; mkdir -p "$k"
     bsdtar -xf "$(kpkg "$arch")" -C "$k" lib/modules
+    python3 -I "$here/keep-modules.py" "$(echo "$k"/lib/modules/*)"
     bsdtar -cf "$S/job/in/modules-$arch.tar" --uid 0 --gid 0 -C "$k" lib
     ver=$(ls "$k/lib/modules")
     i=$S/i-$arch; rm -rf "$i"; mkdir -p "$i/bin" "$i/lib/modules/$ver/kernel"
@@ -74,6 +75,8 @@ for os in $oses; do
     if [ "$os" = alpine ]; then
         mkdir -p "$o/etc/aok-vm"
         install -m 755 "$here/alpine/autologin" "$o/etc/aok-vm/autologin"
+        install -m 755 "$here/alpine/boot" "$o/etc/aok-vm/boot"
+        install -m 644 "$here/alpine/inittab" "$o/etc/aok-vm/inittab"
     fi
     bsdtar -cf "$S/job/in/overlay-$os.tar" --uid 0 --gid 0 -C "$o" .
 done

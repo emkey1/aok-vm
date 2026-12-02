@@ -9,8 +9,8 @@
    "architecture": "aarch64",
    "summary": "iSH-AOK's Alpine root on a machine of its own: busybox, apk, a terminal.",
    "file": "alpine-3.24.2-aarch64.zip",
-   "size": 43244884,
-   "sha256": "3fddfab787db95a109bbe9a3be4186d06ef5c6b70e661dd6ba77136b0a761e77"
+   "size": 27323943,
+   "sha256": "620d4f14cea547a33ad4cf3dd68b440ee277ce7cc3f7a9d67e3e807fc3f08661"
   },
   {
    "id": "devuan-aarch64",

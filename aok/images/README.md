@@ -8,7 +8,7 @@ tool set) is the scripts in `/AOK/tools` (`aok/machine`), run in the machine.
 
 | Machine | Bundle | Zipped |
 |---|---|---|
-| Alpine 3.24.2 (aarch64) | 41 MB | 40 MB |
+| Alpine 3.24.2 (aarch64) | 27 MB | 26 MB |
 | Alpine 3.24.2 (x86_64) | 50 MB | 48 MB |
 | Alpine 3.24.2 (x86) | 32 MB | 30 MB |
 | Alpine 3.24.2 (riscv64) | 41 MB | 26 MB |
@@ -16,6 +16,12 @@ tool set) is the scripts in `/AOK/tools` (`aok/machine`), run in the machine.
 | Devuan 6 (x86_64) | 105 MB | 113 MB |
 | Devuan 6 (x86) | 88 MB | 99 MB |
 | Devuan 6 (riscv64) | 95 MB | 80 MB |
+
+The Alpine machine for aarch64, the one the app carries, is smaller since build
+16 (27 MB zipped, from 43): BusyBox and apk with BusyBox's own init
+(`alpine/boot`; OpenRC is used once it is installed), and only the drivers a
+machine of AOK VM's can use (`keep-modules.py`, 429 of 885). The others were
+built before that and change when they are next built.
 
 ```bash
 bash aok/images/build.sh

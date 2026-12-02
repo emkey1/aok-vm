@@ -1,0 +1,16 @@
+#!/bin/sh
+# The small Alpine machine's start (inittab): BusyBox's init, without a service manager. The initramfs has loaded
+# the drivers and taken an address. With OpenRC installed (apk add openrc) its services are started as well.
+mount -t proc proc /proc 2> /dev/null
+mount -t sysfs sys /sys 2> /dev/null
+mkdir -p /dev/pts /dev/shm
+mount -t devpts -o gid=5,mode=620,ptmxmode=666 devpts /dev/pts 2> /dev/null
+mount -t tmpfs -o mode=1777,nosuid,nodev shm /dev/shm 2> /dev/null
+mount -t tmpfs -o mode=755,nosuid,nodev run /run 2> /dev/null
+ln -sf /proc/self/fd /dev/fd
+mkdir -p /run/lock /AOK/persist
+hostname -F /etc/hostname
+mount -a 2> /dev/null
+ifconfig lo 127.0.0.1 up
+[ -x /sbin/openrc ] && { /sbin/openrc sysinit; /sbin/openrc boot; /sbin/openrc default; }
+exit 0

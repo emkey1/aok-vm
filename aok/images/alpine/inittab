@@ -1,0 +1,4 @@
+::sysinit:/etc/aok-vm/boot
+tty1::respawn:/sbin/getty -n -l /etc/aok-vm/autologin 38400 tty1
+::ctrlaltdel:/sbin/reboot
+::shutdown:/bin/umount -a -r
