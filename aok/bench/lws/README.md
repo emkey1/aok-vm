@@ -30,3 +30,11 @@ An ASID change sets the TLB aside instead of flushing it. Geometric means, check
 So: a gain on one CPU (tar 16%, find 9%), none on two. Gates identical on all four front ends.
 `asid/asidrun.sh BINARY SMP ENV` is the stale-translation test (no stale byte; with the queued flushes left out
 on purpose, 44400 a process).
+
+## RISC-V: an sfence.vma with an address flushes one page (`rv1.txt`, `rv2.txt`, MBP5, against the floor above, engine 144ae3bfc8)
+
+One CPU 0.950, two CPUs 0.946 of the time before (geometric means, checksums the same in every run). Forkexec 0.79
+and 0.78, pipes 0.79 and 0.81; pydict on two CPUs 1.029. Gates identical on all four front ends.
+`asid/rvrun.sh BINARY SMP ENV` runs `hugetest.py` and `asidtest.py`: no stale page on 1 or 4 CPUs. With the superpage
+size left out on purpose, 57963 stale pages. With one user page flush in eight skipped, the guest hangs (its time
+limit does not end it: QEMU blocks SIGALRM, so kill it by hand).
