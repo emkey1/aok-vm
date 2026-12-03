@@ -55,4 +55,4 @@ App build 14 against the app of engine c8a3a536bb, two runs each (old, new, new,
 512 MB, driven over QMP (`ipad-one.sh`, `ipad-ab.sh`). Means, old then new: start to the Finder 43 and 37.5 s (screen
 looks about 3 s apart); an AppleScript loop of 3,000,000 turns 61.8 and 58 s; the Finder's copy of the System Folder
 38.5 and 36 s. Gauge PRO's memory figure is not comparable: it names whichever of its tests won, 128-bit on the old,
-mostly 64-bit on the new (717 and 752 MB/s).
+mostly 64-bit on the new (719 and 751 MB/s).
