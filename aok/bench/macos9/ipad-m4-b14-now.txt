@@ -1,0 +1,64 @@
+old1 boot 42
+old1 mem 716.3 MB/sec moving memory (128-bit)
+old1 mem 719.7 MB/sec moving memory (128-bit)
+old1 mem 724.9 MB/sec moving memory (128-bit)
+old1 mem 721.5 MB/sec moving memory (128-bit)
+old1 mem 719.1 MB/sec moving memory (128-bit)
+old1 mem 717.9 MB/sec moving memory (128-bit)
+old1 mem 719.4 MB/sec moving memory (128-bit)
+old1 mem 717.1 MB/sec moving memory (128-bit)
+old1 mem 717.3 MB/sec moving memory (128-bit)
+old1 mem 718.4 MB/sec moving memory (128-bit)
+old1 loop1 guest 61 host 62
+old1 loop2 guest 61 host 61
+old1 loop3 guest 61 host 62
+old1 copy guest 39 host 40
+old1 DONE
+new2 boot 37
+new2 mem 744.0 MB/sec moving memory (64-bit stream)
+new2 mem 713.0 MB/sec moving memory (128-bit)
+new2 mem 733.1 MB/sec moving memory (128-bit)
+new2 mem 780.0 MB/sec moving memory (64-bit)
+new2 mem 728.6 MB/sec moving memory (64-bit)
+new2 mem Memory Performance: 815.6 MB/sec moving memory (64-bit)
+new2 mem 759.6 MB/sec moving memory (64-bit)
+new2 mem 730.7 MB/sec moving memory (64-bit)
+new2 mem 718.6 MB/sec moving memory (128-bit)
+new2 mem 734.5 MB/sec moving memory (64-bit)
+new2 loop1 guest 59 host 60
+new2 loop2 guest 59 host 60
+new2 loop3 guest 59 host 60
+new2 copy guest 37 host 38
+new2 DONE
+new3 boot 38
+new3 mem 811.3 MB/sec moving memory (64-bit stream)
+new3 mem 737.4 MB/sec moving memory (64-bit)
+new3 mem 720.2 MB/sec moving memory (64-bit stream)
+new3 mem 739.4 MB/sec moving memory (64-bit)
+new3 mem 755.6 MB/sec moving memory (64-bit)
+new3 mem 741.8 MB/sec moving memory (128-bit)
+new3 mem 800.0 MB/sec moving memory (64-bit)
+new3 mem 753.3 MB/sec moving memory (64-bit)
+new3 mem 745.4 MB/sec moving memory (64-bit)
+new3 mem 762.8 MB/sec moving memory (64-bit)
+new3 loop1 guest 57 host 58
+new3 loop2 guest 57 host 57
+new3 loop3 guest 57 host 58
+new3 copy guest 35 host 35
+new3 DONE
+old4 boot 44
+old4 mem 698.3 MB/sec moving memory (128-bit)
+old4 mem 711.0 MB/sec moving memory (128-bit)
+old4 mem 721.5 MB/sec moving memory (128-bit)
+old4 mem 721.7 MB/sec moving memory (128-bit)
+old4 mem 721.0 MB/sec moving memory (128-bit)
+old4 mem 707.7 MB/sec moving memory (128-bit)
+old4 mem 722.8 MB/sec moving memory (128-bit)
+old4 mem 722.3 MB/sec moving memory (128-bit)
+old4 mem 725.7 MB/sec moving memory (128-bit)
+old4 mem 727.5 MB/sec moving memory (128-bit)
+old4 loop1 guest 63 host 63
+old4 loop2 guest 63 host 63
+old4 loop3 guest 62 host 63
+old4 copy guest 38 host 38
+old4 DONE

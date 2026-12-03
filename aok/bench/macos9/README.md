@@ -48,3 +48,11 @@ the CD with the disk attached, `os9-hd-start.sh brew|new` the disk alone with th
 devices, `look.sh NAME ACTIONS...` acts and leaves a picture. Menus stay open after a
 click, so a menu item is two clicks: Special is at 245,10 and its Shut Down at 270,135.
 The machine needs `usb=on` (../upstream-fixes/README.md, last section).
+
+## Timed on an iPad Pro M4 (2026-12-03, `ipad-m4-b14-now.txt`)
+
+App build 14 against the app of engine c8a3a536bb, two runs each (old, new, new, old), a fresh disk each run, one CPU,
+512 MB, driven over QMP (`ipad-one.sh`, `ipad-ab.sh`). Means, old then new: start to the Finder 43 and 37.5 s (screen
+looks about 3 s apart); an AppleScript loop of 3,000,000 turns 61.8 and 58 s; the Finder's copy of the System Folder
+38.5 and 36 s. Gauge PRO's memory figure is not comparable: it names whichever of its tests won, 128-bit on the old,
+mostly 64-bit on the new (717 and 752 MB/s).
