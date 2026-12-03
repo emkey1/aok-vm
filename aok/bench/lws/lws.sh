@@ -26,6 +26,7 @@ run() { # binary env
   case $A in
   aarch64) set -- "$1" "$2" -M virt -cpu ${CPUM:-cortex-a72} -kernel $W/kernel/vmlinuz-virt-aarch64 -append "console=ttyAMA0 $P" ;;
   riscv64) set -- "$1" "$2" -M virt -cpu ${CPUM:-rv64} -L $W/src-aok/pc-bios -kernel $W/kernel/Image-lts-riscv64 -append "console=ttyS0 $P" ;;
+  x86)     set -- "$1" "$2" -M q35 -cpu ${CPUM:-qemu32,+rdrand} -L $W/src-aok/pc-bios -nic none -kernel $W/kernel/vmlinuz-virt-x86 -append "console=ttyS0 random.trust_cpu=on $P" ;;
   x86_64)  set -- "$1" "$2" -M q35 -cpu ${CPUM:-qemu64,+rdrand} -L $W/src-aok/pc-bios -nic none -kernel $W/kernel/vmlinuz-virt-x86_64 -append "console=ttyS0 random.trust_cpu=on $P" ;;
   esac
   b=$1; e=$2; shift 2
