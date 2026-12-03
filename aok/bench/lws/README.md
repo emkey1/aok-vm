@@ -52,3 +52,9 @@ On against QEMU_AOK_NO_PAIRS=1 in the same app, two interleaved rounds: 0.895 (p
 0.854; md5 1.004). Checksums agree. A third round was cut off when the iPad locked, and is left out. The eight x86
 gates are identical. `x86-tbpairs.py` reads QEMU_AOK_TBCOUNT's file, `x86-pick.py` picks the pairs from it by greedy
 simulation (160 pairs: 30% of the dispatches), `ipad-ab.sh` is the interleaved run.
+
+## x86: more fused pairs (`ipad-x86-pairs2-32.txt`, `ipad-x86-pairs2-64.txt`, iPad Pro M4, one CPU, engine c8a3a536bb)
+
+523 pairs against the 229 of 09963aebb2, interleaved in one app with a temporary switch, since removed. 32-bit guest:
+new/old 0.917 over the suite (four rounds). 64-bit guest: 0.994, within the noise (three rounds; the fourth hung at
+start and was dropped). Sums agree; the eight x86 gates are identical.
