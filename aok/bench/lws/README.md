@@ -58,3 +58,10 @@ simulation (160 pairs: 30% of the dispatches), `ipad-ab.sh` is the interleaved r
 523 pairs against the 229 of 09963aebb2, interleaved in one app with a temporary switch, since removed. 32-bit guest:
 new/old 0.917 over the suite (four rounds). 64-bit guest: 0.994, within the noise (three rounds; the fourth hung at
 start and was dropped). Sums agree; the eight x86 gates are identical.
+
+## x86: four CPUs (`ipad-x86-smp4-32.txt`, `ipad-x86-smp4-64.txt`, iPad Pro M4, engine c8a3a536bb)
+
+`lws4-guest.sh` runs four copies of each job at once (MTTCG, one pass); `ipad-smp4.sh` is the interleaved run,
+`ipad-read.py` its reader, which gives up after 120 s of silence. 523 pairs on/off, three rounds: 32-bit 0.919, 64-bit
+0.915. All 24 copies of every job agree in each. The first 32-bit "off" run was about 15% faster than the later two
+(a cooler iPad, probably); medians are used, and that round does not show the gain. Re-runs after a hang since 14:38 on 2026-12-03: 40 of 40 starts of the 64-bit machine fine.
