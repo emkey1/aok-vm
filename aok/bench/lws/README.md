@@ -38,3 +38,10 @@ and 0.78, pipes 0.79 and 0.81; pydict on two CPUs 1.029. Gates identical on all 
 `asid/rvrun.sh BINARY SMP ENV` runs `hugetest.py` and `asidtest.py`: no stale page on 1 or 4 CPUs. With the superpage
 size left out on purpose, 57963 stale pages. With one user page flush in eight skipped, the guest hangs (its time
 limit does not end it: QEMU blocks SIGALRM, so kill it by hand).
+
+## iPad Pro M4, ARM64 Linux, one CPU (`ipad-*.txt`, `ipad-cmp.py`)
+
+Three boots of two passes each, medians. App with engine 47e16fe097 (`after`) against engine de7924214c (`before`):
+0.966; xz 0.741, sort 0.826. Against itself with QEMU_AOK_NO_TLB_CONTEXTS=1 (`afterold`): 1.003, so the ASID contexts
+show no gain here (it was not checked separately that the app's engine saw the variable, but tar and find are level
+with `before` too). The gain is the TLB floor. Checksums agree.
