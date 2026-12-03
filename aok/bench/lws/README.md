@@ -45,3 +45,10 @@ Three boots of two passes each, medians. App with engine 47e16fe097 (`after`) ag
 0.966; xz 0.741, sort 0.826. Against itself with QEMU_AOK_NO_TLB_CONTEXTS=1 (`afterold`): 1.003, so the ASID contexts
 show no gain here (it was not checked separately that the app's engine saw the variable, but tar and find are level
 with `before` too). The gain is the TLB floor. Checksums agree.
+
+## x86: fused pairs (`ipad-x86-pairs.txt`, iPad Pro M4, one CPU, engine 09963aebb2)
+
+On against QEMU_AOK_NO_PAIRS=1 in the same app, two interleaved rounds: 0.895 (pydict 0.741, shloop 0.835, pystart
+0.854; md5 1.004). Checksums agree. A third round was cut off when the iPad locked, and is left out. The eight x86
+gates are identical. `x86-tbpairs.py` reads QEMU_AOK_TBCOUNT's file, `x86-pick.py` picks the pairs from it by greedy
+simulation (160 pairs: 30% of the dispatches), `ipad-ab.sh` is the interleaved run.
