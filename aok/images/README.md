@@ -20,7 +20,11 @@ tool set) is the scripts in `/AOK/tools` (`aok/machine`), run in the machine.
 The Alpine machine for aarch64, the one the app carries, is smaller since build
 16 (27 MB zipped, from 43): BusyBox and apk with BusyBox's own init
 (`alpine/boot`; OpenRC is used once it is installed), and only the drivers a
-machine of AOK VM's can use (`keep-modules.py`, 429 of 885). The others were
+machine of AOK VM's can use (`keep-modules.py`, 429 of 885). Its desktop
+(`/AOK/tools/setup-wayland.sh`, then `desktop`) needs no OpenRC: `desktop` starts
+udevd and seatd itself. Checked 2026-12-04 on engine c8a3a536bb (a Mac build, the
+app's devices): installed in 4 minutes, labwc with the keyboard working, and again
+after a reboot. The others were
 built before that and change when they are next built.
 
 ```bash
