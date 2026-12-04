@@ -1,0 +1,401 @@
+From 45a6c9cb65d7e7072a0ded3dfcb13698839f1fd8 Mon Sep 17 00:00:00 2001
+From: Mike Miller <emkey1@oneopa.com>
+Date: Fri, 4 Dec 2026 07:10:35 +0000
+Subject: [PATCH] target/i386: aok: PROTOTYPE, rax rcx rdx rsp kept in x1-x4
+ (QEMU_AOK_HR=1)
+
+For timing only. genhr.py gives 39 common gadgets a form for each choice
+of their register operands among the four, and an L form that loads them
+first; a run of such gadgets keeps the four in x1-x4, which the slow paths
+already save around C, and writes registers through to env. Any other
+gadget ends the run. Off unless QEMU_AOK_HR is set.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ target/i386/tcg/aok/gadgets.S       |   1 +
+ target/i386/tcg/aok/genhr.py        | 195 ++++++++++++++++++++++++++++
+ target/i386/tcg/aok/hr.h.inc        |  41 ++++++
+ target/i386/tcg/aok/translate-x86.c |  73 +++++++++++
+ 4 files changed, 310 insertions(+)
+ create mode 100644 target/i386/tcg/aok/genhr.py
+ create mode 100644 target/i386/tcg/aok/hr.h.inc
+
+diff --git a/target/i386/tcg/aok/gadgets.S b/target/i386/tcg/aok/gadgets.S
+index 6f09069d00..0278d12061 100644
+--- a/target/i386/tcg/aok/gadgets.S
++++ b/target/i386/tcg/aok/gadgets.S
+@@ -2400,3 +2400,4 @@ x86_fp_cvtt fp_cvttsd2sq, x, 0x43e, call_hret64
+ /* ---- Fused pairs (genpairs.py) ------------------------------------------- */
+ 
+ #include "pairs.S.inc"
++#include "hr.S.inc"
+diff --git a/target/i386/tcg/aok/genhr.py b/target/i386/tcg/aok/genhr.py
+new file mode 100644
+index 0000000000..79f6644d17
+--- /dev/null
++++ b/target/i386/tcg/aok/genhr.py
+@@ -0,0 +1,195 @@
++#!/usr/bin/env python3
++# PROTOTYPE (hot guest registers): writes hr.S.inc and hr.h.inc.
++#
++# rax, rcx, rdx and rsp are kept in x1-x4 for a run of these gadgets; a
++# register written is stored to env as well (write-through), so nothing
++# outside a run sees a difference. Each gadget below gets a form for each
++# choice of its register operands (one of the four, or env as before), and
++# each such form an "L" entry that first loads the four: the first gadget of
++# a run. The operand words stay as they are; only the gadget changes.
++#
++# The slow paths save and restore x1-x4 around C (x86_call_slow).
++import itertools
++CACHED = [0, 8, 16, 32]                 # rax rcx rdx rsp
++HREG = ['1', '2', '3', '4']
++ENV = 4
++
++def rd(slot, code, bits, dst):
++    """Read the register operand of \\slot into x\\dst."""
++    r = 'w' if bits == 32 else 'x'
++    if code == ENV:
++        return ['ldr x%s, [_ip, #%d]' % (dst, 8 * slot),
++                'ldr %s%s, [_cpu, x%s]' % (r, dst, dst)]
++    return ['mov %s%s, %s%s' % (r, dst, r, HREG[code])]
++
++def wr(code, bits, src, opreg='x8'):
++    """Write x\\src (zero-extended already at 32 bits) to the register."""
++    if code == ENV:
++        return ['str x%s, [_cpu, %s]' % (src, opreg)]
++    r = 'w' if bits == 32 else 'x'
++    return ['mov %s%s, %s%s' % (r, HREG[code], r, src),
++            'str x%s, [_cpu, #%d]' % (src, CACHED[code])]
++
++def base_addr(slot, code, bits):
++    """_addr from a base operand at \\slot and the displacement after it."""
++    if code == ENV:
++        body = ['ldp x9, x10, [_ip, #%d]' % (8 * slot), 'ldr x9, [_cpu, x9]']
++        b = 'x9'
++    else:
++        body = ['ldr x10, [_ip, #%d]' % (8 * (slot + 1))]
++        b = 'x' + HREG[code]
++    return body, b
++
++GADGETS = []        # (base, nslots, fn(codes, name) -> lines)
++
++def g_mov(bits):
++    def f(c, name):
++        L = []
++        if c[0] == ENV: L.append('ldr x8, [_ip]')
++        L += rd(1, c[1], bits, '12')
++        L += wr(c[0], bits, '12')
++        L.append('gret 2')
++        return L
++    GADGETS.append(('mov%d' % bits, 2, f))
++
++def g_alu_rr(name, op, bits, store):
++    def f(c, gname):
++        L = []
++        if c[0] == ENV: L.append('ldr x8, [_ip]')
++        L += rd(0, c[0], bits, '10') if c[0] != ENV else ['ldr %s10, [_cpu, x8]' % ('w' if bits == 32 else 'x')]
++        L += rd(1, c[1], bits, '11')
++        L.append('alu_core %s, %d' % (op, bits))
++        if store: L += wr(c[0], bits, '12')
++        L.append('alu_setcc %s, %d' % (op, bits))
++        L.append('gret 2')
++        return L
++    GADGETS.append(('%s%d_rr' % (name, bits), 2, f))
++
++def g_alu_ri(name, op, bits, store):
++    def f(c, gname):
++        L = []
++        if c[0] == ENV:
++            L += ['ldp x8, x11, [_ip]', 'ldr %s10, [_cpu, x8]' % ('w' if bits == 32 else 'x')]
++        else:
++            L += ['ldr x11, [_ip, #8]'] + rd(0, c[0], bits, '10')
++        L.append('alu_core %s, %d' % (op, bits))
++        if store: L += wr(c[0], bits, '12')
++        L.append('alu_setcc %s, %d' % (op, bits))
++        L.append('gret 2')
++        return L
++    GADGETS.append(('%s%d_ri' % (name, bits), 1, f))
++
++def g_load(bits):
++    ld = 'ldr w17' if bits == 32 else 'ldr x17'
++    def f(c, gname):
++        L = []
++        if c[0] == ENV: L.append('ldr x8, [_ip]')
++        body, b = base_addr(1, c[1], 64)
++        L += body + ['add _ip, _ip, #40', 'add _addr, %s, x10' % b]
++        L += ['x86_probe %d, %s, AOK_TLBE_READ' % (bits, gname), ld + ', [_addr]', 'ld_barrier']
++        L += wr(c[0], 64, '17')
++        L += ['gret_ahead', 'x86_slow_ld %d, %s' % (bits, gname)]
++        return L
++    GADGETS.append(('load%d_bd' % bits, 2, f))
++
++def g_store(bits):
++    def f(c, gname):
++        L = []
++        if c[0] == ENV: L.append('ldr x8, [_ip]')
++        body, b = base_addr(1, c[1], 64)
++        L += body + ['add _ip, _ip, #40', 'add _addr, %s, x10' % b]
++        L += ['ldr x17, [_cpu, x8]'] if c[0] == ENV else ['mov x17, x%s' % HREG[c[0]]]
++        L += ['x86_probe %d, %s, AOK_TLBE_WRITE' % (bits, gname), 'st_barrier',
++              'stmem %d, 17, [_addr]' % bits, 'gret_ahead', 'x86_slow_st %d, %s' % (bits, gname)]
++        return L
++    GADGETS.append(('store%d_bd' % bits, 2, f))
++
++def g_ea():
++    def f(c, gname):
++        L = rd(0, c[0], 64, '9') + rd(1, c[1], 64, '10')
++        L += ['ldp x11, x12, [_ip, #16]', 'lsl x10, x10, x11', 'add x9, x9, x12',
++              'add _ea, x9, x10', 'gret 4']
++        return L
++    GADGETS.append(('ea', 2, f))
++
++def g_lea(bits):
++    def f(c, gname):
++        L = []
++        if c[0] == ENV: L.append('ldr x8, [_ip]')
++        L += rd(1, c[1], 64, '9') + rd(2, c[2], 64, '10')
++        L += ['ldp x11, x12, [_ip, #24]', 'lsl x10, x10, x11', 'add x9, x9, x12']
++        L += ['add x9, x9, x10'] if bits == 64 else ['add w9, w9, w10']
++        L += wr(c[0], bits, '9') + ['gret 5']
++        return L
++    GADGETS.append(('lea%d' % bits, 3, f))
++
++def g_push():
++    def f(c, gname):
++        L = []
++        if c[0] == ENV: L += ['ldr x8, [_ip]', 'add _ip, _ip, #24', 'ldr x17, [_cpu, x8]']
++        else: L += ['add _ip, _ip, #24', 'mov x17, x%s' % HREG[c[0]]]
++        L += ['sub x5, x4, #8', 'mov _addr, x5', 'x86_probe 64, %s, AOK_TLBE_WRITE' % gname,
++              'st_barrier', 'str x17, [_addr]', 'mov x4, x5',
++              'str x5, [_cpu, #AOK_X86_ENV_RSP]', 'gret_ahead', 'x86_slow_st 64, %s' % gname]
++        return L
++    GADGETS.append(('push', 1, f))
++
++def g_pop():
++    def f(c, gname):
++        L = []
++        if c[0] == ENV: L.append('ldr x8, [_ip]')
++        L += ['add _ip, _ip, #24', 'mov x5, x4', 'mov _addr, x5',
++              'x86_probe 64, %s, AOK_TLBE_READ' % gname, 'ldr x17, [_addr]', 'ld_barrier',
++              'add x5, x5, #8', 'mov x4, x5', 'str x5, [_cpu, #AOK_X86_ENV_RSP]']
++        L += wr(c[0], 64, '17')
++        L += ['gret_ahead', 'x86_slow_ld 64, %s' % gname]
++        return L
++    GADGETS.append(('pop', 1, f))
++
++for b in (32, 64):
++    g_mov(b)
++    for name, op, st in (('add', 'add', 1), ('or', 'or', 1), ('and', 'and', 1), ('sub', 'sub', 1),
++                         ('xor', 'xor', 1), ('cmp', 'sub', 0), ('test', 'and', 0)):
++        g_alu_rr(name, op, b, st)
++        g_alu_ri(name, op, b, st)
++    g_load(b)
++    g_store(b)
++    g_lea(b)
++g_ea()
++g_push()
++g_pop()
++
++S = ['/* Generated by genhr.py: a PROTOTYPE, see there. */', '']
++H = ['/* Generated by genhr.py: a PROTOTYPE, see there. */',
++     '#define X86_HR(X) \\']
++tabs = []
++for base, n, f in GADGETS:
++    names = []
++    for load in (0, 1):
++        for codes in itertools.product(range(5), repeat=n):
++            # index = sum code[k] * 5^k, + 5^n for the L form
++            pass
++    order = []
++    for load in (0, 1):
++        for idx in range(5 ** n):
++            codes = [(idx // 5 ** k) % 5 for k in range(n)]
++            gname = 'hr_%s_%s%s' % (base, ''.join(map(str, codes)), '_L' if load else '')
++            order.append(gname)
++            if all(x == ENV for x in codes) and not load and base not in ('push', 'pop'):
++                pass
++            S.append('.gadget %s' % gname)
++            if load:
++                S += ['    ldp x1, x2, [_cpu, #0]', '    ldr x3, [_cpu, #16]', '    ldr x4, [_cpu, #32]']
++            S += ['    ' + l for l in f(codes, gname)]
++    tabs.append((base, n, order))
++    H.append('    X(%s, %d) \\' % (base, n))
++H.append('')
++S += ['', '#ifdef __APPLE__', '    .section __DATA,__const', '#else', '    .section .data.rel.ro', '#endif',
++      '    .balign 8']
++for base, n, order in tabs:
++    S += ['    .globl SYM(aok_hr_tab_%s)' % base, 'SYM(aok_hr_tab_%s):' % base]
++    S += ['    .quad SYM(aok_gadget_x86_%s)' % g for g in order]
++S += ['    .text', '']
++open('hr.S.inc', 'w').write('\n'.join(S))
++open('hr.h.inc', 'w').write('\n'.join(H))
++print(len(tabs), 'gadgets,', sum(len(o) for _, _, o in tabs), 'forms')
+diff --git a/target/i386/tcg/aok/hr.h.inc b/target/i386/tcg/aok/hr.h.inc
+new file mode 100644
+index 0000000000..4e860a24c6
+--- /dev/null
++++ b/target/i386/tcg/aok/hr.h.inc
+@@ -0,0 +1,41 @@
++/* Generated by genhr.py: a PROTOTYPE, see there. */
++#define X86_HR(X) \
++    X(mov32, 2) \
++    X(add32_rr, 2) \
++    X(add32_ri, 1) \
++    X(or32_rr, 2) \
++    X(or32_ri, 1) \
++    X(and32_rr, 2) \
++    X(and32_ri, 1) \
++    X(sub32_rr, 2) \
++    X(sub32_ri, 1) \
++    X(xor32_rr, 2) \
++    X(xor32_ri, 1) \
++    X(cmp32_rr, 2) \
++    X(cmp32_ri, 1) \
++    X(test32_rr, 2) \
++    X(test32_ri, 1) \
++    X(load32_bd, 2) \
++    X(store32_bd, 2) \
++    X(lea32, 3) \
++    X(mov64, 2) \
++    X(add64_rr, 2) \
++    X(add64_ri, 1) \
++    X(or64_rr, 2) \
++    X(or64_ri, 1) \
++    X(and64_rr, 2) \
++    X(and64_ri, 1) \
++    X(sub64_rr, 2) \
++    X(sub64_ri, 1) \
++    X(xor64_rr, 2) \
++    X(xor64_ri, 1) \
++    X(cmp64_rr, 2) \
++    X(cmp64_ri, 1) \
++    X(test64_rr, 2) \
++    X(test64_ri, 1) \
++    X(load64_bd, 2) \
++    X(store64_bd, 2) \
++    X(lea64, 3) \
++    X(ea, 2) \
++    X(push, 1) \
++    X(pop, 1) \
+diff --git a/target/i386/tcg/aok/translate-x86.c b/target/i386/tcg/aok/translate-x86.c
+index 294796c269..cccd3bc21c 100644
+--- a/target/i386/tcg/aok/translate-x86.c
++++ b/target/i386/tcg/aok/translate-x86.c
+@@ -315,6 +315,9 @@ typedef struct Ctx {
+     /* Where each gadget of the insn began (pair_steps()). */
+     unsigned ngs;
+     uint64_t *gs[64];
++    /* PROTOTYPE hot registers: where the last run of hr forms ended. */
++    uint64_t *hr_end;
++    bool hr_valid;
+ } Ctx;
+ 
+ /*
+@@ -386,6 +389,70 @@ static const AokPair x86_pair_list[] = { X86_PAIRS(PAIR) };
+ static AokPairSet x86_pairs = { x86_pair_list, ARRAY_SIZE(x86_pair_list) };
+ static bool x86_pairs_on;
+ 
++/*
++ * PROTOTYPE, hot registers (genhr.py): QEMU_AOK_HR=1 puts the form of each
++ * gadget genhr.py knows that keeps rax, rcx, rdx and rsp in x1-x4. They are
++ * loaded by the first of a run (its L form) and good until any other gadget,
++ * which may change them; registers are written through to env.
++ */
++#include "hr.h.inc"
++#define HR_DECL(b, n) DECL(b) extern const uintptr_t aok_hr_tab_##b[];
++X86_HR(HR_DECL)
++typedef struct { Gadget g; const uintptr_t *tab; int n; } HrSpec;
++#define HR_SPEC(b, n) { G(b), aok_hr_tab_##b, n },
++static const HrSpec hr_specs[] = { X86_HR(HR_SPEC) };
++static bool x86_hr_on;
++
++static int hr_code(uint64_t off)
++{
++    switch (off) {
++    case 0: return 0;
++    case 8: return 1;
++    case 16: return 2;
++    case 32: return 3;
++    default: return 4;
++    }
++}
++
++static void hr_steps(Ctx *c)
++{
++    bool valid;
++
++    if (!x86_hr_on) {
++        return;
++    }
++    if (c->ngs == ARRAY_SIZE(c->gs) || c->g.overflow) {
++        c->hr_valid = false;
++        return;
++    }
++    valid = c->ngs && c->hr_valid && c->hr_end == c->gs[0];
++    for (unsigned i = 0; i < c->ngs; i++) {
++        uint64_t *gp = c->gs[i];
++        const HrSpec *s = NULL;
++        int idx = 0, m = 1;
++
++        for (unsigned j = 0; j < ARRAY_SIZE(hr_specs); j++) {
++            if (*gp == (uintptr_t)hr_specs[j].g) {
++                s = &hr_specs[j];
++                break;
++            }
++        }
++        if (!s) {
++            valid = false;
++            continue;
++        }
++        for (int k = 0; k < s->n; k++, m *= 5) {
++            idx += hr_code(gp[1 + k]) * m;
++        }
++        if (!valid) {
++            idx += m;
++        }
++        *gp = s->tab[idx];
++        valid = true;
++    }
++    c->hr_valid = valid;
++}
++
+ /* The insn's gadgets, in order, offered to the pair table. */
+ static void pair_steps(Ctx *c)
+ {
+@@ -394,6 +461,8 @@ static void pair_steps(Ctx *c)
+             c->tbc->g[c->tbc->ng++] = *c->gs[i];
+         }
+     }
++    hr_steps(c);
++    c->hr_end = c->g.p;
+     if (!x86_pairs_on || c->g.overflow) {
+         return;
+     }
+@@ -412,6 +481,7 @@ static void pair_steps(Ctx *c)
+             }
+         }
+     }
++    c->hr_end = c->g.p;
+ }
+ 
+ /* ---- Operands --------------------------------------------------------- */
+@@ -2790,6 +2860,7 @@ static void __attribute__((constructor)) x86_aok_init(void)
+         x86_nohf = strtoul(s, NULL, 16);
+     }
+     x86_pairs_on = !getenv("QEMU_AOK_NO_PAIRS");
++    x86_hr_on = getenv("QEMU_AOK_HR");
+     aok_pair_set_init(&x86_pairs);
+     x86_nolive = getenv("QEMU_AOK_X86_NOLIVE");
+     x86_nomb = getenv("QEMU_AOK_X86_NOMB");
+@@ -4775,6 +4846,8 @@ static bool translate(Ctx *c, CPUState *cs, TranslationBlock *tb,
+     aok_gen_begin(&c->g, cs, tb, max_insns, cpu_mmu_index(cs, false));
+     c->g.lookup = G(lookup);
+     c->ngs = 0;
++    c->hr_end = NULL;
++    c->hr_valid = false;
+     if (tbcount_file) {
+         if (!c->tbc) {
+             c->tbc = g_new0(TBCount, 1);
+-- 
+2.56.0
+
