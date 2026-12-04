@@ -1,0 +1,65 @@
+diff --git a/target/i386/tcg/aok/translate-x86.c b/target/i386/tcg/aok/translate-x86.c
+index 294796c269..a2db2d6119 100644
+--- a/target/i386/tcg/aok/translate-x86.c
++++ b/target/i386/tcg/aok/translate-x86.c
+@@ -329,6 +329,8 @@ typedef struct TBCount {
+     uint64_t pc;
+     unsigned ng;
+     uintptr_t *g;
++    unsigned nw;
++    uint64_t *w;
+ } TBCount;
+ static const char *tbcount_file;
+ static TBCount *tbcount_list;
+@@ -348,8 +350,8 @@ static void tbcount_dump(void)
+             continue;
+         }
+         fprintf(f, "%" PRIu64 " %" PRIx64, t->n, t->pc);
+-        for (unsigned i = 0; i < t->ng; i++) {
+-            fprintf(f, " %" PRIxPTR, t->g[i]);
++        for (unsigned i = 0; i < t->nw; i++) {
++            fprintf(f, " %" PRIx64, t->w[i]);
+         }
+         fputc('\n', f);
+     }
+@@ -393,6 +395,13 @@ static void pair_steps(Ctx *c)
+         if (c->tbc->ng < TBC_MAX) {
+             c->tbc->g[c->tbc->ng++] = *c->gs[i];
+         }
++        uint64_t *e = i + 1 < c->ngs ? c->gs[i + 1] : c->g.p;
++        if (c->tbc->nw + (e - c->gs[i]) + 1 < TBC_MAX * 4 && e > c->gs[i]) {
++            c->tbc->w[c->tbc->nw++] = ~0ull;
++            for (uint64_t *q = c->gs[i]; q < e; q++) {
++                c->tbc->w[c->tbc->nw++] = *q;
++            }
++        }
+     }
+     if (!x86_pairs_on || c->g.overflow) {
+         return;
+@@ -4779,8 +4788,10 @@ static bool translate(Ctx *c, CPUState *cs, TranslationBlock *tb,
+         if (!c->tbc) {
+             c->tbc = g_new0(TBCount, 1);
+             c->tbc->g = g_new(uintptr_t, TBC_MAX);
++            c->tbc->w = g_new(uint64_t, TBC_MAX * 4);
+         }
+         c->tbc->ng = 0;
++        c->tbc->nw = 0;
+         c->tbc->pc = pc;
+         aok_emit_gadget(&c->g, G(tbcount));
+         aok_emit(&c->g, (uintptr_t)&c->tbc->n);
+@@ -5017,6 +5028,7 @@ int x86_aok_translate_code(CPUState *cs, TranslationBlock *tb,
+     if (c->g.n_insns == 0) {
+         if (c->tbc) {
+             g_free(c->tbc->g);
++            g_free(c->tbc->w);
+             g_free(c->tbc);
+         }
+         aok_stats.declined_first++;
+@@ -5036,6 +5048,7 @@ int x86_aok_translate_code(CPUState *cs, TranslationBlock *tb,
+         TBCount *t = c->tbc;
+ 
+         t->g = g_renew(uintptr_t, t->g, t->ng);
++        t->w = g_renew(uint64_t, t->w, t->nw);
+         qemu_mutex_lock(&tbcount_lock);
+         t->next = tbcount_list;
+         tbcount_list = t;
