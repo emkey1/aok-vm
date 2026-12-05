@@ -1,0 +1,11 @@
+gates-ppc.sh build-pst (engine 4f3af25316's table), against QEMU_AOK=0:
+ppc-a vs ppc-t: 166 lines IDENTICAL
+HEAPSTRESS ok 40 rounds
+TLBFOLD ok: 0 of 120000 checks wrong   (and twelve at once: 0 wrong each)
+aok stitch: 68676 stitches (218925 gadgets), 102518 pairs
+aok: 102518 pairs fused, 4146 of them forwarding a register
+vectest: 42 lines with the gadgets, 42 without; 0 differ
+fpstress single pass: 20 lines with the gadgets, 20 without; 0 differ
+ctxtest: gadgets/TCG, with and without TLB contexts: PASS x4
+Mac OS 9.2.2 (os9-try.sh, 15 s pictures): stitched and base engines both at the Finder from t=45, same picture.
+control (ctl-ppc.sh, forward operand check removed): the kit's guest hangs, TIMEOUT after 1500s.
