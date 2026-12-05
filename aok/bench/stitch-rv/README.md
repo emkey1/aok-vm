@@ -55,5 +55,4 @@ off path differs only by the profiling hook's test. The run's first minutes
 overlapped an Xcode package install on MBP5 (`rvab-load.txt`: load 5 at
 the start, 2-4 after), which the interleaving spreads over all three.
 
-A smaller gain than arm64's 0.908: the riscv64 engine already fuses more
-pairs per block, so a stitch removes fewer dispatches.
+A smaller gain than arm64's 0.908; why is not measured.
