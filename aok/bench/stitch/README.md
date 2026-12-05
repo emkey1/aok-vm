@@ -45,3 +45,29 @@ programs also run, so they are not unseen):
 Not built. The hot-registers prototype (`../hotregs`) says values held in
 registers across a stitched run would add nothing on the M4, so a stitch is
 worth only the dispatches it removes.
+
+## Prototype, timed (2026-12-05)
+
+Built as engine commit 4db7588274 (branch `stitch-proto`, not pushed;
+`stitch-proto.patch` here). `genstitch.py` turns the two 1,024-run tables into
+1,332 gadgets (2,048 entries, 10,165 bodies, +2.1 MB binary); a pass in
+`translate-x86.c` replaces runs after translation and closes up the stream.
+`QEMU_AOK_STITCH=1` uses the table chosen from all 19 programs, `=2` the table
+chosen from 10 of them, `=9` pairs only through the pass. All eight x86 gates
+are identical with `=1`.
+
+Timed on MBP5 (quiet, load under 2), 19 programs x 5 runs, `st-ab.sh`,
+full output `stab-mbp5.txt`. Geomean time against base:
+
+| | off | pass (pairs) | all | half |
+|---|--:|--:|--:|--:|
+| 19 programs | 1.000 | 0.999 | 0.934 | 0.944 |
+
+- `off` and `pass` match base, so the pass itself reproduces the pairs.
+- Best: shloop 0.71 (all) / 0.65 (half), findx 0.86, treecopy 0.86, grepr 0.88.
+- The half table on the 9 programs it never saw: coremark 0.975, forkexec
+  0.947, gunz 1.016, pipes 0.942, pysort 0.987, sha 0.987, sortu 0.951,
+  treecopy 0.880, md5 1.192; geomean 0.96 without md5.
+- **md5 is 19% slower and tarx 7% slower with either table** (tarx's time is
+  md5sum too). Not the table: it is something the stitching does to
+  md5sum's hot loop. Unexplained; must be found before this goes anywhere.
