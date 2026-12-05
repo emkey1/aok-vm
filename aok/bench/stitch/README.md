@@ -71,3 +71,42 @@ full output `stab-mbp5.txt`. Geomean time against base:
 - **md5 is 19% slower and tarx 7% slower with either table** (tarx's time is
   md5sum too). Not the table: it is something the stitching does to
   md5sum's hot loop. Unexplained; must be found before this goes anywhere.
+
+## The md5 regression (2026-12-05)
+
+Caused by the two longest stitches, 250 and 232 gadgets, which cover md5's
+unrolled loop. md5 alone on MBP5 (`md5-ab.sh`), against base 0.99 s:
+
+| stitches allowed | full table | at most 16 | 32 | 48 | 64 | 128 |
+|---|--:|--:|--:|--:|--:|--:|
+| md5 | 1.18 | 0.98 | 0.99 | 0.99 | 1.01 | 1.01 |
+
+Cutting those runs into 32-, 64- or 128-gadget chunks left md5 just as slow
+(1.17), so the length of a stitch is not the cause; stitching that loop at
+all is. The stitched code runs the same instructions as the pairs, minus
+the dispatches. Instruments' CPU Bottlenecks mode on the guest CPU thread
+(`md5-ctr.sh`, `ctr-sum.py`):
+
+| | useful | processing | delivery | discarded |
+|---|--:|--:|--:|--:|
+| base | 29.6% | 64.1% | 2.7% | 3.5% |
+| full table | 23.1% | 72.7% | 1.9% | 2.3% |
+| at most 32 | 29.7% | 65.1% | 2.3% | 2.8% |
+
+Not mispredictions (discarded fell): the back end waits on data longer.
+md5 is one serial chain through guest registers held in memory
+(`str [x20, x8]` then `ldr [x20, x9]`). Likely explanation, not proven by a
+specific counter: the CPU learns store-to-load pairs per instruction address,
+and shared gadgets repeat a few addresses, while the stitched loop has about
+1,000 unique ones it never learns. So a stitch helps where the hot code is
+small or branchy, and hurts in long straight-line dependency chains.
+
+Full suite, 3 rounds (`cap-ab.sh`, `cap-mbp5.txt`), geomean against base:
+
+| full table | at most 16 | at most 32 | at most 64 |
+|--:|--:|--:|--:|
+| 0.934 | 0.925 | **0.920** | 0.918 |
+
+At most 32: no program slower than base (md5 0.99, tarx 0.94); shloop 0.71,
+findx 0.85, grepr 0.87, awkc 0.89. At 64, md5 is 1.03. The engine now caps
+at 32 by default (engine 0ddcc992ba on `stitch-proto`, `stitch-cap32.patch`).
