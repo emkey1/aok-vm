@@ -1,0 +1,7 @@
+st-rv-a1 vs st-rv-t1: 147 lines IDENTICAL; check 3;fptest 2;memtest 2;
+st-rv-a4 vs st-rv-t4: 24 lines IDENTICAL; check 3;stress 2;
+aok stitch: 52603 stitches (155832 gadgets), 114541 pairs
+aok: 114541 pairs fused, 34456 of them forwarding a register
+control (forward check removed), ctl-rv.sh:
+ctl-rv-a1 vs ctl-rv-t1: 0 lines DIFFERENT;
+ctl-rv-a4 vs ctl-rv-t4: 0 lines DIFFERENT;
