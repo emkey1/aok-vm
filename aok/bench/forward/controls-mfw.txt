@@ -1,0 +1,12 @@
+cA32-xt vs ref32-xt: 69 lines IDENTICAL; x86test 7; ref x86test 10;
+cA-g1 vs ref-g1: 0 lines DIFFERENT (147 in ref);  ref check 9;fptest 14;memtest 11;
+cA-xt vs ref-xt: 0 lines DIFFERENT (69 in ref);  ref x86test 6;
+CTLA-DONE
+cB32-xt vs ref32-xt: 69 lines IDENTICAL; x86test 10; ref x86test 10;
+cB-g1 vs ref-g1: 0 lines DIFFERENT (147 in ref);  ref check 9;fptest 14;memtest 11;
+cB-xt vs ref-xt: 0 lines DIFFERENT (69 in ref);  ref x86test 6;
+CTLB-DONE
+cB0-xt vs ref-xt: 69 lines IDENTICAL; x86test 8; ref x86test 6;
+cB032-xt vs ref32-xt: 69 lines IDENTICAL; x86test 13; ref x86test 10;
+cB0-g1 vs ref-g1: 147 lines IDENTICAL; check 5;fptest 4;memtest 15; ref check 9;fptest 14;memtest 11;
+CTLB0-DONE

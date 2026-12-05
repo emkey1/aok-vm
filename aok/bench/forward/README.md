@@ -41,3 +41,22 @@ a deliberately broken add fails them.
   Pairs and stitches already elide most of the work these save.
 
 Kept in the engine, off by default, for re-measurement on other CPUs.
+
+## Forwarding into memory bodies: no gain, not merged
+
+Stores, pushes and the load-compare/load-ALU forms taking the previous
+body's result (`memory-forwarding.patch` on engine 94248459bb, table
+`memory-forwarding-table.txt`): the same runs, 1,047 forwarding bodies
+instead of 857 (149 more of them stores).
+
+The slow path's C call did not keep x15, and a load-ALU body reads its
+forwarded value after it, so the patch saves x15 in `x86_call_slow`.
+Gates all IDENTICAL (`gate-mfw.txt`). Controls (`controls-mfw.txt`): a
+wrong value in forwarded memory bodies fails; x15 wiped after the slow
+call fails with this table and passes with the old one.
+
+lws suite, MBP5, 5 rounds (`mfw-mbp5.txt`): **1.002** against 94248459bb,
+checksums identical; xzc 0.969 best, pystart 1.021 worst. Most likely the
+M5's store-to-load forwarding already makes the reload of a value the body
+before has just stored nearly free; what forwarding saved in the register
+bodies was probably the serial chain, which a store ends anyway.

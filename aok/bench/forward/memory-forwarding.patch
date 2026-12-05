@@ -1,0 +1,85 @@
+diff --git a/target/i386/tcg/aok/gadgets.S b/target/i386/tcg/aok/gadgets.S
+index 49f1adb8a3..f2c1481e74 100644
+--- a/target/i386/tcg/aok/gadgets.S
++++ b/target/i386/tcg/aok/gadgets.S
+@@ -168,10 +168,11 @@ back_\id:
+  * from _ip (a gadget that has not moved _ip yet has it at 0).
+  */
+ .macro x86_call_slow fn, arg, woff=-16
+-    stp x1, x2, [sp, #-64]!
++    stp x1, x2, [sp, #-80]!
+     stp x3, x4, [sp, #16]
+     stp x5, x6, [sp, #32]
+     stp x8, x17, [sp, #48]
++    str x15, [sp, #64]          /* a stitched body's forwarded value (genpairs.py) */
+     mov x4, \arg
+     aok_fp_end                  /* (x14-x17 are its scratch) */
+     ldr x3, [_ip, #\woff]
+@@ -183,7 +184,8 @@ back_\id:
+     ldp x3, x4, [sp, #16]
+     ldp x5, x6, [sp, #32]
+     ldp x8, x17, [sp, #48]
+-    ldp x1, x2, [sp], #64
++    ldr x15, [sp, #64]
++    ldp x1, x2, [sp], #80
+ .endm
+ 
+ /*
+diff --git a/target/i386/tcg/aok/genpairs.py b/target/i386/tcg/aok/genpairs.py
+index 0a2ed01afd..5292455ad8 100644
+--- a/target/i386/tcg/aok/genpairs.py
++++ b/target/i386/tcg/aok/genpairs.py
+@@ -199,7 +199,7 @@ def fw_lines(body, k):          # the body with operand word k taken from x15, o
+             return body[:i] + [rep] + body[i + 1:]
+     raise No(f'{k}')
+ def fw_in(g):                   # the operand words g can take forwarded
+-    try: b = simple(g)[0]
++    try: b = body_of(g)
+     except No: return []
+     ks = []
+     for k in range(5):
+@@ -212,6 +212,12 @@ def fw_simple(prev, t):         # (body, words) of token t after token prev: the
+     o = out_info(split(prev)[0])
+     if o is None: raise No(t)
+     return [f'mov x15, x{o[1]}'] + fw_lines(b, k), n
++def fw_memory(prev, t, id, first):  # memory()'s (body, words, slow path) of token t after token prev
++    g, k = split(t); b, n, s = memory(g, id, first)
++    if k is None: return b, n, s
++    o = out_info(split(prev)[0])
++    if o is None: raise No(t)
++    return [f'mov x15, x{o[1]}'] + fw_lines(b, k), n, s    # (x86_call_slow keeps x15 for a load after the probe)
+ def fw_choice(prev, t):         # the pass's check byte: (k + 1) | (the previous one's result word << 4)
+     g, k = split(t)
+     return 0 if k is None else (k + 1) | (out_info(split(prev)[0])[0] << 4)
+diff --git a/target/i386/tcg/aok/genstitch.py b/target/i386/tcg/aok/genstitch.py
+index 973228a032..462f0d8be4 100644
+--- a/target/i386/tcg/aok/genstitch.py
++++ b/target/i386/tcg/aok/genstitch.py
+@@ -7,7 +7,7 @@
+ # checks, in the stream, that the word names the register the body before wrote (x86_st_c).
+ import sys, os
+ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+-from genpairs import simple, memory, last, branch, No, fw_simple, fw_choice, split
++from genpairs import simple, memory, last, branch, No, fw_simple, fw_memory, fw_choice, split
+ 
+ def body(seq, k):
+     return fw_simple(seq[k - 1], seq[k]) if k else simple(seq[k])
+@@ -18,15 +18,15 @@ def stitch(name, seq):
+         try:
+             b, n = body(seq, k); out += b + ([f'add _ip, _ip, #{8 * n}'] if n else [])
+         except No:
+-            if split(a)[1] is not None: raise
+-            b, n, s = memory(a, f'{name}_{k}', True); out += b; slow.append(s)
++            if split(a)[1] is not None and not k: raise
++            b, n, s = fw_memory(seq[k - 1] if k else None, a, f'{name}_{k}', True); out += b; slow.append(s)
+         words.append(n + 1)
+     b = seq[-1]; id = f'{name}_{len(seq) - 1}'
+     try:
+         l, m = body(seq, len(seq) - 1); out += l + [f'gret {m}']
+     except No:
+         try:
+-            l, m, s = memory(b, id, False); out += l + ['gret_ahead']; slow.append(s)
++            l, m, s = fw_memory(seq[-2], b, id, False); out += l + ['gret_ahead']; slow.append(s)
+         except No:
+             try:
+                 out += last(b)

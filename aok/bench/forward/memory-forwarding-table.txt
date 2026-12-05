@@ -1,0 +1,1024 @@
+load32_bd load32_bd add64_ri mov32 mov32 shr32 ror32 ror32 xor32_rr+0 mov32 xor32_rr load32_bd add32_rm_bd+0 ror32 add32_rr mov32 shr32 ror32 xor32_rr+0 xor32_rr+0 add32_rr+1 store32_bd+0 cmp64_rr jcc_ne
+load8_bd lea64 xor32_rr shr32 movzx8 ea+1 xor32_rm_ea jmp
+store64_bd store64_bd store64_bd store64_bd store64_bd store64_bd store64_bd store64_bd lea64 hf_logic64 jcc_ne
+push mov64 push mov32 push mov32 push mov64 push cmp32_mr_bd jcc_cs
+sub64_ri load64_bd load64_bd load64_bd load64_bd lea64 store64_bd store64_bd store64_bd store64_bd lea64
+ea_seg load64_ea load64_bd load64_bd load64_bd ea add64_rm_ea ret
+ea loadzx8_ea ea loadzx8_ea cmp8_rr jcc_ne
+load32_bd load32_bd lea32 lea32 shl32 store32_bd ea loadzx8_ea xor32_rr+0 mov32 and32_ri and32_ri store32_bd add32_ri add64_rr+0
+mov32 mov32 mov32 mov32 mov32 mov32 jmp
+pop pop add32_rr add32_rr not32 pop or32_rr add32_rr pop store32_bd xor32_rr add32_rr+0 ror32+0 add32_rr+1 lea32 pop store32_bd
+mov32 mov64 sub64_rr+0 lea32 cmp32_mr_bd lea32
+mov32 ea+1 loadzx8_ea ea load32_ea ea cmp8_mr_ea jcc_ne
+shl32 add64_ri add32_rr lea32+2 loadzx8_bd mov32 test8_rr jcc_ne
+mov32 mov32 add32_ri add32_rr ea loadsx16_32_ea ea loadsx16_32_ea imul32_rr+2 add32_rr+1 cmp32_rr jcc_ne
+push push push mov64 push push push sub64_ri ea_pc load32_ea ea_pc load64_ea ea_seg load64_ea store64_bd+0 mov64 store32_bd xor32_rr test32_rr+0 jcc_ne
+loadsx32_64_bd load64_bd lea64 add64_ri shl64 ea+1 store64_ea loadsx32_64_bd shl64+0 ea+1 store64_ea add64_ri load64_bd test64_rr+0 jcc_eq
+mov64 load64_bd store64_bd mov64 test64_rr jcc_ne
+add64_ri test8_rr jcc_ne
+mov32 movsx32_64 add64_rr ea+0 cmp8_mr_ea jcc_ne
+and32_ri ea+1 loadzx16_ea shl32+0 movsx32_64 mov64+1 imul64_rr sub64_rr lea64+1 load64_bd mov64 lea64 shr64 lea64 movzx8 cmp8_mi_bd jcc_eq
+mov32 mov32 add32_ri add32_rr ea loadsx16_32_ea ea loadsx16_32_ea imul32_rr+1 mov32+1
+load64_bd test64_rr+0 jcc_eq
+and32_ri ea+1 loadzx16_ea cmp32_mr_bd+0 jcc_cs
+store32_bd mov32 and32_rm_bd+0 shl64+0 add64_rm_bd+0 loadzx8_bd cmp32_ri+0 jcc_ls
+add64_ri pop pop pop pop pop pop ret
+load32_bd movsx32_64 movsx32_64 load32_bd mov64 imul64_rr add64_rr+0 mov64+1 store32_bd shr64 cmp32_ri jcc_le
+ea store16_ea lea64 cmp64_ri+0 jcc_ne
+load64_bd load32_bd lea32 mov32 load64_bd and32_ri ea loadzx8_ea shl32 xor32_rr+1 and32_ri+0 store32_bd+0 add32_ri add64_rr+0 ea+1 loadzx16_ea ea store16_ea ea store16_ea load32_bd store32_bd store32_bd test32_rr jcc_ne
+push push push push push mov64 cmp32_mi_bd jcc_ne
+shr64 or64_rr+0 mov64+1 shr64+0 or64_rr+1 mov64+1 shr64+0 or64_rr+1 and32_rr+1 movsx32_64 cmp64_rr+1 jcc_cs
+ea loadzx8_ea ea cmp8_rm_ea jcc_ne
+load64_bd test64_rr+0 jcc_ne
+store32_bd loadsx32_64_bd lea64 lea64 load32_bd lea64 mov64 lea64 loadsx32_64_bd lea64+2 load32_bd mov64+1 sub64_rr shr64+0 sub32_rr store32_bd+0 and32_ri cmp64_rr jcc_cs
+ea load16_ea ea store16_ea ea store16_ea store32_bd hf_logic32 jcc_ne
+ea load64_ea shr32 movi64 loadzx16_bd imul32_rr+2 sub32_rr mov32 shr32 add32_rr+1 store32_bd store16_bd jmp
+mov64 sub64_rm_bd+0 xor32_rr store8_bd sub64_ri shr64+0 store16_bd+0 mov64 sub64_rr+0 sub32_rr+0 jcc_eq
+push xor32_rr push push push lea32 movsx32_64 push lea64 push shl64 lea64 lea64+1 add64_rr load32_bd load32_bd lea32 mov32
+push movi64 mov64 push mov64 push mov64 push mov64 push lea64 push mov64 sub64_ri loadzx8_bd
+sub32_ri or8_rr jcc_ne
+load64_bd load64_bd storei64_bd load64_bd store64_bd store64_bd cmp64_mi_bd jcc_mi
+pop pop pop pop ret
+pcrel and32_ri ea+1 loadzx16_ea mov32+1 imul32_rr+1 cmp32_rr+0 jcc_le
+load64_ea load32_bd add32_ri+0 store32_bd+0 xor32_rr xor32_rr ret
+shr64 shr64 and32_ri mov64+1 load32_bd imul64_rr+1 add64_rr+0 load32_bd mov32 sub64_rr+1 sub64_rr+0 lea64 store32_bd cmp64_rr jcc_cc
+load64_bd ea_seg sub64_rm_ea jcc_eq
+and32_ri and32_ri imul32_rr+1 add32_rr+1 cmp32_rr jcc_ne
+load64_bd cmp64_rm_bd+0 jcc_eq
+vmov128 vmov128 vmov128
+storei8_bd add32_ri add64_rr cmp32_rr jcc_ge
+loadsx32_64_bd load64_bd shl64 ea+1 cmp64_mr_ea jcc_ge
+push mov64 push push mov64 push mov64 push mov64 push sub64_ri load64_bd loadzx8_bd test32_rr+0 jcc_eq
+pop pop pop pop pop ret
+load32_bd load64_bd load64_bd shr32 store32_bd+0 jmp
+add64_ri mov64 pop pop pop pop pop pop ret
+store32_bd hf_logic32 jcc_ne
+mov32 and32_ri+0 or32_rm_bd+0 jcc_eq
+ea_pc load32_ea load64_bd mov32 mov64 store32_bd call
+lea64 store64_bd+0 loadzx8_bd ret
+store32_bd store32_bd load32_bd load32_bd movi64 and32_ri mov32 cmp32_rr mov32 store32_bd
+or32_ri store32_bd load32_bd or32_rr sub32_rr sub32_ri+0 store32_bd+0 mov32 store64_bd load64_bd and32_ri loadzx8_bd and32_ri+0 or32_rr+1 store8_bd+0 loadzx16_bd and16_ri or32_rr load32_bd store16_bd sub32_ri store32_bd+0 cmp64_mi_bd jcc_eq
+shl64 mov64 mov64 or64_rr+0 mov64+1 sub64_rr+0 mov32+1 cmp64_rr
+ea store8_ea lea64 test32_rr jcc_eq
+load32_bd load32_bd load64_bd load64_bd loadsx32_64_bd add64_ri+0 test32_rr ea load64_ea store64_bd+0 ea store64_ea hf_logic32 jcc_mi
+push mov64 push push pcrel push movsx32_64 push lea64 mov64 push sub64_ri ea load64_ea test64_rr+0 jcc_eq
+ea load16_ea sub16_ri
+and32_ri add32_rr+0 store8_bd+0 add64_ri pop pop pop pop pop pop ret
+mov32 add64_rm_bd+0 pcrel add32_rm_bd loadzx8_bd loadzx8_bd mov32 mov32 loadzx8_bd shl32 ea xor32_rm_ea load64_bd xor32_rr and32_ri lea64+2 movzx16 lea64+2 loadzx8_bd load32_bd load32_bd ea load32_ea sub32_rr sub32_rr shl32 xor32_rr+0 and32_rm_bd+0 add32_ri+0 cmp32_rr lea64
+ea cmp32_mi_ea jcc_hi
+ea load32_ea pcrel ea+0 loadsx32_64_ea add64_rr+0
+xor32_rr ea+1 loadzx8_ea ea loadzx8_ea cmp8_rr jcc_ne
+lea64 lea64 store64_bd+0 movsx32_64 ea+1 load8_ea ea load8_ea store32_bd cmp32_rm_bd jcc_cc
+store32_bd and32_rr pcrel imul32_ri shr32+0 ea+1 loadsx8_64_ea mov64+1 mov64 call
+load32_bd test32_rr+0 jcc_eq
+movi64 push push push push push push sub64_ri cmp64_rr jcc_cc
+lea64 mov64+1 shr64+0 movsx32_64 mov64+1 cmp64_ri jcc_ls
+lea64 mov64 add64_rr sub64_rr and32_ri jcc_eq
+mov64 and64_ri+0 lea64+2 jmp
+shl32 or32_rr+1 mov32+1 and16_ri and16_ri
+or8_rm_bd store8_bd load64_bd lea64+1 jmp
+push mov64 push push push mov64 push push sub64_ri load64_bd load64_bd load64_bd pcrel ea_pc load64_ea
+mov64 test64_rr jcc_eq
+xor32_rr ea+1 load8_ea ea cmp8_rm_ea jcc_ne
+and32_ri or8_ri store32_bd pop ret
+test64_rr store64_bd hf_logic64 jcc_le
+load64_bd load64_bd movi64 store64_bd call
+lea64 mov32+1 mov32 shr32 shr32 or32_rr+0 mov32+1 shr32+0 or32_rr+1 mov32+1 shr32+0 or32_rr+1 lea32+1 not32 and32_rr+0 pcrel imul32_ri shr32+0 ea+1 loadsx8_32_ea lea32+2 lea32+1
+loadzx8_bd test8_rr jcc_eq
+load32_bd cmp32_rm_bd+0 jcc_cc
+mov32 pcrel movsx32_64 add64_ri imul64_ri add64_rr+0 ea+0 loadzx8_ea lea32+1 cmp32_ri+0 jcc_ls
+store32_bd load32_bd add32_ri+0 store32_bd+0 add32_rm_bd cmp32_ri+0 jcc_eq
+load32_bd imul64_rr+1 add64_rr+0 mov64+1 store32_bd shr64 cmp32_ri jcc_eq
+mov32 sub32_rr+0 mov32+1 cmp64_rr+1 mov32
+load64_bd ea_pc load64_ea
+ea load64_ea mov32 shr32+0 loadzx16_bd imul32_rr+2 mov32 sub32_rr mov32 mov32
+load64_bd test8_mi_bd jcc_eq
+push ea_pc load64_ea mov32 push push load32_bd lea32+1
+mov64 ea_pc load64_ea and64_ri cmp64_mr_bd jcc_eq
+load32_bd mov32 load32_bd imul64_rr mov32+1 sub64_rr+1 lea64 store32_bd cmp64_rr jcc_cc
+mov32 sub32_rr+0 test32_rr
+loadzx16_bd load64_bd add64_ri and32_ri or64_rr+1 store64_bd+0 loadzx16_bd movzx8 movzx8 mov32 ea load64_ea
+push mov64 sub64_ri pcrel ea_pc load64_ea
+mov64 and64_ri+0 load64_bd store64_bd+0 load32_bd store64_bd lea32 store32_bd+0 test64_rr jcc_eq
+mov64 mov32 shr64 and32_ri and32_ri ea+1 cmp32_mr_ea jcc_gt
+load32_bd load64_bd lea32 sub32_rr+0 sub32_ri store32_bd store32_bd load32_bd load32_bd lea32 lea32 shl32 store32_bd ea loadzx8_ea xor32_rr+0 mov32 and32_ri and32_ri store32_bd add32_ri add64_rr+0
+push push mov64 push mov32 push mov64 push mov64 push sub64_ri load32_bd load64_bd mov64 ea_pc sub64_rm_ea store64_bd store32_bd load64_bd
+load32_bd mov64 xor32_rr shr64 mov32 movzx8 shr32 ea load64_ea ea xor64_rm_ea xor64_rr+1 movzx8 shr32 movzx8 ea xor64_rm_ea ea xor64_rm_ea cmp64_rr jcc_cc
+store32_ea hf_logic32 jcc_eq
+push push push mov64 push mov64 sub64_ri loadsx32_64_bd cmp32_mr_bd+0 jcc_ne
+mov32 lea32 ea+1 load32_ea add32_rr+1 cmp32_rr+0 jcc_le
+xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+loadzx8_bd loadzx16_bd mov32 and32_ri and32_ri cmp8_mi_bd jcc_eq
+add64_ri pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+movzx8 imul64_rr+1 add64_rm_bd lea64+1 mov32
+loadzx8_bd mov64 mov32 mov32 and32_ri and32_ri test8_mi_bd jcc_ne
+loadsx32_64_bd load32_bd sub32_rr+0 jcc_ne
+xor64_rr add64_rr ror64 add64_rr ror64 xor64_rr xor64_rr ror64 add64_rr add64_rr ror64 ror64 xor64_rr ror64 xor64_rr xor64_rr cmp64_ri jcc_ls
+xor32_rr xor32_rr ret
+sub64_ri add64_ri add64_ri test64_rr jcc_eq
+loadzx8_bd and32_ri+0 cmp32_rr+0 jcc_ge
+add32_ri imul32_rr+1 cmp32_rr+0 jcc_gt
+push mov64 mov64 push mov64 sub64_ri load64_bd test64_rr+0 jcc_eq
+loadzx16_bd add32_ri+0 movzx8 cmp8_mi_bd jcc_eq
+push mov64 push load32_bd lea32+1 and32_rr+0 ea+1 load64_ea test64_rr+0 jcc_eq
+store32_bd movi64 storei8_bd loadzx8_bd jmp
+mov64 shl64+0 ea+1 load64_ea cmp64_rr+1 jcc_eq
+lea64 mov32+1 mov32 shr32 shr32 or32_rr+0 mov32+1 shr32+0 or32_rr+1 mov32+1 shr32+0 or32_rr+1 mov32+1 shr32+0 or32_rr+1 lea32+1 not32 and32_rr+0 pcrel imul32_ri shr32+0 ea+1 loadsx8_32_ea pcrel lea32 lea32+1
+load64_bd movsx32_64 load64_bd mov64 lea64 load64_bd ea sub64_rm_ea store64_bd add64_rr mov64+1
+add64_ri xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push push push push push push sub64_ri ea_seg load64_ea store64_bd+0 mov64 test64_rr jcc_ne
+ea load8_ea ea load8_ea and32_ri ea+1 loadzx16_ea cmp32_mr_bd+0 jcc_cs
+load64_bd loadzx16_bd cmp16_rr jcc_ne
+ea load8_ea ea cmp8_rm_ea jcc_ne
+movsx32_64 add64_ri+0 load64_bd load64_bd ea+0 load64_ea test64_rr+0 jcc_eq
+load64_bd ea store64_ea storei64_bd add64_ri pop ret
+load32_bd test32_rr+0 jcc_ne
+load64_bd add64_rr+1 add64_rr mov32 cmp64_rr jcc_cs
+xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+lea32 shr32+0 lea32+1 ea+1 load64_ea load64_bd cmp64_rr+1 jcc_eq
+load8_bd test8_rr jcc_ne
+load64_bd loadzx8_bd cmp16_rr jcc_eq
+cmp8_rm_bd jcc_ne
+pcrel ea+0 loadsx32_64_ea add64_rr+0
+mov64 xor32_rr sub64_rr add64_ri sub64_ri and64_ri+0 cmp64_rr
+movzx8 add64_ri ret
+sub64_ri mov64 test64_rr jcc_eq
+loadzx8_bd lea64 test64_rr
+mov64 xor32_rr xor32_rr xor32_rr xor32_rr ret
+loadzx8_bd cmp8_mr_bd jcc_eq
+lea32 mov32 xor32_rr lea64 mov32 mov32+1 mov32 add32_ri add32_rr ea loadsx16_32_ea ea loadsx16_32_ea imul32_rr+2 add32_rr+1 cmp32_rr jcc_ne
+mov32 mov32 ea+1 load32_ea add32_rr+1 cmp32_rr+1 jcc_ge
+load64_bd movsx32_64 store64_bd mov64 mov64 add64_ri and64_ri load64_bd ea+0 load64_ea store64_bd call
+movzx8 sub32_rr+0 ret
+load64_bd add64_ri add64_ri store64_bd test8_ri jcc_eq
+lea64 cmp64_rr+1 jcc_cc
+push mov64 push xor32_rr push mov64 push push push sub64_ri store64_bd xor32_rr store64_bd store64_bd store64_bd storei32_bd jmp
+lea64 cmp8_mi_bd jcc_eq
+load64_bd store64_bd mov64 load64_bd mov64+1 mov64 mov64 mov64 xor64_rr xor64_rr not64 add64_rr and64_rr+0 lea64 and64_rr+0 or64_rr+1 and64_rr+0 jcc_ne
+store64_bd add64_ri mov64 pop pop pop pop pop pop ret
+add64_rr mov32 cmp64_rr jcc_cs
+load64_bd sub64_rr+0 movi64 sub32_rr+0 cmp32_rr+1 jcc_ge
+sub64_rr mov64 mov64 load64_bd
+ea_pc loadzx8_ea pcrel test8_rr jcc_ne
+load32_bd load32_bd sub64_rr+1 sub64_rr+0 mov64+1 store32_bd mov32 lea64 shr64 and32_ri+0 cmp64_rr jcc_cs
+movsx32_64 ea+1 storei8_ea cmp32_ri jcc_gt
+ea_pc load64_ea store64_bd load32_bd load64_bd store32_bd load32_bd store64_bd store32_bd
+ea loadsx8_64_ea test64_rr+0 jcc_mi
+pop ea_pc add64_rm_ea pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+mov64 sub64_rm_bd+0 mov64 store8_bd sub64_ri sub64_rr shr64 store16_bd+0 mov32 xor32_rr sub32_rm_bd jcc_eq
+and32_ri cmp8_ri jcc_hi
+mov64 mov64 jmp
+mov64 mov64 call
+ea store32_ea add64_ri cmp64_ri+0 jcc_ne
+load32_bd test32_rr+0 jcc_mi
+sub32_ri cmp8_ri jcc_ls
+add64_ri add64_ri cmp64_ri jcc_ne
+pop pop pop pop pop pop ret
+sub32_ri load32_bd load32_bd or32_rr+0 test32_rr+1 jcc_eq
+store32_ea xor32_rr movi64 ea
+load8_bd lea32 cmp8_ri jcc_hi
+push mov32 push push push push push mov32 mov64 sub64_ri store32_bd load32_bd load32_bd load64_bd mov32 ea_seg load64_ea store64_bd+0 load32_bd ea store32_ea mov32 sub32_rr+0 cmp32_rr+0 jcc_cs
+load64_bd mov64+1 lea64 not64 xor64_rr and64_rr mov64 add64_rr not64 and64_rr+0 or64_rr+1 test64_rr+0 jcc_ne
+add32_rm_bd store32_bd store32_bd ret
+push mov32 push and32_ri push lea32 mov64 lea32 sub64_ri loadzx16_bd mov32+1 mov32 not32 test32_rr+1 jcc_ne
+mov64 test8_ri jcc_eq
+load64_bd xor64_rr+0 lea64+1 not64 and64_rr+0 test64_rr+0 jcc_eq
+mov64 mov64+1 mov64 store64_bd call
+and32_ri shr64+0 load64_bd mov64 sub64_rm_bd+0 mov64+1
+add64_ri shr64 jcc_eq
+push mov32 mov32 push and32_ri shr32 push and32_ri push mov64 push push sub64_ri ea_seg load64_ea store64_bd+0 mov32 store32_bd mov32 shr32+0 and32_ri+0 xor64_ri+0 add64_rr+0 add64_rr+0 pcrel add64_rr+1 store64_bd+0
+ea_pc load64_ea test32_rr load32_bd load64_bd lea32 store32_bd+0 ea store8_ea movsx32_64 hf_logic32 jcc_ne
+load64_bd load64_bd load64_bd mov64 shr64+0 ea+1 load64_ea test64_rr+0 jcc_eq
+and32_ri ea+1 loadzx16_ea shl32+0
+store32_bd movi64 lea64 mov32 store32_bd lea64 lea64 store32_bd jmp
+add64_ri mov64 pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+movzx8 add64_ri+0 ea+1 load64_ea mov64+1 and32_ri+0 cmp64_ri+0 jcc_eq
+store32_bd sub32_rr store16_bd+0 jmp
+mov64 cmp64_ri jcc_hi
+push mov64 push movi64 push mov32 push push mov64 push mov64 sub64_ri jmp
+load64_bd lea64 lea64+2 xor32_rr load32_bd add64_rm_bd+0 ea loadzx8_ea ea cmp8_rm_ea jcc_ne
+mov32 movi64 add64_ri
+store32_bd add64_ri mov64 pop pop pop pop ret
+lea64 lea64+2 add64_rr load32_bd cmp32_mr_bd+0 jcc_eq
+mov32 pop pop pop pop pop pop ret
+and32_rr imul32_ri+1 shr32+0 ea+1 loadsx8_32_ea add64_ri pop pop pop pop pop pop ret
+push sub64_ri load32_bd ea_seg load64_ea store64_bd+0 mov64 test32_ri jcc_ne
+movzx8 store32_bd or64_rr ea store64_ea load32_bd xor32_rr sub32_ri cmp32_rr+1 jcc_cs
+add64_ri cmp32_ri jcc_hi
+lea64 lea64 lea64+1 lea64 load32_bd cmp32_mr_bd+0 jcc_eq
+and32_ri add32_ri+0 store32_bd+0 test32_rr jcc_ne
+sub32_rr sub32_rr mov32 sub32_rr+0 cmp32_rr
+pcrel load32_bd load32_bd lea64 mov64 call
+mov32 lea64 pcrel mov64 call
+mov32 mov32 mov64 ea loadzx16_ea and32_rr+0
+cmp32_rr jcc_gt
+load64_bd add64_ri add32_ri ea store64_ea lea64 add64_rr ea store64_ea load32_bd cmp32_rr+1 jcc_lt
+push mov64 mov64 mov64 movi64 xor64_rr+0 sub64_ri ea_seg load64_ea store64_bd+0 mov64 movi64 xor64_rr+0 movi64 xor64_rr+0 movi64 xor64_rr+1 cmp64_ri jcc_le
+mov32 shr32+0 add32_ri+0 ea+1 load8_ea load64_bd movzx8 store8_bd ea loadzx16_ea ea loadzx16_ea call
+add64_ri pop ret
+ea loadzx8_ea lea64 add32_rr cmp64_ri jcc_ne
+cmp64_ri jcc_eq
+mov32 lea32 sub32_ri and32_ri cmp32_rr jcc_eq
+load32_bd and32_ri+0 cmp32_ri+0 jcc_ne
+sub64_rr load64_bd lea64 cmp64_mr_bd+0 jcc_eq
+lea32 mov32 mov32 xor32_rr lea64 mov32 mov32 add32_ri add32_rr ea loadsx16_32_ea ea loadsx16_32_ea imul32_rr+1 mov32+1
+mov64 shr64+0 and32_ri+0 ea+1 load64_ea test64_rr+0 jcc_eq
+load64_bd lea64+1 load64_bd store64_bd load64_bd lea64+1 store64_bd+0 store64_bd load64_bd test64_rr+0 jcc_ne
+mov64 mov64 shl64+0 add64_rr+0 ea+1 load64_ea jmp
+mov64 add64_ri call
+load8_bd cmp8_mr_bd jcc_eq
+load32_bd mov32 movi64 mov32 sub32_ri store32_bd mov32
+mov64 store64_bd call
+load32_bd movzx8 lea32+1 cmp32_ri+0 jcc_hi
+pop mov64 pop pop pop pop ea_pc load64_ea
+push push mov64 push mov32 push mov64 push
+movzx8 movi64 imul64_rr+2 cmp64_ri jcc_hi
+mov32 sub32_rm_bd+0 add64_rr+0 lea64+2 mov32 or32_ri+0 jmp
+loadzx8_bd load32_bd mov32 sub32_rr
+or32_rr jmp
+cmp32_mr_bd jcc_cs
+ea loadzx8_ea load32_bd store32_bd
+load64_bd ea_seg sub64_rm_ea jcc_ne
+store16_bd shl32 movsx32_64 storei8_bd add64_rr storei8_bd mov64 sub64_rm_bd+0 xor32_rr store8_bd sub64_ri shr64+0 store16_bd+0 mov64 sub64_rr+0 sub32_rr+0 jcc_eq
+load64_bd lea64 lea64+2 load64_bd load32_bd add64_rr+0 store64_bd+0 cmp32_ri jcc_eq
+push push push push mov64 push push sub64_ri load64_bd load64_bd mov64 mov64 mov64 shr64 and32_ri+0 xor8_rr lea32 lea64 cmp32_ri movi64
+cmp32_rm_bd jcc_cc
+store64_bd mov32 ret
+mov32 sub64_rr sub32_rr movsx32_64 cmp64_rr+1 jcc_gt
+load32_bd mov64 mov64 mov64 mov32 call
+sub32_ri mov64 movsx32_64 mov64 store16_bd ea_pc load64_ea and64_ri and64_ri store64_bd store64_bd ea load64_ea
+load32_bd not32+0 test32_ri+0 jcc_ne
+mov64 pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr ret
+store32_bd store32_bd pop pop pop ret
+xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+and32_ri add64_ri+0 ea+1 load64_ea mov64+1 and32_ri+0 cmp64_ri+0 jcc_ne
+mov64 sub64_rr+0 cmp8_mi_bd jcc_eq
+xor64_rr movi64 shr64 and64_rr+1 and8_ri jcc_ne
+add64_ri jmp
+load64_bd test8_ri jcc_ne
+load64_bd test32_ri+0 jcc_ne
+add64_ri loadzx8_bd test8_rr jcc_eq
+mov32 loadsx16_32_bd add32_ri add64_ri ea loadsx16_32_ea imul32_rr+1 add32_rr+1 cmp32_rr jcc_ne
+test8_mi_bd jcc_eq
+push push push push sub64_ri ea_seg load64_ea store64_bd+0 mov64 load64_bd test64_rr+0 jcc_eq
+movi64 add64_ri xor32_rr xor32_rr xor32_rr xor32_rr ret
+lea64 cmp64_rr+1 jcc_cs
+mov64 load64_bd sub64_rr movsx32_64 imul64_rr+1 sub64_ri mov64+1 shr64+0 lea64 lea64+1 cmp8_mi_bd jcc_eq
+loadsx32_64_bd ea+1 load64_ea ea loadzx16_ea shl32+0 sub32_ri+0 store32_bd+0 movsx32_64 test8_mi_bd jcc_ne
+load64_bd load64_bd load64_bd lea64 cmp64_ri+0 jcc_hi
+push ea_pc load64_ea xor32_rr load32_bd cmp32_ri+0 jcc_hi
+and32_ri sub64_ri store32_bd pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push push push push push push sub64_ri ea_seg load64_ea store64_bd+0 xor32_rr load32_bd
+push push ea_pc load64_ea push lea64 and64_ri+0 cmp64_mr_bd+0 jcc_cs
+load64_bd mov64 load64_bd mov64+1 sub64_rr+0 lea64+2 mov64 movi64 store64_bd load64_bd shl64
+xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+movzx8 ea loadzx8_ea store32_bd lea32 store32_bd ea loadzx16_ea ea loadzx16_ea mov32 call
+pcrel ea+0 load64_ea test64_rr+0 jcc_ne
+lea32 movsx32_64 cmp64_rr+1 jcc_cc
+mov64 sub64_rr+0 cmp64_rr+0 jcc_cs
+load32_bd cmp64_ri+0 jcc_hi
+load64_bd sub32_ri store32_bd add64_ri store32_bd store64_bd cmp32_rm_bd jcc_cs
+push mov64 push sub64_ri call
+load32_bd store32_bd loadsx32_64_bd sub32_rr+1 jcc_ne
+loadsx32_64_bd load32_bd cmp32_rr+0 jcc_lt
+push push push push push push mov64 sub64_ri load32_bd load32_bd ea_seg load64_ea store64_bd+0 mov64 load32_bd sub32_rr cmp32_rr+0 jcc_cs
+xor32_rr xor32_rr xor32_rr xor32_rr ret
+push push mov64 push mov64 push mov64 push load64_bd test8_ri jcc_ne
+loadzx16_bd pcrel
+mov32 mov32 add32_ri and32_ri test32_rr jcc_mi
+loadzx8_bd add64_ri test8_rr jcc_eq
+load8_bd mov64 lea64 test8_ri jcc_eq
+xor32_rr store64_bd+0 add64_ri mov64 pop pop pop pop pop pop ret
+mov64 lea64 shr64 lea64+1 and64_rr+0 cmp32_ri jcc_gt
+load64_bd load64_bd sub64_rm_bd shr64+0 mov32+1 test64_ri jcc_ne
+lea64 ea load64_ea mov64+1 mov64 mov64 xor64_rr xor64_rr not64 add64_rr and64_rr+0 lea64 and64_rr+0 or64_rr+1 and64_rr+0 jcc_eq
+store64_bd cmp64_rr jcc_eq
+load32_bd load32_bd shr32 load32_bd lea32 load32_bd cmp32_rr+0 mov32
+mov32 mov32 sub64_ri imul64_rr shr64+0 lea32+1 add32_rr+0 sub32_rr+1 add32_ri+0 cmp32_ri mov32 store8_bd
+load64_bd test32_ri+0 jcc_eq
+push sub64_ri load64_bd ea_seg load64_ea store64_bd+0 mov64 test8_mi_bd jcc_eq
+ea_pc load64_ea load64_bd test64_rr+0 jcc_ne
+load32_bd test64_rr mov64 jcc_ne
+movi64 xor32_rr movi64
+loadzx8_bd storei8_bd store16_bd
+store32_bd store32_bd store32_bd pcrel ea_pc load64_ea
+load32_bd and32_ri+0 or32_rr+0 jcc_ne
+load64_bd load64_bd test64_rr load32_bd load64_bd mov64 hf_logic64 jcc_ne
+mov32 store32_bd call
+cmp64_mi_bd jcc_ne
+lea64 and64_rr+1 cmp32_ri jcc_gt
+movsx32_64 lea64+2 load64_bd mov64+1 and64_ri+0 load64_bd test8_ri jcc_ne
+loadzx8_bd loadzx8_bd and32_ri store8_bd+0 hf_logic32 jcc_eq
+mov32 and32_ri+0 cmp8_ri jcc_ne
+imul32_ri lea64 add32_rr jmp
+load64_bd sub64_rr+1 cmp64_rr+0 jcc_cc
+add64_ri load64_bd lea64+1 not64 and64_rr+0 test64_rr+0 jcc_eq
+mov64 add64_ri pop pop ret
+load32_bd mov64 test32_rr jcc_pl
+ea_pc loadzx8_ea lea32 test8_rr jcc_eq
+xor32_rr movi64 mov64 cmp64_rr jcc_ne
+add64_ri store8_bd cmp64_rm_bd jcc_eq
+load64_ea add64_rr+0 load64_bd load32_bd ea_pc load32_ea shl32+0 cmp32_rr+0 jcc_cc
+movsx32_64 load64_bd ea add64_rm_ea mov64+1 lea64 load64_bd cmp64_rr+1 jcc_eq
+movi64 ea_pc and64_rm_ea and64_rr or64_rr+0 jmp
+load64_bd cmp64_ri+0 jcc_eq
+add32_ri store32_bd+0 movi64 store64_bd load64_bd ea_seg sub64_rm_ea jcc_ne
+cmp64_rm_bd jcc_eq
+mov64 mov64 mov64 call
+pcrel ea_pc load64_ea
+lea64 add64_ri load8_bd cmp8_mr_bd jcc_ne
+load64_bd cmp64_mr_bd+0 jcc_eq
+pushi mov64 pop call
+push mov32 mov64 push mov32 push mov64 sub64_ri and32_ri mov32+1 jcc_ne
+pushi pop load64_bd call
+add64_ri cmp64_mi_bd jcc_eq
+storei32_bd lea64 xor32_rr movi64 jmp
+push mov32 sub64_ri cmp32_ri jcc_gt
+movi64 loadzx8_bd add32_rr test8_rr jcc_eq
+ea load64_ea mov64+1 lea64 not64 and64_rr+1 and64_rr+0 jcc_eq
+storei64_bd jmp
+load64_bd movsx32_64 store64_bd add64_ri load64_bd add64_ri and64_ri load64_bd ea+0 load64_ea
+sub32_rr store32_bd+0 cmp32_rr jcc_cc
+mov64 mov64 and32_ri jcc_eq
+mov32 load32_bd sub32_rm_bd+0 ea loadzx16_ea
+store32_bd load32_bd lea64 jmp
+ea_pc add64_rm_ea and64_rr lea64+2 pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+add64_rr load64_bd cmp64_rr jcc_cs
+load64_bd test8_ri jcc_eq
+push mov64 push mov64 mov64 push push mov64 call
+shl64 shl32 store64_bd and32_ri store32_bd store64_bd jmp
+cmp64_ri jcc_hi
+add64_ri mov32 pop pop pop pop pop pop ret
+add64_ri load64_bd test64_rr+0 jcc_ne
+lea64 pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+add32_ri mov32 shl32 add64_rr add32_rr store64_bd store32_bd storei64_bd add64_ri pop ret
+loadzx16_bd mov32+1
+movsx32_64 ea_pc load32_ea mov32 ea load64_ea movsx32_64 jmp
+add64_ri mov64 pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+load32_bd load32_bd sub32_rr+0 cmp32_ri+0 jcc_hi
+push mov64 push mov64 push load64_bd movi64 mov64 shr32+0 test8_mi_bd jcc_ne
+load64_bd call
+store64_bd xor32_rr jmp
+load64_bd load32_bd load32_bd load32_bd store64_bd and32_rm_bd mov32+1 store32_bd mov64 load64_bd shl64 store32_bd mov64 lea64 add64_rr+0 lea64+2 cmp32_ri jcc_eq
+test8_rr jcc_pl
+test32_rr store32_bd hf_logic32
+movi64 movsx32_64 push lea64 movi64 imul64_rr mov64 movi64 and64_ri add64_rr+0 jmp
+lea64 ea load32_ea sub64_rr+0 store32_bd+0 mov32 cmp64_rr jcc_cc
+load32_bd sub32_ri add32_ri and32_ri store32_bd lea64 hf_logic32 jcc_ne
+movsx32_64 store64_bd add64_ri add64_ri ea load64_ea or64_ri+0 store64_bd+0 loadzx16_bd movzx8 movzx8 mov32 load64_bd ea+0 load64_ea
+load64_bd loadzx8_bd test8_rr jcc_eq
+load64_bd ea_pc load64_ea store64_bd add64_ri mov64 and64_ri+0 cmp64_mr_bd jcc_ne
+ea_pc load64_ea add64_rr sub64_rm_bd ea_pc store64_ea load32_bd sub32_rr shr32 not32+0 test8_mr_bd jcc_eq
+shr64 add64_rr+0 lea64 not64 and64_rr+0 store32_bd add64_rr shr64 and64_rr+0 xor64_rr+0 movi64 imul64_rr+2 xor64_rr+0 imul64_rr+1 shr64+0 store32_bd+0
+storei64_bd load32_bd add32_ri add64_ri cmp32_rr jcc_gt
+add64_rr test32_rr jcc_eq
+load32_bd and32_ri+0 cmp32_ri+0 jcc_hi
+mov64 mov64 ea_pc load64_ea
+load32_bd lea32 add32_ri cmp8_ri jcc_ls
+add64_ri pop pop ret
+movi64 movsx32_64 movi64 movi64 imul64_rr load64_bd mov64+1 lea64 not64 xor64_rr and64_rr mov64 add64_rr not64 and64_rr+0 or64_rr+1 test64_rr+0 jcc_ne
+cmp64_mi_bd jcc_ls
+load64_bd mov32 mov64
+mov32 and32_ri+0 cmp32_ri+0 jcc_hi
+loadzx8_bd store8_bd+0 test8_rr jcc_ne
+load64_bd test8_mi_bd jcc_ne
+add32_ri add64_ri cmp8_rr jcc_eq
+add64_ri xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push load64_bd mov32 push push load32_bd mov32 mov64 mov32 push load32_bd call
+sub32_ri mov32 add64_ri
+ea_seg load64_ea load64_bd jmp
+xor32_rr add64_ri pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push mov32 push mov64 xor32_rr pop pop xor32_rr xor32_rr ret
+xor8_rr or32_rr loadsx16_32_bd store16_bd loadsx16_32_bd sub32_rr+0 ret
+loadzx8_bd lea64 test8_rr jcc_eq
+movzx8 ea+1 load64_ea add64_ri+0 store64_bd+0 add32_ri movzx8 store8_bd lea64 cmp8_rr jcc_cs
+lea32 mov64 mov64
+sub64_ri ea+1 load64_ea ea store64_ea cmp64_rr jcc_ne
+load64_bd load64_bd mov64 mov64 store32_bd store64_bd call
+loadzx8_bd ea+1 storei32_ea mov64 test8_mi_bd jcc_ne
+ea_pc load64_ea xor32_rr load64_bd cmp32_ri store64_bd
+lea64 movi64 xor32_rr store64_bd call
+loadzx8_bd movsx32_64 mov32 and32_ri+0 lea32+1 movsx32_64 ea
+mov32 store64_bd store32_bd store64_bd store32_bd call
+load64_bd load64_bd add64_ri+0 shr64+0 cmp64_mr_bd+0 jcc_cs
+load64_bd shr64+0 and32_ri+0 cmp8_ri load64_bd
+movi64 and64_rr+0 mov32+1 test32_ri jcc_eq
+load32_bd add32_rr add32_rr store32_bd add32_rr store32_bd store32_bd load32_bd add32_rr+0 store32_bd+0 load32_bd add32_rr+0 store32_bd+0 load32_bd add32_rr+0 store32_bd+0 load32_bd add32_rr+0 store32_bd+0 load32_bd add32_rr+0 store32_bd+0 load64_bd ea_seg sub64_rm_ea jcc_eq
+loadzx16_bd load64_bd movzx8 movzx8 mov32 ea load64_ea
+lea64 mov64 pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push load64_bd store64_bd push push push push push push push push push push push push push push xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr test8_mi_bd jcc_eq
+load64_bd load64_bd lea64 call
+mov32 and16_ri and16_ri
+shl32 or32_rr+1 mov32+1 and32_ri and32_ri
+add32_rr or32_rr+1 mov32 shl32
+movzx8 xor32_rr+0 add32_rr+0 movzx16 ea+1 xor16_rm_ea
+add64_ri cmp64_rr+0 jcc_ne
+add64_ri pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+lea64 mov32 pop pop pop pop pop pop ret
+loadzx8_bd loadzx8_bd sub32_rr+1 ret
+mov32 add32_ri ea loadsx16_32_ea imul32_rr+1 ea store32_ea cmp32_rr jcc_ne
+or32_ri store8_bd+0 ea storei8_ea add64_ri mov64 pop pop ret
+mov64 cmp64_ri jcc_gt
+movsx32_64 ea+1 load64_ea movi64 test64_rr jcc_eq
+load64_ea store64_bd+0 mov32 storei8_bd store64_bd store64_bd test32_ri jcc_eq
+movzx8 xor32_rr+0 mov32 add32_rr movzx16 ea+1 xor16_rm_ea
+load8_bd cmp8_mr_bd jcc_ne
+test32_rr jcc_mi
+push mov32 push mov32 push mov64 push sub64_ri load64_bd shr64+0 ea+1 load64_ea call
+add64_ri pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+ea_seg store8_ea xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push mov64 push push push push mov64 push and64_ri sub64_ri+0 ea_pc load32_ea load32_bd
+push push push push sub64_ri loadzx16_bd test8_rr jcc_pl
+shl64 mov64 and32_ri+0 cmp64_ri+0 jcc_eq
+push push mov64 mov32 push push push push sub64_ri load64_bd ea_pc load64_ea ea_seg load64_ea store64_bd+0 mov32 load64_bd ea_pc store64_ea load64_bd ea_pc store64_ea call
+add64_ri pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr jmp
+push movsx32_64 mov64 push sub64_ri load64_bd test8_ri jcc_ne
+add32_ri add64_ri store8_bd store64_bd test64_rr jcc_eq
+push mov64 call
+movi64 movi64 jmp
+load32_bd movi64 lea64 mov64 imul64_rr mov32 shr64 lea32+1 add32_rr+0 sub32_rr+1 add32_ri+0 store8_bd+0 cmp32_ri jcc_hi
+lea64 lea64 lea64+2 lea64 load32_bd cmp32_mr_bd+0 jcc_eq
+shr32 store64_bd store32_bd cmp64_rr jcc_ne
+load64_bd mov64 movi64 mov64 store64_bd call
+load64_bd storei64_bd movi64 xor32_rr test64_rr jcc_ne
+lea32 cmp32_ri+0 jcc_hi
+sub64_rr movsx32_64 store32_bd and32_ri store64_bd cmp64_rr jcc_gt
+push push push mov64 push mov64 mov64 sub64_ri ea_seg load64_ea store64_bd+0 mov64 load64_bd
+sub64_ri sub64_rr+0 and64_ri+0 lea64+2 jmp
+ea_pc load64_ea load32_bd store64_bd cmp32_ri jcc_ls
+add64_ri mov32 pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+mov64 mov64 mov64 xor32_rr jmp
+movsx32_64 cmp64_rr+1 jcc_cs
+mov64 pop pop ret
+lea32 cmp8_ri jcc_ls
+mov32 shl32+0
+load64_bd shr32 load64_bd and32_ri load64_bd or32_ri store64_bd call
+load64_bd cmp8_mi_bd jcc_ne
+loadzx8_bd lea32+1 mov32 sub32_ri cmp32_ri jcc_hi
+imul64_rr lea64 add64_rr jmp
+test32_rr jcc_le
+test32_ri jcc_ne
+loadzx8_bd cmp32_rr+0 jcc_ne
+add64_ri pop pop pop pop ret
+load32_bd load32_bd lea32 test32_rr jcc_ne
+or32_rr movi64 and32_ri
+cmp8_ri jcc_hi
+load32_bd load32_bd load64_bd lea32 store32_bd+0 ea store8_ea cmp32_mi_bd jcc_ne
+lea32 add32_ri xor32_rr mov32 cmp32_rr jcc_cc
+ea load32_ea cmp32_rr+0 jcc_gt
+mov64 xor32_rr movi64 call
+ea_pc load64_ea cmp64_mr_bd+0 jcc_ne
+store64_bd loadzx16_bd movzx8 movzx8 mov32 ea load64_ea
+store64_bd add64_ri loadzx16_bd load64_bd load64_bd cmp16_ri jcc_ls
+push push mov64 push mov64 sub64_ri load64_bd load64_bd load64_bd test64_rr+0 jcc_eq
+loadzx16_bd load64_bd and32_ri or64_rr+1 store64_bd+0 test8_ri jcc_eq
+load32_bd mov64 mov64 not64 add64_rr+0 ea_pc load64_ea
+load32_bd test64_rr mov64 jcc_eq
+mov32 lea64+2 cmp64_rr+0 jcc_cs
+store32_bd jmp
+mov64 movi64 sub32_rr+0 cmp32_rr+0 jcc_lt
+lea64 store64_bd+0 loadzx8_bd lea32+1 cmp32_ri+0 jcc_ls
+add64_ri load64_bd load64_bd ea+0 load64_ea store64_bd+0 ea store64_ea pop mov64 pop pop pop pop ret
+push mov64 push mov64 push push mov64 sub64_ri ea_seg load64_ea store64_bd+0 mov64 cmp64_mi_bd jcc_ne
+mov64 movi64 jmp
+xor32_rr add64_ri pop pop pop pop pop pop ret
+store32_bd cmp32_rm_bd jcc_cs
+lea64 call
+loadzx8_bd and32_ri+0 or32_ri+0 store8_bd+0 xor32_rr jmp
+load64_bd load32_bd test32_rr load64_bd mov32 hf_logic32 jcc_mi
+mov64 lea64 shr64 cmp64_ri jcc_ls
+lea64 storei32_bd add64_ri store64_bd mov64 shl64+0 lea64+2 mov32 shr32+0 lea64 store32_bd add32_ri store64_bd mov32 lea32 and32_ri shr32 add64_rr and32_ri store32_bd+0 store64_bd store32_bd lea32 lea64+2 store64_bd+0 jmp
+add32_ri movzx8 add32_rr+0 mov32+1 cmp32_rr jcc_eq
+lea32 add32_ri xor32_rr mov32 cmp32_rr jcc_ne
+loadzx8_bd add64_ri test8_rr jcc_ne
+mov64 pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push push push push push mov64 push mov64 sub64_ri store64_bd store64_bd ea_seg load64_ea store64_bd+0 load32_bd store32_bd+0 load32_bd test32_rr+0 jcc_eq
+load64_bd loadzx8_bd mov64 load64_bd and32_ri storei64_bd call
+mov32 add32_rr mov32 add32_rr shr32 shr32 mov64 and32_ri ea store32_ea mov32 and32_rr+0 add32_rr+0 add32_rr+0 mov32+1 lea64+2 ea store64_ea mov32 add64_ri xor32_rr not32+0 and32_rr+1 cmp32_ri jcc_ls
+store32_bd store32_bd cmp32_ri jcc_ne
+load64_bd storei64_bd test64_rr jcc_ne
+sub64_ri loadzx8_bd ea_seg load64_ea store64_bd+0 mov64 test8_rr jcc_mi
+add64_ri ret
+store16_ea load32_bd lea32+1 store32_bd+0 ea store16_ea load8_bd
+load64_bd lea32 store32_bd+0 ea loadzx16_ea mov32+1 cmp32_ri jcc_ls
+add64_ri sub64_ri test64_rr+0 jcc_eq
+add64_ri add32_ri load32_bd mov32+1 or32_ri+0 cmp32_rr+1 jcc_ne
+shr32 movi64 mov32 xor32_rr store32_bd
+load64_bd movsx32_64 mov64 ea_seg load32_ea movsx32_64 lea64+1 mov64 mov64
+store64_bd store64_bd ea store64_ea ea store64_ea cmp32_ri jcc_ls
+shr64 mov64 and32_ri mov64 movi64 test64_rr movi64
+load64_bd load64_bd store64_bd store64_bd load32_bd store64_bd store32_bd jmp
+shr64 load64_bd movsx32_64 test32_rr jcc_ne
+load64_bd load64_bd add64_rr+0 cmp64_mi_bd jcc_ne
+loadzx8_bd mov32+1 and32_ri+0 cmp64_mi_bd jcc_ne
+mov64 load64_bd load64_bd test32_ri+0 jcc_ne
+add32_ri ea store64_ea store8_bd cmp8_ri jcc_ne
+add32_ri movzx8 add32_rr+0 mov32+1 cmp32_rr jcc_cs
+push mov64 mov64 sub64_ri loadsx8_32_bd test8_rr jcc_eq
+load32_bd cmp32_ri+0 jcc_hi
+sub32_rr add32_rr+0 load64_bd test8_ri jcc_eq
+load64_bd loadzx8_bd mov64 and32_ri+0 cmp64_rr+1 jcc_ne
+lea64 lea64 load32_bd load32_bd add64_ri mov32 mov32 shr32 ror32 ror32 xor32_rr+0 mov32 xor32_rr load32_bd add32_rm_bd+0 ror32 add32_rr mov32 shr32 ror32 xor32_rr+0 xor32_rr+0 add32_rr+1 store32_bd+0 cmp64_rr jcc_ne
+or32_rm_bd cmp32_ri jcc_ls
+movi64 store64_bd+0 store32_bd add64_ri mov64 pop ret
+mov32 movi64 imul64_rr+2 shr64+0 lea32+1 add32_rr+0 sub32_rr+1 lea64 add32_ri store8_bd+0 cmp32_ri jcc_ls
+mov32 lea64 imul64_rr shr64+0 lea32+1 add32_rr+0 sub32_rr+1 add32_ri+0 store8_bd+0 cmp32_ri jcc_ls
+mov64 load64_bd mov64 test64_ri jcc_eq
+movzx8 ea+1 load64_ea
+xor32_rr xor32_rr xor32_rr ret
+add64_rr shr64+0 shl64+0 ea_pc add64_rm_ea load64_bd mov64 test8_ri jcc_ne
+sub32_ri store32_bd+0
+load64_bd test32_rr jcc_mi
+load64_bd add64_ri pop pop pop pop pop pop ret
+ea load32_ea not64+0 add64_rr+0 cmp64_rr jcc_cs
+add64_ri mov64 pop pop xor32_rr xor32_rr xor32_rr xor32_rr ret
+load64_bd load64_bd load64_bd cmp64_ri+0 jcc_hi
+xor32_rr load32_bd and32_ri+0 load32_bd
+mov64 lea64 not64 and64_rr+1 movi64 shr64 and64_rr+1 mov64+1 imul64_rr+1
+shr64 xor64_rr store32_bd add64_rr imul64_rr shr64+0 store32_bd+0 cmp64_ri jcc_eq
+store64_bd test64_rr jcc_eq
+load64_bd ea+0 loadzx8_ea test32_ri jcc_ne
+mov32 add32_ri add64_rm_bd store32_bd load64_bd store64_bd+0 ret
+shr32 lea64 lea32 and64_ri shl64 store64_bd mov64 add64_ri shr64+0 shl64+0 mov64+1 and64_ri+0 sub64_rr+1 cmp64_rr+1 jcc_eq
+ea_pc cmp64_rm_ea jcc_ne
+add64_ri mov32 mov64 pop pop pop jmp
+load64_bd movsx32_64 mov64 load64_bd load64_bd ea sub64_rm_ea mov64+1 load64_bd
+xor8_rr or32_rr store16_bd+0 loadzx16_bd mov32+1
+load64_bd lea32 lea64+2 mov64 mov64 call
+push mov64 push mov64 push call
+load32_bd load32_bd xor32_rr load32_bd store32_bd load32_bd mov32 load32_bd mov32 store32_bd load32_bd load32_bd store32_bd load32_bd load32_bd store32_bd load32_bd load32_bd store32_bd load32_bd load32_bd store32_bd
+load64_bd xor32_rr cmp64_mr_bd movi64
+mov32 pcrel and32_ri ea+1 loadzx8_ea jmp
+lea64 lea64 lea64+1 lea64 load32_bd load32_bd cmp32_rr+0 jcc_eq
+add64_ri pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+store8_bd ea store8_ea cmp32_ri jcc_ls
+and32_rr sub32_rr+1 store32_bd+0 test32_rr jcc_eq
+load64_ea load32_bd and32_ri+0 add64_ri+0 and32_ri+0 sub64_rr+1 lea64+1 and64_ri+0 movsx32_64
+load8_bd test8_rr jcc_eq
+push push push push mov64 xor32_rr push sub64_ri store64_bd lea64 lea64 storei64_bd mov64
+store16_bd ea store16_ea cmp32_ri jcc_ls
+push movi64 mov64 push mov64 sub64_ri call
+ea loadzx16_ea lea32 cmp64_rr
+ea load64_ea test64_rr+0 jcc_eq
+load64_ea store64_bd+0 mov32 and32_rr load64_bd storei64_bd test8_ri jcc_ne
+load64_bd mov64 load64_bd load64_bd load64_bd load64_bd
+ea_pc cmp64_rm_ea jcc_eq
+pop mov64 pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+sub64_ri mov64 load64_bd mov64 ea_seg load64_ea store64_bd+0 mov64 load64_bd mov64 mov64 shr64 shr64 cmp64_ri jcc_ne
+movi64 mov64 mov64 store32_bd call
+movsx32_64 sub64_ri mov64 loadzx8_bd cmp8_ri jcc_eq
+add64_ri pop pop pop pop jmp
+load64_bd mov64+1 mov64+1 movi64 mov64 not64+0 and32_ri+0
+add64_ri mov32 and32_ri+0 pop pop pop pop ret
+load64_bd add64_ri test64_rr jcc_eq
+sub32_ri jcc_eq
+add64_ri load64_bd test64_rr+0 jcc_eq
+load64_bd test64_rr jcc_eq
+add64_ri pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+lea64 jmp
+loadzx8_bd add64_rr
+storei8_bd jmp
+push push mov64 sub64_ri load64_bd test8_mi_bd jcc_eq
+movsx32_64 load64_bd sub64_ri store64_bd add64_ri add64_ri ea load64_ea ea store64_ea store64_bd test8_ri jcc_eq
+lea32 lea64 store64_bd add32_rr store64_bd movsx32_64 lea64+1 shl64 shl64 lea64+2 ea load64_ea mov64 store64_bd call
+push mov64 mov64 push mov64 xor32_rr sub64_ri call
+load64_bd shl64 and32_ri or64_rr+0 or64_ri+0 store64_bd+0 cmp64_rr jcc_ne
+mov64 storei32_bd add64_ri shl64 store64_bd lea64 mov32 shr32+0 lea64 store32_bd add32_ri store64_bd mov32 lea32 and32_ri shr32 add64_rr and32_ri store32_bd+0 store64_bd store32_bd lea32 lea64+2 store64_bd+0 store64_bd cmp8_mi_bd jcc_ne
+mov64 test64_rr jcc_pl
+store8_bd ea_pc load64_ea ea_pc load64_ea xor32_rr sub32_rm_bd lea64 load64_bd ea_pc load64_ea
+ea_pc load64_ea test64_rr+0 jcc_eq
+push mov64 push push mov64 sub64_ri load64_bd load32_bd
+pushi pop cmp32_ri jcc_eq
+pcrel movsx32_64 ea+1 cmp64_mr_ea jcc_eq
+push push sub64_ri ea_pc load32_ea test32_rr+0 jcc_eq
+mov64 storei32_bd xor8_rr and64_ri storei8_bd store64_bd load64_bd xor8_rr cmp64_rr jcc_eq
+store32_bd loadzx8_bd lea64 and32_ri store64_bd add32_ri store8_bd store32_bd lea32 cmp32_ri+0 jcc_hi
+sub32_ri ea store64_ea cmp32_ri jcc_le
+lea64 test8_rr jcc_eq
+add64_ri mov64 pop pop ret
+mov64 loadsx32_64_bd movi64 or64_rr or64_rr+0 or64_rr+0 xor32_rr cmp64_rr
+push push push push push push sub64_ri load64_bd ea_seg load64_ea store64_bd+0 mov64 test64_rr jcc_eq
+movsx32_64 mov64 mov64 store32_bd store32_bd call
+mov32 or32_ri+0 movsx32_64 ea+1 load64_ea ea load64_ea test64_rr jcc_eq
+load64_bd mov64 call
+mov64 load32_bd mov32 xor32_rr
+storei64_bd storei64_bd load64_bd storei8_bd load64_bd mov64+1 and32_ri+0 cmp64_ri+0 jcc_ne
+load64_bd load64_bd load64_bd test64_rr+0 jcc_eq
+loadsx8_32_bd store32_bd+0 mov32 test32_rr jcc_eq
+load64_bd load64_bd mov64 store32_bd store32_bd call
+load64_bd load64_bd movsx32_64 store32_bd store32_bd call
+ea store64_ea loadzx8_bd movi64 load32_bd
+mov32 mov32 store64_bd sub32_ri and32_ri
+pcrel store64_bd ea loadzx16_ea call
+ea loadzx8_ea mov64+1 ea loadzx8_ea test8_rr jcc_eq
+mov64 imul64_rr+1 lea64+1 cmp64_ri+0 jcc_ls
+cmp32_ri jcc_le
+lea32 store32_bd+0 ea load32_ea mov32+1 shr32+0 xor32_rr+1 mov32+1 shl32+0 and32_ri+0 xor32_rr+1 mov32+1 shl32+0 and32_ri+0 xor32_rr+1 mov32+1 shr32+0 xor32_rr+1 ret
+and32_ri load64_bd hf_logic32 jcc_ne
+xor32_rr mov64+1 pop pop ret
+push mov32 push mov64 sub64_ri load32_bd test32_rr+0 jcc_ne
+load64_bd lea64 store64_bd call
+store32_bd ea store32_ea cmp32_ri jcc_ls
+store64_bd load64_bd store64_bd+0 store64_bd load64_bd store64_bd add64_ri ret
+store64_bd xor32_rr xor32_rr ret
+and32_ri lea64 add32_rr store8_bd+0
+load64_bd store64_bd load64_bd store64_bd+0 ea_pc cmp64_rm_ea jcc_eq
+loadsx8_32_bd sub32_ri+0 cmp32_ri+0 jcc_hi
+loadsx8_32_bd lea32+1 mov32 cmp32_ri jcc_hi
+store32_bd storei32_bd xor32_rr jmp
+push mov64 mov64 mov64 push push push push mov32 mov64 push sub64_ri loadzx8_bd mov32+1 mov32
+movzx8 movzx8 imul64_rr imul64_rr imul64_rr lea64 add64_rr cmp64_rr+0 jcc_cs
+pcrel storei8_bd lea64 store64_bd lea64 store64_bd+0 ea_pc load64_ea store64_bd mov64 store64_bd mov64 store64_bd lea64 store64_bd+0 call
+mov32 mov64 loadzx8_bd sub64_rr cmp8_mr_bd jcc_eq
+push mov64 ea_pc load64_ea
+lea64 cmp32_ri ea_seg loadsx8_64_ea
+ea loadsx8_64_ea test64_rr+0 jcc_pl
+store32_bd store32_bd pushi pop call
+store16_ea movsx32_64 cmp32_ri jcc_le
+pushi xor32_rr pop jmp
+loadzx8_bd pcrel ea+0 loadzx8_ea test8_rr jcc_eq
+load32_bd pcrel ea+0 loadzx8_ea test8_rr jcc_eq
+push mov64 push mov64 push push mov64 sub64_ri ea_pc load64_ea cmp64_mr_bd+0 jcc_ne
+load32_bd load32_bd shr32 add32_rr+0 cmp32_rr+1 mov32
+store32_bd lea64 lea64 store32_bd lea64 jmp
+store64_bd test32_rr jcc_gt
+load32_bd cmp32_rr+0
+loadzx16_bd add64_ri add64_ri store16_bd and32_ri jcc_eq
+mov64 shr64 lea64+1 mov64 add64_rr sub64_rr+1 add32_ri+0 store8_bd+0 cmp64_ri jcc_hi
+load32_bd cmp32_mi_bd jcc_ne
+and32_rr sub32_rr+1 mov32
+lea64 mov64 mov32
+push mov32 sub64_ri pcrel ea_pc load64_ea
+load64_bd load64_bd mov64 call
+sub64_rm_bd jcc_eq
+mov64 not64+0 and32_ri+0
+store32_bd store64_bd cmp64_rr jcc_eq
+storei8_bd add32_rr ea store8_ea add64_ri
+ea_pc cmp64_mr_ea jcc_cc
+mov64 shl64+0 jmp
+add32_ri movsx32_64 ea+1 loadzx8_ea load64_bd
+store64_bd ret
+push push push push push push sub64_ri ea_seg load64_ea store64_bd+0 xor32_rr test64_rr
+mov32 mov32 shr32 imul64_ri+1 shr64+0 imul32_ri+1 sub32_rr+1 ea store32_ea cmp32_ri jcc_hi
+sub64_ri mov64 pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+mov64 shr64+0 store8_bd+0 movi64 jmp
+store64_bd jmp
+pop pop pop pop pop pop pop pop pop pop pop pop pop pop mov64
+lea64 pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+movi64 sub32_rr+0 cmp32_rr+0 jcc_lt
+load32_bd add64_ri add64_ri store32_bd test8_ri jcc_eq
+load64_ea load64_bd test8_ri jcc_ne
+mov64 movzx8 movi64 imul64_rr+1 mov32 and32_ri+0 jcc_ne
+ea cmp8_mr_ea jcc_ne
+loadzx8_bd add64_ri cmp32_rr+1 jcc_le
+load64_bd add64_ri store64_bd store64_bd store64_bd pop ret
+shl32 or32_rr+1 mov32+1 and16_ri add32_rr and16_ri
+push mov64 xor32_rr mov64 mov64 push push push push push and64_ri sub64_ri+0 loadzx8_bd cmp8_mi_bd jcc_ne
+mov32 store64_bd mov64 sub32_ri sub32_rr mov32 jmp
+mov64 load64_bd mov32 lea64+2 ea_seg+0 loadsx8_64_ea add64_rr+0 ea_seg loadsx8_64_ea mov64
+lea32 lea64 ea
+and32_rr jcc_eq
+lea64 store32_bd xor32_rr lea64 store64_bd storei32_bd storei32_bd store32_bd cmp64_rr jcc_cs
+load64_bd mov32 test64_rr jcc_eq
+mov64 test8_mi_bd jcc_eq
+load64_bd load32_bd store64_bd sub64_rr
+add64_ri sub64_ri test8_ri jcc_eq
+store32_bd loadzx8_bd add64_ri test8_rr jcc_ne
+load32_bd sub32_ri lea32 store32_bd+0 cmp8_ri jcc_ls
+ea_pc load64_ea push sub64_rm_bd add64_rr+1 mov64 call
+lea64 loadzx16_bd movzx8 movzx8 mov32 ea load64_ea
+test64_rr jcc_mi
+mov32 cmp64_ri jcc_eq
+ea cmp8_mi_ea jcc_ne
+add64_ri mov64 sub64_rr+0 cmp64_rr jcc_eq
+push mov64 pcrel ea_pc load64_ea
+load32_ea mov32+1 and32_ri+0 shl64+0 lea64+1 ea_seg load64_ea ea_seg load32_ea ea_seg load32_ea
+movi64 jmp
+shr32 ea store64_ea lea32 and32_ri mov32+1 mov32 lea32 mov32 shr32 lea64 shr32
+cmp64_ri jcc_ls
+load64_bd cmp64_mr_bd+0 jcc_ne
+push movsx32_64 mov64 push mov64 push lea64 push push sub64_ri store64_bd+0 jmp
+add64_ri mov64 pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+store64_bd ea store64_ea cmp32_ri jcc_ls
+load64_bd xor32_rr test64_rr jcc_eq
+lea32 store32_bd cmp32_rr jcc_eq
+load32_bd lea64 mov32 xor32_rr
+mov32 lea64 load64_bd loadzx8_bd mov64 lea32 movzx8 ea+1 load64_ea test64_rr+0 jcc_ne
+load64_bd movi64 and32_ri jcc_eq
+load32_bd call
+ea_pc load64_ea mov64 cmp64_mr_bd jcc_ne
+load64_bd mov32 add32_ri ea store32_ea store32_bd ret
+lea64 add64_rr+0 load64_bd load64_bd xor8_rr cmp64_rr jcc_ne
+push mov64 push push mov64 push push push add64_ri store32_bd store64_bd load64_bd store32_bd load64_bd store32_bd cmp64_rr jcc_eq
+load32_bd mov32+1 or32_ri+0 cmp32_rr+1 jcc_ne
+imul64_ri store8_bd store64_bd load32_bd mov32 store8_bd mov64 store8_bd load64_bd and8_rr store8_bd cmp8_mi_bd jcc_eq
+store8_bd xor32_rr load64_bd store32_bd and32_ri store32_bd store32_bd store64_bd store64_bd store32_bd storei8_bd storei64_bd test64_rr jcc_eq
+loadzx8_bd cmp8_mr_bd jcc_ne
+test32_ri jcc_eq
+sub64_ri load64_bd mov64 test8_ri jcc_ne
+mov32 and32_ri add64_ri+0 and32_ri ea load64_ea store64_bd mov64 mov64 and32_ri cmp64_ri+0 jcc_ne
+sub64_ri load64_bd mov64 test64_rr jcc_eq
+loadzx8_bd movi64
+movi64 and64_rr+0 test32_ri+0 jcc_ne
+add64_ri ea+1 load64_ea test64_rr+0 jcc_eq
+loadzx16_bd mov32+1 and16_ri cmp16_ri jcc_eq
+load64_bd cmp64_rm_bd+0 jcc_ne
+and64_rr shr64+0 ea_pc add64_rm_ea add64_ri+0 store64_bd+0 mov64 pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+lea64 storei8_bd load64_bd xor32_rr and64_ri store64_bd+0 store64_bd load64_bd storei8_bd lea64 mov64 call
+loadzx8_bd mov32 test8_rr jcc_ne
+pcrel mov32 ea+1 loadsx32_64_ea add64_rr+0
+load64_bd load64_bd load64_bd cmp64_rr
+ea_pc add64_rm_ea mov64+1 mov64+1 add64_ri xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+store32_bd store64_bd store64_bd call
+load64_bd pcrel load64_bd cmp64_rr+0 jcc_ne
+lea64 cmp64_ri+0 jcc_hi
+load32_bd cmp32_ri+0 jcc_ls
+load64_bd load64_bd add64_rr+0 cmp32_ri jcc_eq
+ea load32_ea ea_pc load64_ea cmp64_rr+1 jcc_eq
+load64_bd shr64+0 cmp32_ri
+load64_bd load32_bd lea32+1 cmp32_ri jcc_ne
+movi64 mov32 mov64 mov64 call
+movsx32_64 lea64+2 shl64
+mov32 load32_bd add32_ri+0 test8_rr jcc_ne
+load32_bd cmp32_ri+0 jcc_lt
+movsx32_64 imul64_rr+1 cmp64_ri+0 jcc_hi
+loadzx16_bd lea64 movzx8 movzx8 mov32 load64_bd ea+0 load64_ea
+load64_bd test64_rr mov64 jcc_eq
+movi64 load32_bd load64_bd lea64 ea load64_ea mov64 mov64 ea_seg
+pcrel mov32 store64_bd jmp
+storei32_bd mov64 mov32 movi64 movi64 mov64 movi64 movi64 load64_bd shr32 load64_bd and32_ri load64_bd or32_ri store64_bd call
+lea32 cmp8_ri jcc_hi
+lea64 add64_ri cmp64_rr jcc_eq
+mov32 mov64+1 sub64_rr+0 add64_rr+0 cmp64_rr+1 jcc_cs
+loadzx8_bd cmp8_ri jcc_eq
+xor32_rr mov64
+load64_bd and32_ri+0 cmp64_ri+0 jcc_ne
+sub64_ri load64_bd mov64 ea_seg load64_ea store64_bd+0 mov64 test64_rr jcc_eq
+load64_bd lea64 movi64 cmp64_rr
+store16_bd test64_ri jcc_ne
+storei32_bd load64_bd mov64 jmp
+sub32_ri cmp32_ri+0 jcc_hi
+add32_ri cmp32_rr+1 jcc_le
+load64_bd store64_bd+0 test64_rr jcc_eq
+movi64 push mov32 mov64 sub64_ri load64_bd sub64_rr+1 cmp64_rr+0 jcc_lt
+load64_bd lea64+1 loadzx16_bd movzx8 movzx8 mov32 load64_bd ea+0 load64_ea
+load64_bd lea64+1 store64_bd+0 test64_rr jcc_pl
+movi64 movi64 load64_bd xor32_rr store64_bd store64_bd storei32_bd test64_rr jcc_eq
+mov64 store64_bd lea64 xor32_rr movi64 mov64 sub64_ri jcc_cc
+load64_bd store64_bd mov64 mov64 store64_bd shr64 mov64+1 cmp64_ri jcc_hi
+push push push push push push sub64_ri store64_bd store64_bd store64_bd test64_rr jcc_eq
+load32_bd load32_bd mov32 movi64 and32_ri xor64_rr sub32_rr and32_ri jcc_ne
+load32_bd store32_bd+0 sub32_ri store32_bd+0
+load64_bd and32_ri+0 or64_rr+0 mov64 and64_ri store64_bd+0 load64_bd cmp64_rr+1 jcc_eq
+load32_bd cmp32_ri+0 jcc_eq
+load64_bd mov64 store64_bd call
+ea_pc load64_ea mov64 sub64_rr+0 cmp64_ri+0 jcc_hi
+load64_bd load32_bd load32_bd load64_bd test64_rr+0 jcc_eq
+mov32 store32_bd store32_bd store64_bd call
+load32_ea load64_bd movsx32_64 ea_seg
+movi64 add64_rr+0 load64_bd ea_pc load64_ea cmp64_rr jcc_cs
+push mov64 mov64 push push and64_ri sub64_ri+0
+mov32 loadzx8_bd shl32 and32_ri add32_rr+0 store8_bd+0 add64_ri pop pop pop pop pop pop ret
+sub64_ri ea store64_ea add64_ri cmp64_ri jcc_ls
+load32_bd cmp32_ri+0 jcc_gt
+add64_ri pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+shl32 or32_rr+0 mov32+1 and32_ri and32_ri
+lea64 xor32_rr pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+mov64 mov64 store32_bd call
+movi64 mov64 store32_bd call
+lea64 load64_bd cmp64_ri+0 jcc_ls
+cmp32_rm_bd jcc_cs
+mov32 mov64 shl32 movsx32_64 sub64_rr+1 load64_bd lea64 cmp64_rm_bd+0 jcc_eq
+load64_bd storei32_bd add64_ri xor32_rr xor32_rr xor32_rr ret
+and32_ri pcrel ea+0 loadzx16_ea mov32 imul32_rr+1 cmp32_rr+1 jcc_ge
+push push mov64 push mov32 push mov32 push mov64 mov64 mov64 sub64_ri lea64+1 store32_bd call
+mov64 mov32 mov64 mov64 call
+lea32 add32_ri ea
+ea_pc load64_ea mov64 mov64 cmp64_mr_bd jcc_ne
+push pop mov64+1
+push push push push mov64 push push sub64_ri test64_rr store64_bd hf_logic64
+cmp8_ri jcc_ls
+lea32 cmp8_ri jcc_eq
+mov64 mov64 mov64 mov64 load64_bd load64_bd pcrel cmp64_mr_bd+0 jcc_eq
+lea32 lea64 xor32_rr load32_bd load32_bd lea32+1 cmp32_rr jcc_cc
+add64_ri cmp8_mi_bd jcc_ne
+load64_bd load64_bd test64_rr+0 jcc_eq
+push push push mov32 push mov64 push push sub64_ri load64_bd load64_bd mov64 mov64 mov64 shr64 and32_ri+0 xor8_rr lea32 lea64 cmp32_ri movi64
+add64_ri pop pop pop pop pop ret
+push mov64 mov64 push push mov64 sub64_ri load64_bd load64_bd load64_bd load64_bd load64_bd sub64_rr cmp64_rr+0
+load32_bd load32_bd test32_rr jcc_eq
+lea32 mov64 mov64 add64_ri shr64+0 shl64+0 mov64+1 and64_ri+0 sub64_rr+1 cmp64_rr+1 jcc_eq
+mov64 load64_bd mov64 shr64 mov32+1 and32_ri jmp
+mov64 and64_rr+0 shr64+0 ea_pc add64_rm_ea add64_ri+0 mov64+1 call
+load64_bd add64_ri shl64 lea64+1 or64_ri+0 store64_bd+0 loadzx16_bd movzx8 movzx8 mov32 ea load64_ea
+lea64 store64_bd+0 pop pop pop ret
+lea64 movi64
+add64_ri mov32 pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr ret
+store64_bd cmp64_rr jcc_ne
+xor32_rr movi64 mov32 pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+add64_ri test8_ri jcc_eq
+cmp16_mi_bd jcc_ne
+lea64 sub64_rr+0 add64_ri and64_ri cmp64_rr movi64
+pcrel mov64 mov64 call
+mov32 sub32_rr ea_pc load32_ea
+add64_ri mov32 mov64 pop pop jmp
+ea_pc loadzx8_ea test8_rr jcc_ne
+ea storei64_ea jmp
+load64_bd lea64 lea64 test32_ri
+load64_bd test16_mi_bd jcc_ne
+load64_bd lea64 xor64_rr add64_rr ror64 add64_rr ror64 xor64_rr xor64_rr ror64 add64_rr add64_rr ror64 ror64 xor64_rr ror64 xor64_rr xor64_rr cmp64_ri jcc_ls
+load32_bd store32_bd store32_bd store32_bd load32_bd cmp32_rr+1
+lea64 lea64 cmp64_rr jcc_cc
+mov32 cmp32_rr jcc_cc
+add64_ri mov32 pop pop pop pop ret
+load32_bd jmp
+load32_bd load32_bd xor32_rr add32_ri cmp32_rr+0
+add32_ri load64_bd add64_ri store32_bd loadzx16_bd store64_bd movzx8 movzx8 store64_bd ea load64_ea mov32 mov64
+cmp64_rm_bd jcc_cc
+cmp32_mi_bd jcc_eq
+lea32 ea+1 load32_ea cmp32_mr_bd+0 jcc_eq
+movi64 mov32 cmp32_rr lea64
+store64_bd store64_bd store64_bd store64_bd store64_bd store64_bd store64_bd store64_bd add64_ri sub64_ri cmp64_ri+0 jcc_cs
+sub32_ri movsx32_64 ea+1 loadzx8_ea test8_rr jcc_eq
+loadzx16_bd sub64_ri and32_ri or64_rr+0 store64_bd+0 loadzx16_bd movzx8 movzx8 mov32 load64_bd ea+0 load64_ea
+push push push push push push sub64_ri ea_seg load64_ea store64_bd+0 xor32_rr ea+1 load32_ea
+mov64 movi64 and64_rr+1 mov64 ea_pc add64_rm_ea shr64 and32_ri+0 lea64+2 store64_bd+0 test64_rr jcc_eq
+load64_bd lea64+1 not64 and64_rr+0 test64_rr+0 jcc_eq
+push mov64 push mov64 push mov64 sub64_ri pcrel ea_pc load64_ea
+mov64 mov32 loadzx16_bd
+movi64 load32_bd load32_bd
+or32_ri sub32_ri+0 cmp8_ri jcc_hi
+pcrel cmp64_rr+1 jcc_ne
+add32_rr cmp32_rr+0 jcc_eq
+mov64 shr64+0 and32_ri+0 store64_bd+0 pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+load64_ea store64_bd+0 mov64 storei64_bd storei64_bd storei64_bd storei64_bd storei64_bd test32_ri jcc_eq
+sub32_ri cmp8_ri jcc_hi
+load32_bd load32_bd lea64 mov64 call
+add64_ri pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push ea_pc load64_ea cmp64_mr_bd jcc_cs
+load64_bd movi64 lea64 loadzx8_bd
+load32_bd mov32+1 mov32 and32_rr ea
+load64_bd load64_bd test8_ri jcc_ne
+mov64 and64_ri+0 load32_bd add32_ri+0 shl32+0 cmp64_rr+0 jcc_cc
+mov64 storei8_bd test32_ri jcc_eq
+mov32 sub32_rr+0 cmp32_ri+0 jcc_hi
+mov32 and32_rr+0 store32_bd+0 hf_logic32 jcc_ne
+and32_ri lea32+1 cmp32_ri+0 jcc_ls
+load64_bd load64_bd load64_bd load64_bd sub64_ri+0 lea64+1 shl64+0 ea+1 cmp64_mr_ea jcc_eq
+load64_bd load64_bd mov64 ea load64_ea load64_bd lea64+2 load64_bd
+movzx8 mov64 movi64 mov32 test16_rr jcc_pl
+pop pop pop pop pop pop pop pop pop pop pop pop pop pop pop add64_ri
+lea64 ea+1 load8_ea cmp8_ri
+load64_bd add32_ri store32_bd+0 load64_bd store32_bd sub32_ri jcc_eq
+push push push push sub64_ri store64_bd lea64 store32_bd store64_bd store32_bd ea_seg load64_ea store64_bd+0 ea_pc load64_ea store64_bd+0 ea_pc load64_ea load64_bd store64_bd+0 ea_pc load64_ea
+load64_bd pcrel load64_bd mov64 cmp64_rr mov64 jcc_ne
+and32_ri store32_bd+0 load64_bd store64_bd+0 xor32_rr add64_ri pop ret
+mov64 movi64 and64_rr+1 mov64 store64_bd ea_pc add64_rm_ea shr64 store64_bd lea64 mov64 and32_ri store64_bd lea64 load64_bd add64_ri+0 and64_ri+0 mov64+1 lea64 cmp64_rr+0 load64_bd
+ea_pc load64_ea lea64 storei64_bd store64_bd load64_bd store64_bd or64_ri store64_bd+0 store64_bd pcrel store64_bd+0 lea64 store64_bd+0 storei32_bd store64_bd store64_bd storei64_bd test32_rr jcc_ne
+mov32 pcrel
+ea loadzx8_ea test32_ri jcc_eq
+ea loadzx8_ea mov32+1 cmp32_rr jcc_ne
+load32_bd store8_bd store8_bd store64_bd store64_bd store64_bd store64_bd store64_bd cmp32_ri jcc_eq
+mov32 and32_ri mov32+1 lea32 and32_ri cmp32_ri jcc_hi
+load32_bd lea64 store64_bd+0 loadzx8_bd lea32 store32_bd+0 cmp32_ri jcc_gt
+load32_bd load64_bd store32_bd load32_bd store64_bd store32_bd
+mov32 cmp32_ri jcc_ne
+storei64_bd and32_ri store64_bd load64_bd lea64 store32_bd load64_bd
+store64_bd add64_ri storei64_bd storei32_bd store64_bd storei8_bd
+load64_bd store64_bd mov64 mov64 load64_bd and32_ri cmp64_ri+0 store64_bd
+load32_bd load32_bd movi64 jmp
+storei64_bd load64_bd add64_rm_bd+0 lea64+2 test64_rr jcc_le
+load64_ea load64_bd push+0 load64_bd push+0 jmp
+load64_bd cmp64_ri jcc_hi
+push mov32 push lea64 push mov64 push load32_bd test32_rr+0 jcc_eq
+xor32_ri and32_ri+0 jcc_ne
+load32_bd load32_bd cmp32_mr_bd+0 mov32
+xor32_ri test32_ri+0 jcc_ne
+add32_ri store32_bd+0 mov64 mov32 ea_pc load64_ea and32_ri cmp64_mr_bd jcc_ne
+push sub64_ri ea_seg load64_ea store64_bd+0 xor32_rr test64_rr jcc_eq
+xor32_rr ea+1 loadzx8_ea ea loadzx8_ea cmp32_rr+1 jcc_ne
+mov32 lea32 lea64 shr32 sub32_ri mov32 add64_ri
+mov32 and32_ri shl32 sub32_ri
+mov64 shr64+0 lea64 lea64+2 and64_rr+0 cmp32_ri jcc_gt
+load64_bd mov64 or64_ri+0 store64_bd load64_bd and64_ri+0 or64_rr+1 store64_bd store64_bd mov64 or64_ri+0 store64_bd+0 store64_bd load64_bd cmp64_rr+1 jcc_ne
+mov32 shr32+0 and32_ri+0 and32_rr+0 test16_mi_bd
+sub32_rr ret
+sub64_ri cmp64_mi_bd jcc_ls
+test32_rr jcc_pl
+cmp32_mr_bd jcc_cc
+mov64 movi64 lea32+1 add64_ri add32_rr cmp32_rr+1 jcc_cs
+movsx32_64 ea+1 loadzx16_ea cmp64_rr+0
+sub64_ri mov64 test8_ri jcc_eq
+push push cmp64_ri jcc_ls
+load64_bd load64_bd mov64 sub64_rr add64_rr+0 load64_bd
+movi64 push mov64 push push push mov64 sub64_ri cmp64_rr jcc_cc
+add64_ri mov64+1 sub64_ri+0 cmp64_ri+0 jcc_le
+cmp8_mr_bd jcc_eq
+push push push push push ea_pc load64_ea load8_bd test8_rr jcc_eq
+add64_rm_bd movi64 lea64 lea64 mov64 load32_bd cmp32_rr
+pcrel ea+0 load64_ea cmp64_rr jcc_eq
+lea32 and32_ri ea+1 store64_ea cmp64_ri jcc_ne
+add64_ri pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+load64_bd load64_bd mov64 mov64 store64_bd sub64_rr mov64 cmp64_rr
+loadzx8_bd loadzx8_bd cmp8_rr jcc_cs
+push push mov64 push mov64 push push movi64 push mov32 sub64_ri store64_bd
+push push mov64 lea64+1 sub64_ri xor32_rr call
+load64_bd mov32+1 cmp32_rm_bd jcc_ge
+mov64 load64_bd mov32 mov64 sub32_ri
+ea_seg loadsx8_64_ea add64_rr+0 mov64+1
+mov64 mov64 load64_bd shr64 xor8_rr mov32 and32_ri+0 cmp32_ri+0 jcc_ls
+movzx8 sub32_ri+0 movsx32_64 ea+1 load64_ea add64_ri+0 store64_bd+0 store8_bd store8_bd load32_bd load64_bd load64_bd load64_bd load64_bd cmp32_ri jcc_hi
+add64_ri mov32 pop pop pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+add32_ri store32_bd+0 test32_rr jcc_ne
+mov32 ea sub32_rm_ea call
+sub64_ri load32_bd cmp32_ri+0 jcc_eq
+load32_bd loadzx8_bd lea32 ea+1 load32_ea mov64 cmp32_ri jcc_hi
+load64_bd shr64 mov32 mov64 and32_ri shr64 xor32_ri mov64 load64_bd load64_bd mov32 shr64 and32_ri+0 xor32_ri+0 and8_ri jcc_eq
+push movsx32_64 push mov64 mov32 push mov64 load64_bd call
+load64_bd load64_bd store64_bd+0 store64_bd movi64 store64_bd+0 add64_ri store64_bd+0 add64_ri mov32 pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+load64_bd shr64 load64_bd and32_ri shr64 lea32 load64_bd shr64 and32_ri xor32_ri+0 and32_ri movzx8 jcc_eq
+load64_bd add32_ri test64_rr jcc_eq
+mov64 lea64 call
+push mov64 push mov64 push mov64 call
+push mov64 push push push push push cmp32_mi_bd jcc_hi
+shr32 store32_bd+0 mov32 movsx32_64 add64_rr ea+0 cmp8_mr_ea jcc_ne
+ea load64_ea cmp64_rr+0 jcc_cc
+movsx32_64 lea32 ea loadzx16_ea cmp64_rr+0
+load32_bd and64_ri load64_bd mov32 add64_rr mov32 add64_rr store64_bd mov64 shr64+0 test8_rr jcc_eq
+loadsx32_64_bd ea+1 load64_ea add64_ri+0 cmp64_rm_bd jcc_ne
+add64_ri pop pop pop pop pop pop jmp
+add64_ri pop pop pop ret
+pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+mov32 and32_ri+0 jcc_eq
+push and64_ri add64_rr+0 mov64 push push push push push and64_ri sub64_ri+0 load32_bd store64_bd load64_bd load32_bd mov32 add64_rr mov64+1 shr64+0 test64_rr jcc_eq
+mov64 mov64 mov64 mov64+1 mov64 load64_bd shr64 xor8_rr mov32 and32_ri+0 cmp32_ri+0 jcc_ls
+load64_bd store64_bd+0 lea64 and64_ri+0 sub64_rr+0 add64_rr+1 add64_rr sub64_rr mov64+1 shr64 and32_ri
+movzx8 store64_bd mov64 store64_bd imul64_rr store64_bd store64_bd store32_bd ea_pc load64_ea
+mov64 load64_bd shr64 jmp
+load32_bd mov32+1 and32_ri and32_ri store32_bd store32_bd cmp64_mi_bd jcc_ne
+push push push push push push sub64_ri
+ea storei8_ea add64_ri mov64 pop pop pop ret
+load64_bd load32_bd and32_ri+0 cmp32_ri+0 jcc_ne
+push mov32 push push push push push mov64 sub64_ri load32_bd storei32_bd or8_ri store32_bd cmp64_ri jcc_hi
+pop pop ret
+ea loadzx8_ea ea loadzx8_ea test8_rr jcc_eq
+load64_bd load32_bd or8_ri store32_bd mov64 sub64_rm_bd+0 shr64+0 add64_rm_bd+0 store64_bd store64_bd mov64 ea_pc load32_ea and64_ri store64_bd+0 load32_bd store32_bd+0 load64_bd load64_bd store64_bd mov64
+push push push push mov64 push push mov64 sub64_ri ea_pc load64_ea ea_seg load64_ea store64_bd+0 mov64 cmp64_mr_bd jcc_ne
+load64_ea store64_bd+0 mov32 load32_bd cmp32_ri+0 jcc_hi
+add32_rm_bd sub32_rm_bd+0 mov32+1 load64_bd
+storei64_bd add64_ri storei64_bd cmp64_rr jcc_ne
+movi64 load32_bd load32_bd mov64 sub64_rr sub64_rr imul64_rr imul64_rr add64_rr+0 lea64+1 cmp64_ri+0 jcc_hi
+load32_bd load64_bd mov64 ea store64_ea lea64 load64_bd ea_seg+0
+movi64 ea
+mov32 and32_ri+0 lea32+1 cmp8_ri jcc_hi
+push mov64 push and32_ri push mov64 push push mov64 push mov64 sub64_ri cmp64_ri jcc_eq
+add64_rr store64_bd+0 load64_bd ea_seg sub64_rm_ea jcc_ne
+load64_bd sub64_rr+0 cmp64_rr+1 jcc_gt
+mov64 mov64 mov32 call
+storei64_bd load64_bd test64_rr+0 jcc_ne
+mov64 lea64 mov64 movi64 store64_bd mov64 mov64 and64_rr mov64 ea_pc add64_rm_ea store64_bd shr64 store64_bd and32_ri store64_bd lea64 jmp
+load64_bd load64_bd store64_bd+0 store64_bd movi64 loadzx8_bd store64_bd add64_ri store64_bd+0 movi64
+store32_bd xor32_rr mov64+1 add64_ri xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+load32_bd and32_ri+0 load32_bd
+and32_ri load64_bd imul64_rr+2 test8_ri jcc_eq
+lea64 ea_pc load64_ea pcrel cmp64_rr+1 jcc_ne
+movsx16_32 movsx16_32 pop pop sub32_rr pop ret
+movi64 ea_pc sub64_rm_ea jmp
+push push push push push load32_bd load32_bd test32_rr jcc_eq
+add64_ri mov64 pop pop pop pop xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+movi64 movi64 ea+1 load64_ea add32_ri and64_ri ea store64_ea movsx32_64 cmp64_rr+0 jcc_lt
+movi64 ea_pc sub64_rm_ea add64_rr+1 ea_pc load64_ea shr64 shl64+0 add64_rr+0 load64_bd mov64 test8_ri jcc_ne
+sub64_ri xor32_rr ea+1 loadzx8_ea ea loadzx8_ea test8_rr jcc_eq
+add64_ri cmp64_rr+1 jcc_le
+sub64_ri ea_seg load64_ea store64_bd+0 load64_bd test8_mi_bd jcc_eq
+and32_ri jcc_ne
+push push push push push push mov64 sub64_ri store64_bd xor32_rr store32_bd store32_bd store64_bd ea_seg load64_ea store64_bd+0 mov64 store64_bd shr64 mov32+1 test32_rr jcc_pl
+movi64 cmp64_rr+1 jcc_eq
+load64_bd test32_rr jcc_ne
+cmp64_rr jcc_lt
+lea64 pop pop pop pop pop pop ret
+add32_ri jmp
+mov64 and32_ri+0 cmp64_ri+0 jcc_ne
+movzx8 sub32_ri+0 movsx32_64 ea+1 load64_ea add64_ri+0 cmp32_ri jcc_eq
+mov32 load32_bd and32_ri test32_ri
+sub32_ri and32_ri+0 jcc_eq
+load64_bd movsx32_64 store64_bd add64_ri load64_bd add64_ri and64_ri load64_bd ea+0 load64_ea or64_ri+0 store64_bd+0 loadzx16_bd movzx8 movzx8 mov32 ea load64_ea
+load64_bd load32_bd store32_bd+0 xor8_ri test32_ri jcc_eq
+load32_bd cmp32_rr+0 mov32
+load64_bd load64_bd store64_bd add64_rr store64_bd store64_bd pop pop pop jmp
+mov32 test32_rr jcc_eq
+movi64 push push sub64_ri cmp64_rr jcc_gt
+xor32_rr test64_rr lea64 storei32_bd hf_logic64
+or64_rr store64_bd+0 add64_ri mov64 pop pop ret
+mov64 mov32 call
+pcrel store32_bd ea_pc store64_ea hf_logic32 jcc_eq
+mov32 test32_rr jcc_ne
+lea32 mov32 mov32 mov64 add64_ri ea+1 load32_ea lea32+1 cmp32_rr+0 jcc_eq
+and32_ri sub32_ri+0 mov32+1 xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr xor32_rr ret
+push mov32 pcrel push mov32 push push push push mov64 sub64_ri ea load32_ea pcrel ea+0 load32_ea load64_bd cmp64_rm_bd+0 jcc_eq
+add64_ri mov64 pop pop pop jmp
+push mov64 push push push push push sub64_ri ea_seg load64_ea store64_bd+0 mov64 mov64 call
+store64_bd store64_bd store64_bd store64_bd store64_bd store64_bd lea64 store64_bd+0 load64_bd store64_bd+0 xor32_rr ret
+lea64 lea64 lea64 storei32_bd store64_bd lea64 cmp32_ri jcc_hi
+load64_bd movsx32_64 load64_bd store64_bd load64_bd add64_ri and64_ri load64_bd ea+0 load64_ea test64_rr jcc_eq
+add64_ri add64_ri loadzx8_bd store8_bd+0 test8_rr jcc_ne
