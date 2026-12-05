@@ -1,0 +1,8 @@
+st-a1 vs st-t1: 151 lines IDENTICAL; check 3;fptest 2;memtest 3; ref check 6;fptest 5;memtest 5;
+st-a4 vs st-t4: 35 lines IDENTICAL; check 3;stress 2;memtest 3; ref check 5;stress 5;memtest 5;
+st-amax vs st-tmax: 140 lines IDENTICAL; check 5;fptest 5; ref check 6;fptest 5;
+st-av vs st-tv: 30 lines IDENTICAL; check 3;memtest 2; ref check 6;memtest 5;
+st-asimd vs st-tsimd: 327 lines IDENTICAL; simdtest 3; ref simdtest 5;
+aok stitch: 32949 stitches (149810 gadgets), 140190 pairs
+ctl-a1 vs st-t1: 0 lines DIFFERENT (151 in ref);  ref check 6;fptest 5;memtest 5;
+ctl-a4 vs st-t4: 0 lines DIFFERENT (35 in ref);  ref check 5;stress 5;memtest 5;
