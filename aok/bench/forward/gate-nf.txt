@@ -1,0 +1,9 @@
+aok-xt vs ref-xt: 69 lines IDENTICAL; x86test 6; ref x86test 6;
+aok32-xt vs ref32-xt: 69 lines IDENTICAL; x86test 8; ref x86test 10;
+aok-g1 vs ref-g1: 147 lines IDENTICAL; check 4;fptest 5;memtest 5; ref check 9;fptest 14;memtest 11;
+aok32-g1 vs ref32-g1: 147 lines IDENTICAL; check 7;fptest 5;memtest 5; ref check 10;fptest 9;memtest 11;
+aok-mt4 vs ref-mt4: 31 lines IDENTICAL; check 3;stress 10;memtest 4; ref check 9;stress 9;memtest 8;
+aok32-mt4 vs ref32-mt4: 31 lines IDENTICAL; check 6;stress 5;memtest 4; ref check 12;stress 8;memtest 8;
+aok-g4 vs ref-g4: 31 lines IDENTICAL; check 5;stress 29;memtest 6; ref check 8;stress 4;memtest 4;
+aok-fpv vs ref-fpv: 369966 lines IDENTICAL; fptestv 4; ref fptestv 3;
+GATE-NF-DONE
