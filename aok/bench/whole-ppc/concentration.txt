@@ -1,0 +1,24 @@
+== os9w
+TBs 381827 gadget dispatches 55.28G
+top    10 TBs: 17.6%
+top    50 TBs: 42.6%
+top   100 TBs: 56.1%
+top   500 TBs: 83.8%
+top  1000 TBs: 89.9%
+top  5000 TBs: 97.4%
+== tcpu
+TBs 2300821 gadget dispatches 18.23G
+top    10 TBs: 20.6%
+top    50 TBs: 36.6%
+top   100 TBs: 42.4%
+top   500 TBs: 56.2%
+top  1000 TBs: 62.6%
+top  5000 TBs: 76.8%
+== tui
+TBs 2524881 gadget dispatches 47.77G
+top    10 TBs: 26.7%
+top    50 TBs: 46.3%
+top   100 TBs: 53.3%
+top   500 TBs: 67.6%
+top  1000 TBs: 73.5%
+top  5000 TBs: 85.8%

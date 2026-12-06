@@ -1,0 +1,54 @@
+Xbench File Edit Window
+Help
+Untitled
+Sat 11:41 PM
+Submit
+Name
+TResults
+7System Info
+Xbench Version
+System Version
+Physical RAM
+Model
+TProcessor
+Version
+L1 Cache
+Bus Frequency
+Drive Type
+7Quartz Graphics Test
+Line
+Rectangle
+Circle
+Bezier
+Text
+7User Interface Test
+Elements
+Score
+13.81
+Detail
+1.3
+10.4.11 (8S165)
+1024 MB
+PowerMac3,1
+PowerPC G4 @ 900 MHz
+7400 (Max) v2.9
+32K (instruction), 32K (data)
+100 MHz
+QEMU HARDDISK
+700
+29.85
+30.76
+23.76
+25.83
+40.33
+34.03
+8.99
+8.99
+2.05 Klines/sec [50% alpha]
+7.09 Krects/sec (50% alpha]|
+2.11 Kcircles/sec [50% alpha]
+1.02 Kbeziers/sec [50% alpha]
+2.13 Kchars/sec
+41.24 refresh/sec
+SPEED
+20

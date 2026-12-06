@@ -1,0 +1,64 @@
+Xbench File Edit Window Help
+Sat 11:13 PM
+Untitled
+Submit
+Name
+Score
+Bus Frequency
+Drive Type
+TCPU Test
+GCD Loop
+Floating Point Basic
+AltiVec Basic
+vecLib FFT
+Floating Point Library
+7Thread Test
+Computation
+Lock Contention
+7Memory Test
+7System
+Allocate
+Fill
+Copy
+7 Stream
+Copy
+Scale
+Add
+Triad
+Detail
+100 MHz
+QEMU HARDDISK
+38.19
+233.86
+17.48
+534.55
+30.40
+28.83
+12.33 Mops/sec
+415.44 Mflop/sec
+21.30 Gflop/sec
+1.00 Gflop/sec
+5.02 Mops/sec
+45.82
+166.46 3.37 Mops/sec, 4 threads
+1.14 Mlocks/sec, 4 threads
+26.57
+111.77
+79.44
+35.92
+206.36
+196.91
+131.92 Kalloc/sec
+10033.52 MB/sec
+4067.08 MB/sec
+188.47
+214.67
+4433.87 MB/sec [altivec)
+180.42
+3727.44 MB/sec [altivec]
+187.95
+4003.71 MB/sec (altivec)
+175.39 3752.03 MB/sec [altivec]
+100
+SPEED
+20

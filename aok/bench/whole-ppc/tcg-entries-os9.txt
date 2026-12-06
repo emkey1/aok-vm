@@ -1,0 +1,44 @@
+aok: tcg-entry   28839566 000000006806e8c0 0000ff0f
+aok: tcg-entry   28835817 000000006806e8c4 0100ff0f
+aok: tcg-entry    1318233 000000006806e8cc 0300ff0f
+aok: tcg-entry     284599 000000006806d7c8 21009f4d
+aok: tcg-entry     182910 00000000ffd1c848 f0ff21c8
+aok: tcg-entry      93368 0000000000f2405c a683187c
+aok: tcg-entry      93368 0000000000f24090 a6831a7c
+aok: tcg-entry      48239 000000006806e8d0 0400ff0f
+aok: tcg-entry      34157 00000000ffd1c1c4 380001c8
+aok: tcg-entry      27207 00000000ffd1c208 380001c8
+aok: tcg-entry      26887 000000006806e8e0 0800ff0f
+aok: tcg-entry      25656 00000000ffcf47a8 000003c8
+aok: tcg-entry      19147 00000000ffcf48d8 ce18207c
+aok: tcg-entry      16173 0000000000f2357c a6435d7e
+aok: tcg-entry      16173 0000000000f23570 a6435c7e
+aok: tcg-entry      14594 00000000ffcf49dc ce18207c
+aok: tcg-entry       6061 000000006806d444 0000030f
+aok: tcg-entry       3647 000000003e67f998 f8ffe1cb
+aok: tcg-entry       3349 000000000004ead0 f0ff21c8
+aok: tcg-entry       2713 000000003e67e1cc f8ffe1db
+aok: tcg-entry       1575 000000003f8a4184 e8ff01c8
+aok: tcg-entry       1558 000000003fd72a8c 04060010
+aok: tcg-entry       1553 000000003fd72b30 8e0400fc
+aok: tcg-entry       1476 000000003e678a68 40f01dfc
+aok: tcg-entry       1392 000000003e678cf4 3800a1c9
+aok: tcg-entry       1139 000000003f38c3cc 8e0400fc
+aok: tcg-entry       1111 000000003e678b24 e0ff81cb
+aok: tcg-entry        866 000000003e67fa54 28e0ddff
+aok: tcg-entry        861 00000000002f62f4 8e0480fc
+aok: tcg-entry        481 000000003f975ac0 ce018c7e
+aok: tcg-entry        480 00000000ffd74138 8e0400fc
+aok: tcg-entry        363 000000003e659f10 00002cc0
+aok: tcg-entry        346 000000003e678da0 f8ffe1db
+aok: tcg-entry        264 00000000ffd72b28 e0ff81db
+aok: tcg-entry        256 000000003e678c04 f8ffe1db
+aok: tcg-entry        249 000000003f988634 1c01c1d9
+aok: tcg-entry        243 0000000000f24fec 0500ff0f
+aok: tcg-entry        205 000000003f3a4f48 a6fa7c7c
+aok: tcg-entry        197 00000000002f61ec 8e0480fc
+aok: tcg-entry        154 00000000ffcf4af4 ce18287c
+aok: ppc: 1 TBs left whole to TCG, which has an insn of the loop they are in
+aok: 0 entries into TCG's code went uncounted
+aok: 384707 of 384982 TBs (99.9%), 1918167 guest insns; TCG kept 275 TBs, 274 because of their first insn
+aok: first insns left to TCG, by major opcode: 0:1 0x3:22 0x4:2 0x13:2 0x1f:68 0x30:16 0x32:81 0x33:5 0x36:40 0x37:4 0x3f:33 compressed:0

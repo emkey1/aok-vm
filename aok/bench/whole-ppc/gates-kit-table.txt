@@ -1,0 +1,17 @@
+ppc-a vs ppc-t: 166 lines IDENTICAL
+HEAPSTRESS ok 40 rounds
+TLBFOLD ok: 0 of 120000 checks wrong
+PPC-GATES-DONE
+kit: 166 lines, IDENTICAL
+aok stitch: 36110 stitches (112328 gadgets), 82215 pairs
+aok: 82215 pairs fused, 2586 of them forwarding a register
+build-wbk: 42 lines with the gadgets, 42 without; 0 differ; fpstress 166 139 against 351 279
+build-wbk: 20 lines with the gadgets (20 of the single pass), 20 without; 0 differ; fpstress 3195 3185 against 5100 5079
+aok: ppc: 1 TBs left whole to TCG, which has an insn of the loop they are in
+build-wbk gadgets, contexts: PASS (before the isync: 55555555 77777777)
+build-wbk TCG, contexts: PASS (before the isync: 55555555 77777777)
+build-wbk gadgets, no contexts: PASS (before the isync: 55555555 77777777)
+build-wbk TCG, no contexts: PASS (before the isync: 55555555 77777777)
+CTX-TEST-DONE
+GATES-PPC-DONE
+aok whole: 35652 blocks (163387 steps)

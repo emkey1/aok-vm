@@ -1,0 +1,10 @@
+base 1 boot=21 loop=45 copy=27  800.3 885.3 750.4 933.3 abbase1 OS9-WORK-DONE 274 s
+twi 1 boot=20 loop=42 copy=26  823.4MB/sec 754.4 1,128.0 883.8 abtwi1 OS9-WORK-DONE 270 s
+whole 1 boot=18 loop=19 copy=18  887.7 840.7 1,156.0 740.7 abwhole1 OS9-WORK-DONE 236 s
+base 2 boot=21 loop=44 copy=26  892.0 816.3 880.3 898.5 abbase2 OS9-WORK-DONE 272 s
+twi 2 boot=21 loop=42 copy=27  831.6 827.1 864.7 769.5 abtwi2 OS9-WORK-DONE 270 s
+whole 2 boot=18 loop=19 copy=18  1,038.9 822.0 1,190.5 836.1 abwhole2 OS9-WORK-DONE 236 s
+base 3 boot=20 loop=45 copy=27  869.2 819.0 891.2 848.5 abbase3 OS9-WORK-DONE 274 s
+twi 3 boot=21 loop=41 copy=22  865.0 818.3 863.5 813.0 abtwi3 OS9-WORK-DONE 265 s
+whole 3 boot=18 loop=20 copy=23  944.7 771.0 1,052.1 785.2 abwhole3 OS9-WORK-DONE 242 s
+AB-OS9-DONE
