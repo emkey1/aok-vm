@@ -81,3 +81,22 @@ iOS alert put AOK VM in the background (the guest went on afterwards; only a CPU
 crash, in the device's reports); it was run again.
 
 Not measured yet: code the table was not trained on.
+
+## An L2 cache for the G4 (`ab-l2-mbp5.txt`, `ab-l2.sh`, `l2-forth.txt`, `l2cr.patch`): no gain
+
+Mac OS 9 listed no L2 for the emulated 7400. QEMU's L2CR read 0 and OpenBIOS's `cpu_g4_init` describes only
+the L1s. `l2cr.patch` (not committed to the engine) makes L2CR reset to 0xb3000000 (1 MB, enabled, 1:1,
+pipelined burst; writes still ignored, so a global invalidate is over at once), and `l2-forth.txt`, given as the
+boot-command, adds an `l2-cache` node of 1 MB under `/cpus/PowerPC,G4` (there is no PowerPC cross-compiler on
+MBP5 to change OpenBIOS itself). Apple System Profiler then shows "Backside L2 cache: 1 MB". The same workload,
+whole engine without and with it, interleaved, three rounds:
+
+| | whole | whole + L2 |
+|---|--:|--:|
+| boot to the Finder | 18, 18, 18 | 18, 18, 18 |
+| AppleScript loop | 19, 19, 19 | 19, 19, 20 |
+| Finder copy | 16, 17, 17 | 18, 17, 17 |
+
+Gauge PRO's memory figures swing as much within either side as between them. The engine models no cache, so
+a described L2 could only matter where the system chose a method by it, and Mac OS 9 does not here. Tiger's
+Xbench was not run: its CPU tests stay in L1 on real G4s too.

@@ -1,0 +1,36 @@
+diff --git a/target/ppc/cpu_init.c b/target/ppc/cpu_init.c
+index 1200df3edc..44da8db1cb 100644
+--- a/target/ppc/cpu_init.c
++++ b/target/ppc/cpu_init.c
+@@ -4135,11 +4135,23 @@ POWERPC_FAMILY(755)(ObjectClass *oc, const void *data)
+                  POWERPC_FLAG_PMM | POWERPC_FLAG_BUS_CLK;
+ }
+ 
++/*
++ * The 7400's and 7410's L2: QEMU models no cache, but software sees one in
++ * L2CR as a Power Mac G4's firmware left it, 1 MB, enabled (L2E, L2SIZ 11,
++ * L2CLK 1:1, L2RAM pipelined burst). Writes are still ignored, so a global
++ * invalidate (L2I) is over at once: L2IP reads 0.
++ */
++static void register_7400_l2(CPUPPCState *env)
++{
++    env->spr_cb[SPR_L2CR].default_value = 0xb3000000;
++}
++
+ static void init_proc_7400(CPUPPCState *env)
+ {
+     register_non_embedded_sprs(env);
+     register_sdr1_sprs(env);
+     register_74xx_sprs(env);
++    register_7400_l2(env);
+     vscr_init(env, 0x00010000);
+ 
+     spr_register(env, SPR_UBAMR, "UBAMR",
+@@ -4213,6 +4225,7 @@ static void init_proc_7410(CPUPPCState *env)
+     register_non_embedded_sprs(env);
+     register_sdr1_sprs(env);
+     register_74xx_sprs(env);
++    register_7400_l2(env);
+     vscr_init(env, 0x00010000);
+ 
+     spr_register(env, SPR_UBAMR, "UBAMR",

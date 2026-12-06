@@ -1,0 +1,7 @@
+whole 1 boot=18 loop=19 copy=16  732.0 733.9 1,181.3 932.4 l2whole1 OS9-WORK-DONE 235 s
+l2 1 boot=18 loop=19 copy=18  1,157.4 1,176.5 812.0 825.7 l2l21 OS9-WORK-DONE 237 s
+whole 2 boot=18 loop=19 copy=17  749.0 736.1 775.5 1,175.1 l2whole2 OS9-WORK-DONE 238 s
+l2 2 boot=18 loop=19 copy=17  837.2 902.9 1,035.7 816.3 l2l22 OS9-WORK-DONE 238 s
+whole 3 boot=18 loop=19 copy=17  733.4MB/sec 889.7 1,161.4 745.1 l2whole3 OS9-WORK-DONE 237 s
+l2 3 boot=18 loop=20 copy=17  739.6 1,185.5 843.9 841.0 l2l23 OS9-WORK-DONE 238 s
+AB-L2-DONE
