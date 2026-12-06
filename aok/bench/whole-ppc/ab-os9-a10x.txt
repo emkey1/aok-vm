@@ -1,0 +1,21 @@
+# run 3 (whole) was interrupted by an iOS alert that put AOK VM in the background; redone (a10x-ab2)
+twi1 boot 67
+twi1 loop1 guest 184 host 187
+twi1 loop2 guest 187 host 189
+twi1 loop3 guest 187 host 189
+twi1 copy guest 81 host 83
+whole2 boot 61
+whole2 loop1 guest 106 host 109
+whole2 loop2 guest 107 host 108
+whole2 loop3 guest 107 host 108
+whole2 copy guest 64 host 66
+whole3 boot 65
+whole3 loop1 guest 114 host 115
+whole3 loop2 guest 108 host 109
+whole3 loop3 guest 107 host 108
+whole3 copy guest 63 host 65
+twi4 boot 67
+twi4 loop1 guest 182 host 184
+twi4 loop2 guest 181 host 183
+twi4 loop3 guest 181 host 183
+twi4 copy guest 85 host 87

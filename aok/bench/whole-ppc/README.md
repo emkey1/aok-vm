@@ -65,4 +65,19 @@ Tiger, Xbench CPU test score, two rounds: base 38.59, 37.92; twi 38.19, 34.56; w
 the same engine to read with two rounds (base's UI test 8.82 and 24.32, whole's 42.12 and 11.51).
 A short Python job ran on MBP5 during base's first CPU run; its score is in line with the second.
 
-Not measured yet: the A10X, and code the table was not trained on.
+On the A10X (iPad Pro 12.9" 2nd gen, iOS 17.7; `ab-os9-a10x.txt`, `a10x/`): AOK VM build 16 with
+engine 20abf93d59, the bench machine of `../macos9` with QMP on IPv6 (the cable link has no IPv4),
+reached through an nc relay. `ipad-one.sh`'s workload (three loops, one copy), one install,
+`QEMU_AOK_WHOLE=0` for twi alone. Runs twi, whole, whole, twi:
+
+| | twi | whole |
+|---|--:|--:|
+| boot to the Finder | 67, 67 | 61, 65 |
+| AppleScript loop (×3 a run) | 184-187, 181-182 | **106-107, 107-114** |
+| Finder copy | 81, 85 | **64, 63** |
+
+The loop is 1.7× as fast, the copy 1.3×. The first try of the second whole run was cut off when an
+iOS alert put AOK VM in the background (the guest went on afterwards; only a CPU-use notice, no
+crash, in the device's reports); it was run again.
+
+Not measured yet: code the table was not trained on.
