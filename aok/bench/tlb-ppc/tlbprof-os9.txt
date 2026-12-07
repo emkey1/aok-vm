@@ -1,0 +1,13 @@
+# before (q-pp-tp3 = 20abf93d59 + QEMU_AOK_TLBPROF; tp4), seconds since start, per phase (sum.awk)
+1boot     21s slow/s  6196147 unaligned/s  5112683 mmio/s  575355 miss/s  143332 victim  84% fills/s  22119 fill  2.2ms/s flush/s   94 ctx kept/lost 102/1165
+2gauge    42s slow/s   658520 unaligned/s   191126 mmio/s     354 miss/s   44696 victim   6% fills/s  41730 fill 10.1ms/s flush/s  798 ctx kept/lost 1318/21142
+3loop     20s slow/s  2943737 unaligned/s  1013156 mmio/s     212 miss/s   14960 victim  12% fills/s  13206 fill  2.7ms/s flush/s  223 ctx kept/lost 143/2825
+4copy     18s slow/s  4194083 unaligned/s  3970469 mmio/s   24424 miss/s  112776 victim  29% fills/s  80281 fill  8.0ms/s flush/s  318 ctx kept/lost 174/3632
+5other   135s slow/s   603692 unaligned/s   449950 mmio/s     870 miss/s   45126 victim  11% fills/s  40153 fill  9.4ms/s flush/s  788 ctx kept/lost 3989/66747
+
+# after (q-pp-ua = with the probe change; ua1; sample(1) was attached during the loop, so its loop time is not one)
+1boot     20s slow/s  1115336 unaligned/s     2506 mmio/s  589699 miss/s  148353 victim  83% fills/s  23539 fill  2.3ms/s flush/s  105 ctx kept/lost 123/1256
+2gauge    42s slow/s   424579 unaligned/s      407 mmio/s     294 miss/s   43984 victim   6% fills/s  41224 fill 10.0ms/s flush/s  798 ctx kept/lost 1310/21016
+3loop     20s slow/s  1701414 unaligned/s      203 mmio/s     184 miss/s   12372 victim  13% fills/s  10780 fill  2.2ms/s flush/s  141 ctx kept/lost 87/1777
+4copy     19s slow/s   251103 unaligned/s     8539 mmio/s   25625 miss/s  122254 victim  30% fills/s  85390 fill  8.9ms/s flush/s  298 ctx kept/lost 168/3582
+5other   137s slow/s   196880 unaligned/s      608 mmio/s     535 miss/s   43677 victim   9% fills/s  39492 fill  9.9ms/s flush/s  789 ctx kept/lost 4021/67761

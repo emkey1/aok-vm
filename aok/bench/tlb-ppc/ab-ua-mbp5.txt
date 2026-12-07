@@ -1,0 +1,7 @@
+whole 1 boot=19 loop=19 copy=17  813.0 802.2 1,179.9 756.4 uawhole1 OS9-WORK-DONE 238 s
+ua 1 boot=18 loop=19 copy=16  725.1 759.0 796.5 832.6 uaua1 OS9-WORK-DONE 235 s
+whole 2 boot=18 loop=19 copy=17  1,184.8 804.5 1,171.6 751.3 uawhole2 OS9-WORK-DONE 237 s
+ua 2 boot=16 loop=20 copy=16  825.7 1,151.4 823.7 802.9 uaua2 OS9-WORK-DONE 235 s
+whole 3 boot=18 loop=19 copy=17  883.0 799.3 1,135.7 886.5 uawhole3 OS9-WORK-DONE 238 s
+ua 3 boot=16 loop=20 copy=16  837.5 849.6 756.4 722.3 uaua3 OS9-WORK-DONE 235 s
+AB-UA-DONE
