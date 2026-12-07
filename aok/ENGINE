@@ -1,4 +1,4 @@
 The QEMU this app is built around: the AOK gadgets fork.
 repository https://github.com/emkey1/qemu
 branch     aok-vm
-commit     20abf93d5953b1645a2b234582436626434c1697
+commit     197cee63380a410ab9940bf74523101407960710
