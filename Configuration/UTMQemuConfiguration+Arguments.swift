@@ -624,6 +624,13 @@ import Virtualization // for getting network interfaces
                 properties = properties.appendingDefaultPropertyName("audiodev", value: "audio0")
             }
         }
+        // AOK VM: boards with sound built in (the Pegasos II's AC97, the 40p's, the ARM development boards') take
+        // the machine's audiodev. With a sound device set and no -audio, they had none, and QEMU aborted at start
+        // ("no default audio driver available"; build 15, a Pegasos II on an iPhone).
+        if Self.boardsWithBuiltInAudio.contains(target) && !sound.isEmpty &&
+            !sound.contains(where: { $0.hardware.rawValue == "screamer" }) {
+            properties = properties.appendingDefaultPropertyName("audiodev", value: "audio0")
+        }
         if isClassicMacNewWorld {
             properties = properties.appendingDefaultPropertyName("via", value: "pmu")
             // AOK VM: the Power Mac keeps the USB controller it is built with when the machine's USB support
@@ -740,6 +747,14 @@ import Virtualization // for getting network interfaces
         return false
         #endif
     }
+
+    /// Machines whose board calls machine_add_audiodev_property() (hw/ppc/pegasos.c, prep.c, hw/mips/fuloong2e.c,
+    /// hw/arm/*); q800 is handled above, with its ASC.
+    private static let boardsWithBuiltInAudio: Set<String> = [
+        "pegasos", "pegasos1", "pegasos2", "40p", "fuloong2e", "integratorcp", "musicpal", "xlnx-zcu102",
+        "realview-eb", "realview-eb-mpcore", "realview-pb-a8", "realview-pbx-a9",
+        "versatilepb", "versatileab", "vexpress-a9", "vexpress-a15",
+    ]
 
     private func isInternalAudioDevice(_ device: any QEMUSoundDevice) -> Bool {
         [QEMUSoundDevice_i386.pcspk.rawValue, QEMUSoundDevice_ppc.screamer.rawValue, QEMUSoundDevice_m68k.asc.rawValue].contains(device.rawValue)
