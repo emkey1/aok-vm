@@ -1,0 +1,8 @@
+ax 1 boot=18 loop=20 copy=17  720.7 733.4MB/sec 774.9 788.3 lkax1 OS9-WORK-DONE 237 s
+lk 1 boot=18 loop=19 copy=18  1,163.4 749.6 774.3 908.2 lklk1 OS9-WORK-DONE 236 s
+ax 2 boot=19 loop=20 copy=17  780.0 813.0 739.6 1,016.8 lkax2 OS9-WORK-DONE 237 s
+lk 2 boot=19 loop=19 copy=18  763.9 997.5 748.2 1,016.8 lklk2 OS9-WORK-DONE 237 s
+ax 3 boot=18 loop=19 copy=17  793.9 721.0 732.6 1,614.2 lkax3 OS9-WORK-DONE 237 s
+lk 3 boot=18 loop=19 copy=18  1,924.9 1,166.8 879.1 764.8 lklk3 OS9-WORK-DONE 237 s
+AB-LK-DONE
+LK-ALL-DONE

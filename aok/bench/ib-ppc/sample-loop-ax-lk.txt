@@ -1,0 +1,42 @@
+== smax
+16 smax boot 16
+175 smax loop guest 23 host 24
+239 aok: main loop entered streams 63899611 times and TCG's code 798787 times; lookups in C found a stream 82256661, TCG's TB 272, nothing 180902
+    3292 Thread_5190931: CPU 0/TCG
+Sort by top of stack, same collapsed (when >= 5):
+        __select  (in libsystem_kernel.dylib)        6524
+        __psynch_cvwait  (in libsystem_kernel.dylib)        3292
+        __sigwait  (in libsystem_kernel.dylib)        3292
+        mach_msg2_trap  (in libsystem_kernel.dylib)        3292
+        aok_ppc_lookup_pc  (in q-pp-ax)        418
+        aok_gadget_ppc_bc_t  (in q-pp-ax)        210
+        aok_gadget_ppc_bc_f  (in q-pp-ax)        151
+        cpu_tb_exec  (in q-pp-ax)        108
+        aok_gadget_ppc_whole_4  (in q-pp-ax)        82
+        __psynch_mutexwait  (in libsystem_kernel.dylib)        80
+        aok_gadget_ppc_whole_11  (in q-pp-ax)        73
+        aok_gadget_ppc_bl  (in q-pp-ax)        70
+        aok_gadget_ppc_b  (in q-pp-ax)        57
+        aok_gadget_ppc_whole_15  (in q-pp-ax)        53
+        get_bql_locked  (in q-pp-ax)        53
+== smlk
+18 smlk boot 18
+177 smlk loop guest 23 host 24
+240 aok: main loop entered streams 64144239 times and TCG's code 803923 times; lookups in C found a stream 71173656, TCG's TB 273, nothing 180044
+    3720 Thread_5277414: CPU 0/TCG
+Sort by top of stack, same collapsed (when >= 5):
+        __select  (in libsystem_kernel.dylib)        7371
+        __psynch_cvwait  (in libsystem_kernel.dylib)        3721
+        __sigwait  (in libsystem_kernel.dylib)        3720
+        mach_msg2_trap  (in libsystem_kernel.dylib)        3720
+        aok_ppc_lookup_link  (in q-pp-lk2)        298
+        aok_gadget_ppc_bc_t  (in q-pp-lk2)        219
+        aok_gadget_ppc_bc_f  (in q-pp-lk2)        196
+        aok_ppc_lookup_pc  (in q-pp-lk2)        185
+        cpu_tb_exec  (in q-pp-lk2)        109
+        aok_gadget_ppc_whole_4  (in q-pp-lk2)        107
+        __psynch_mutexwait  (in libsystem_kernel.dylib)        106
+        aok_gadget_ppc_whole_15  (in q-pp-lk2)        79
+        aok_gadget_ppc_b  (in q-pp-lk2)        67
+        aok_gadget_ppc_whole_17  (in q-pp-lk2)        61
+        aok_gadget_ppc_whole_19  (in q-pp-lk2)        59

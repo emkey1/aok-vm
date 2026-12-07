@@ -1,0 +1,328 @@
+diff --git a/accel/tcg/cputlb.c b/accel/tcg/cputlb.c
+index 1f2fe018d0..1e2cb87b1a 100644
+--- a/accel/tcg/cputlb.c
++++ b/accel/tcg/cputlb.c
+@@ -158,6 +158,7 @@ static void tb_jmp_cache_clear_bucket(CPUState *cpu, unsigned i0)
+     for (int i = 0; i < TB_JMP_PAGE_SIZE; i++) {
+         qatomic_set(&jc->array[i0 + i].tb, NULL);
+     }
++    tb_jmp_cache_lost(cpu);
+ }
+ 
+ static void tb_jmp_cache_clear_page(CPUState *cpu, vaddr page_addr)
+diff --git a/accel/tcg/tb-jmp-cache.h b/accel/tcg/tb-jmp-cache.h
+index 6d46e30ba5..67cd0b7481 100644
+--- a/accel/tcg/tb-jmp-cache.h
++++ b/accel/tcg/tb-jmp-cache.h
+@@ -36,6 +36,14 @@ typedef struct CPUJumpCache {
+     } array[TB_JMP_CACHE_SIZE];
+ } CPUJumpCache;
+ 
++/* A jump cache of @cpu's has lost entries (CPUState.aok_link_gen) */
++static inline void tb_jmp_cache_lost(CPUState *cpu)
++{
++#ifdef CONFIG_AOK_GADGETS
++    qatomic_inc(&cpu->aok_link_gen);
++#endif
++}
++
+ /* Whether entry @h holds a TB that has since been invalidated. */
+ static inline bool tb_jmp_cache_stale(CPUJumpCache *jc, uint32_t h)
+ {
+diff --git a/accel/tcg/tb-maint.c b/accel/tcg/tb-maint.c
+index aaf0606883..905b24b92a 100644
+--- a/accel/tcg/tb-maint.c
++++ b/accel/tcg/tb-maint.c
+@@ -1225,20 +1225,27 @@ static void tb_jmp_cache_inval_tb(TranslationBlock *tb)
+      * for each TB invalidated, which dominated when a guest reused memory
+      * that had held code.
+      */
+-    if (tb_cflags(tb) & CF_PCREL) {
+-        return;
+-    }
+-
+-    h = tb_jmp_cache_hash_func(tb->pc);
+-    CPU_FOREACH(cpu) {
+-        CPUJumpCache *jc = cpu->tb_jmp_cache;
+-
+-        for (int way = 0; way < 2; way++) {
+-            if (qatomic_read(&jc->array[h ^ way].tb) == tb) {
+-                qatomic_set(&jc->array[h ^ way].tb, NULL);
++    if (!(tb_cflags(tb) & CF_PCREL)) {
++        h = tb_jmp_cache_hash_func(tb->pc);
++        CPU_FOREACH(cpu) {
++            CPUJumpCache *jc = cpu->tb_jmp_cache;
++
++            for (int way = 0; way < 2; way++) {
++                if (qatomic_read(&jc->array[h ^ way].tb) == tb) {
++                    qatomic_set(&jc->array[h ^ way].tb, NULL);
++                }
+             }
+         }
+     }
++#ifdef CONFIG_AOK_GADGETS
++    /*
++     * After CF_INVALID and the entries (a full barrier): a stream that kept
++     * this TB, here or in a context set aside, keeps it no longer.
++     */
++    CPU_FOREACH(cpu) {
++        qatomic_inc(&cpu->aok_link_gen);
++    }
++#endif
+ }
+ 
+ /*
+diff --git a/accel/tcg/translate-all.c b/accel/tcg/translate-all.c
+index 2ded55a742..f9aa54762f 100644
+--- a/accel/tcg/translate-all.c
++++ b/accel/tcg/translate-all.c
+@@ -692,4 +692,5 @@ void tcg_flush_jmp_cache(CPUState *cpu)
+     for (int i = 0; i < TB_JMP_CACHE_SIZE; i++) {
+         qatomic_set(&jc->array[i].tb, NULL);
+     }
++    tb_jmp_cache_lost(cpu);
+ }
+diff --git a/include/accel/tcg/aok-asm.h b/include/accel/tcg/aok-asm.h
+index 82339a8c8f..7d7a655570 100644
+--- a/include/accel/tcg/aok-asm.h
++++ b/include/accel/tcg/aok-asm.h
+@@ -87,7 +87,13 @@ _ip      .req x28
+  * syscall and with the null one an interrupt leaves), and then the two TBs
+  * of one pc sit side by side.
+  */
+-.macro aok_lookup_jc
++/*
++ * With \link, the caller's site keeps what is found here (a PowerPC blr's or
++ * bctr's link: aok_ppc_lookup_link): x8 is CPUState.aok_link_gen as it was
++ * read, with acquire, before the jump cache was; the site's four link words
++ * are at [_ip, #16], and [_ip, #48] is 0 for a site that keeps none.
++ */
++.macro aok_lookup_jc link=0
+     ldr x11, [_bps]
+     eor x12, x10, x10, lsr #5
+     cbnz x11, 3f
+@@ -117,6 +123,14 @@ _ip      .req x28
+     b.ne 3f
+ 5:  ldrb w17, [x14, #28]            /* aok */
+     cbz w17, 3f
++    .if \link
++    ldr x9, [_ip, #48]
++    cbz x9, 1f
++    ldr x15, [x14, #32]             /* tc.ptr */
++    stp x10, x15, [_ip, #16]        /* pc, stream */
++    stp _jc, x8, [_ip, #32]         /* jump cache, generation */
++1:
++    .endif
+     ldr w11, [_exitreq]
+     ldr _ip, [x14, #32]             /* tc.ptr */
+     mov _pc, x10
+diff --git a/include/accel/tcg/aok-tlb.h b/include/accel/tcg/aok-tlb.h
+index 1fb53a6b50..1b04e07838 100644
+--- a/include/accel/tcg/aok-tlb.h
++++ b/include/accel/tcg/aok-tlb.h
+@@ -34,4 +34,7 @@
+ #define AOK_TLBE_WRITE      8
+ #define AOK_TLBE_ADDEND     24
+ 
++/* CPUState.aok_link_gen, from CPUState.breakpoints (the streams' _bps) */
++#define AOK_CPU_LINK_GEN    16
++
+ #endif
+diff --git a/include/hw/core/cpu.h b/include/hw/core/cpu.h
+index 7612b158c3..d66a208911 100644
+--- a/include/hw/core/cpu.h
++++ b/include/hw/core/cpu.h
+@@ -535,6 +535,16 @@ struct CPUState {
+ 
+     /* ice debug support */
+     QTAILQ_HEAD(, CPUBreakpoint) breakpoints;
++#ifdef CONFIG_AOK_GADGETS
++    /*
++     * Bumped whenever the jump cache in use is cleared, in whole or in part,
++     * and whenever a TB is invalidated: what a gadget stream has kept of the
++     * jump cache (a PowerPC blr's or bctr's link to the TB it went to) holds
++     * only while this is the value it was kept with. Right after breakpoints,
++     * which the streams have the address of (AOK_CPU_LINK_GEN).
++     */
++    uint64_t aok_link_gen;
++#endif
+ 
+     QTAILQ_HEAD(, CPUWatchpoint) watchpoints;
+     CPUWatchpoint *watchpoint_hit;
+diff --git a/target/ppc/tcg/aok/gadgets.S b/target/ppc/tcg/aok/gadgets.S
+index 525805679c..ac4381e778 100644
+--- a/target/ppc/tcg/aok/gadgets.S
++++ b/target/ppc/tcg/aok/gadgets.S
+@@ -1873,10 +1873,11 @@ ppc_fp_special:
+ /* ---- Indirect branches ---------------------------------------------------
+  *
+  * blr, bctr and their linking forms: [link delta] for those, then
+- * [flags | cflags << 32][cs_base]. The target is read before the link is
+- * written (blrl branches to the old LR), its low two bits cleared; then
+- * aok_ppc_lookup_pc finds the TB there. A TB that may not look its
+- * successor up has the _exit forms, after which the stream exits.
++ * [flags | cflags << 32][cs_base] and the site's link (aok_ppc_lookup_link).
++ * The target is read before the link register is written (blrl branches to
++ * the old LR), its low two bits cleared; then aok_ppc_lookup_link finds the
++ * TB there. A TB that may not look its successor up has the _exit forms,
++ * after which the stream exits.
+  */
+ .macro indirect name, src, link
+ .gadget ppc_\name
+@@ -1888,7 +1889,7 @@ ppc_fp_special:
+     str w9, [_cpu, #AOK_PPC_ENV_LR]
+     .endif
+     str w10, [_pcp]
+-    b SYM(aok_ppc_lookup_pc)
++    b SYM(aok_ppc_lookup_link)
+ 
+ .gadget ppc_\name\()_exit
+     ldr w10, [_cpu, #\src]
+@@ -1908,7 +1909,7 @@ ppc_fp_special:
+ 
+ /*
+  * bclr on a CR bit, without LK (beqlr, bnelr ...): [crf offset][bit]
+- * [fall-through way][flags | cflags << 32][cs_base].
++ * [fall-through way][flags | cflags << 32][cs_base] and the site's link.
+  */
+ .macro bclrc name, set, src=AOK_PPC_ENV_LR
+ .gadget ppc_\name
+@@ -1924,7 +1925,7 @@ ppc_fp_special:
+     and w10, w10, #0xfffffffc
+     str w10, [_pcp]
+     add _ip, _ip, #32
+-    b SYM(aok_ppc_lookup_pc)
++    b SYM(aok_ppc_lookup_link)
+ 1:  leave 16
+ .endm
+     bclrc bclr_t, 1
+@@ -1953,6 +1954,44 @@ ppc_fp_special:
+ SYM(aok_ppc_lookup_pc):
+     aok_lookup_jc
+ 
++/*
++ * The indirect branches' lookup: nip in x10, and _ip at [flags | cflags << 32]
++ * [cs_base][pc][stream][jump cache][generation][on]. The four words from
++ * [pc] are the site's link: the target it went to the time before, that TB's
++ * stream, and the jump cache and CPUState.aok_link_gen it was found under,
++ * written in place (the stream is plain memory, read and written alike);
++ * [on] is 0 for a site that keeps no link (translate.c: link_operands()). A target that is the linked one, under the
++ * same jump cache and generation and with no breakpoints, is that stream
++ * with nothing more looked up: the jump cache would give the same TB, for
++ * nothing it held has been cleared or invalidated since (every way it loses
++ * an entry bumps the generation), and the flags that a jump-cache entry is
++ * checked for are the site's own TB's, which do not change. Anything else is
++ * the jump cache's, and the site keeps what that finds.
++ *
++ * Mac OS 9's AppleScript loop: 73M of these a second, 83% to the target of
++ * the time before at the site (aok-vm bench/ib-ppc).
++ */
++    .globl SYM(aok_ppc_lookup_link)
++SYM(aok_ppc_lookup_link):
++    ldp x13, x14, [_ip, #16]        /* pc, stream */
++    ldp x15, x16, [_ip, #32]        /* jump cache, generation */
++    ldr x11, [_bps]
++    ldr x12, [_bps, #AOK_CPU_LINK_GEN]
++    cmp x13, x10
++    ccmp x15, _jc, #0, eq
++    ccmp x16, x12, #0, eq
++    ccmp x11, #0, #0, eq
++    b.ne 6f
++    ldr w11, [_exitreq]
++    mov _ip, x14
++    mov _pc, x10
++    tbnz w11, #31, 7f
++    gret AOK_ENTER_WORDS
++6:  add x8, _bps, #AOK_CPU_LINK_GEN
++    ldar x8, [x8]                   /* before the jump cache is read */
++    aok_lookup_jc 1
++7:  b SYM(aok_exit_requested)
++
+ /* ---- Calls to C ----------------------------------------------------------
+  *
+  * [function][pc delta][insn] -- an insn done in C: function(env, pc, insn).
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index a129368b3b..808a1e54bf 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -23,6 +23,7 @@
+ #include "exec/translation-block.h"
+ #include "accel/tcg/aok.h"
+ #include "accel/tcg/cpu-ldst-common.h"
++#include "tcg/tcg.h"                  /* tcg_splitwx_diff */
+ #include "aok-ppc.h"
+ #include "aok-ppc-asm.h"
+ 
+@@ -208,6 +209,8 @@ static AokWholeSet ppc_whole = {
+ };
+ /* QEMU_AOK_NO_ALTIVEC: AltiVec's own opcode and lvsl, lvsr and the element loads and stores are TCG's again */
+ static bool ppc_altivec_on;
++/* QEMU_AOK_NO_LINK: the indirect branches keep no link to their target (link_operands()) */
++static bool ppc_link_off;
+ /* QEMU_AOK_TLBIE_GLOBAL: tlbie flushes the whole TLB at the next sync, as before (aok_ppc_tlbie()) */
+ static bool ppc_tlbie_global;
+ 
+@@ -215,6 +218,7 @@ static void __attribute__((constructor)) ppc_pairs_init(void)
+ {
+     ppc_pairs_on = !getenv("QEMU_AOK_NO_PAIRS");
+     ppc_altivec_on = !getenv("QEMU_AOK_NO_ALTIVEC");
++    ppc_link_off = getenv("QEMU_AOK_NO_LINK");
+     ppc_tlbie_global = getenv("QEMU_AOK_TLBIE_GLOBAL");
+     ppc_pairs.forward = !getenv("QEMU_AOK_NO_FWD");
+     aok_pair_set_init(&ppc_pairs);
+@@ -234,6 +238,8 @@ static void __attribute__((constructor)) ppc_pairs_init(void)
+ 
+ /* What gadgets.S knows of CPUPPCState (aok-ppc-asm.h). */
+ QEMU_BUILD_BUG_ON(TARGET_LONG_BITS != 32);
++QEMU_BUILD_BUG_ON(offsetof(CPUState, aok_link_gen) !=
++                  offsetof(CPUState, breakpoints) + AOK_CPU_LINK_GEN);
+ QEMU_BUILD_BUG_ON(TARGET_PAGE_BITS != AOK_TLB_PAGE_BITS);
+ QEMU_BUILD_BUG_ON(offsetof(CPUPPCState, gpr) != AOK_PPC_ENV_GPR);
+ QEMU_BUILD_BUG_ON(offsetof(CPUPPCState, aok_zero) != AOK_PPC_ENV_AOK_ZERO);
+@@ -1758,6 +1764,28 @@ static int bc(Ctx *c)
+     return END;
+ }
+ 
++/*
++ * An indirect branch's lookup operands: the two, then the site's link
++ * (aok_ppc_lookup_link) and whether it keeps one. The gadgets write the link
++ * into the stream as they run, where the stream is the same memory to read
++ * and to write (no split W^X), and only the one vCPU running them may: with
++ * more than one, or QEMU_AOK_NO_LINK (ppc_link_off), a site keeps no link.
++ * (Not the link's address: whole blocks and stitches move a stream's words
++ * after they are emitted.)
++ */
++
++static void link_operands(Ctx *c)
++{
++    bool on = !ppc_link_off && !tcg_splitwx_diff && first_cpu &&
++              !CPU_NEXT(first_cpu);
++
++    aok_emit_lookup_operands(&c->g);
++    for (int i = 0; i < 4; i++) {
++        aok_emit(&c->g, 0);     /* a jump cache of 0: no link yet */
++    }
++    aok_emit(&c->g, on);
++}
++
+ /* bclr and bcctr that always branch: blr, blrl, bctr, bctrl */
+ static int indirect(Ctx *c, bool ctr)
+ {
+@@ -1787,7 +1815,7 @@ static int indirect(Ctx *c, bool ctr)
+         aok_emit(&c->g, crf(bi >> 2));
+         aok_emit(&c->g, 8 >> (bi & 3));
+         way(c, 1, cia(c) + 4);
+-        aok_emit_lookup_operands(&c->g);
++        link_operands(c);
+         return END;
+     }
+     if ((bo & 0x14) != 0x14) {
+@@ -1801,7 +1829,7 @@ static int indirect(Ctx *c, bool ctr)
+         emitg(c, aok_gadget_exit_tb);
+         aok_emit(&c->g, 0);
+     } else {
+-        aok_emit_lookup_operands(&c->g);
++        link_operands(c);
+     }
+     return END;
+ }

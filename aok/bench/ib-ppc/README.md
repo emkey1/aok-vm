@@ -52,3 +52,28 @@ with `../tlb-ppc/unacheck.py`) checks its 109 words and compares the gadgets' wi
 aa1ff63735 and on a8e3f98004. `atom-count.lldb` counts the calls to the C functions (`lldb --batch -s
 atom-count.lldb -- QEMU`): 28 and 32 before, 2 and 2 after, the two the test sends to C on purpose (a tlbie just
 before) on each path.
+
+## Linking each blr/bctr site to its target (`link.patch`): correct, no gain, not committed
+
+The chaining the cache section above pointed to. Each site has four words in its own stream: the target pc it
+went to, that TB's stream, the jump cache and a generation (`CPUState.aok_link_gen`) it was found under, written
+by the gadget when the jump cache finds the TB. A hit is the site's own words compared with the pc, `_jc` and the
+generation (read next to `cpu->breakpoints`, which the streams have the address of): no hash, no TB, no jump
+cache. Every way a jump cache loses entries (a page's bucket, the whole cache, a context's reuse, a flush) and
+every TB invalidation bumps the generation, so a link lives exactly as long as the jump-cache entry it stands for
+would. One vCPU only (the stream is written as it runs), and not under split W^X.
+
+`linkgen.py` (`link-test.sh QEMU...`, with `../tlb-ppc/unacheck.py`): one bctrl site in a loop calls small
+functions returning by blr while the test rewrites a function's code, remaps the page a function is called at to
+other physical code (its PTE, then tlbie), and alternates targets. 47 results, PASS with links, without
+(`QEMU_AOK_NO_LINK=1`) and under TCG. `link-count.lldb` (its addresses are one build's: find them with
+`disassemble -n aok_ppc_lookup_link`) counted 92 lookups, 49 served by a link and 32 links written. The control,
+the same build with the generation not compared, fails 13 of the 47 (the rewritten function's old code ran).
+The gates, `atomtest` and `unatest` pass.
+
+But the loop's lookups cost the same (`sample-loop-ax-lk.txt`): 298 samples in the link path and 185 in the old
+lookup's other uses, 13.0% of the vCPU thread, against 12.7% without links; the workload (`ab-lk-mbp5.txt`):
+loop 19 19 19 against 20 20 19, copy 18 18 18 against 17 17 17. Most of the link path's samples are on its
+first instructions and on the target stream's first gadget load, where nothing waits on a slow load: the likely
+cost is the host's indirect branch, the `br` into the next stream, which all guest indirect branches share and
+the host mispredicts, and neither the jump cache nor a link changes that. Not measured (no PMU counters taken).
