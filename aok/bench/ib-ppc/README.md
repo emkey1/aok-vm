@@ -77,3 +77,27 @@ loop 19 19 19 against 20 20 19, copy 18 18 18 against 17 17 17. Most of the link
 first instructions and on the target stream's first gadget load, where nothing waits on a slow load: the likely
 cost is the host's indirect branch, the `br` into the next stream, which all guest indirect branches share and
 the host mispredicts, and neither the jump cache nor a link changes that. Not measured (no PMU counters taken).
+
+## Branch mispredicts, from the CPU's counters (`ctr-mbp5.txt`)
+
+`xctrace`'s CPU Counters template, in its default CPU Bottlenecks mode, splits a thread's cycles into Useful,
+Instruction Processing, Instruction Delivery and Discarded work. Discarded work is what a mispredicted branch threw
+away. The table has four values per sample, in the order Useful, Processing, Delivery, Discarded (the trace's
+`areaGraphSepcIndexTometricIndex`). `ibctl.c` checks that: indirect calls through a table to one target, then to
+random ones (9.4 times slower): Discarded 0.0% against 32.5%, Useful 37% against 4% (`ibctl.sh`, `ctr-raw.py`).
+
+`ctr-loop.sh TAG QEMU AT SECS [ENV...]` runs `os9-work.sh` and records the counters `AT` seconds in for `SECS`
+(QEMU's path must be absolute: a relative one never boots). In the AppleScript loop (166 to 176 s, q-pp-ax,
+aa1ff63735), the vCPU thread:
+
+| engine | Useful | Processing | Delivery | Discarded |
+|---|---|---|---|---|
+| gadgets | 52.8% | 20.4% | 16.7% | 10.1% |
+| TCG (the threaded interpreter, a different phase at that time) | 16.6% | 3.2% | 56.4% | 23.8% |
+
+So every mispredict together, conditional ones (the `bc` gadgets are near the top of the profile) and indirect ones,
+costs a tenth of the thread. That is the most any change to the indirect branches could gain, and the lookups'
+13% cannot be mostly mispredicts. Which branches mispredict was not found: with `--recording-options` set to manual
+mode and `pmiEventAliasOrMnemonic` set to `BRANCH_BR_INDIR_MISPRED_NONSPEC`, the samples (table
+`counters-profile`) came without backtraces, and a list of events in `allEventsAndFormulas` was refused in every
+form tried. Instruments' window can set both; the command line could not.

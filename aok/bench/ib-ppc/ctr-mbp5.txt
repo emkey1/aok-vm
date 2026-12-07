@@ -1,0 +1,18 @@
+18 ctrax boot 18
+174 ctrax loop guest 19 host 20
+231 ctrax copy guest 14 host 16
+236 aok: main loop entered streams 64406012 times and TCG's code 815626 times; lookups in C found a stream 85533516, TCG's TB 278, nothing 181693
+CPU 0/TCG            m0  52.8%  m1  20.4%  m2  16.7%  m3  10.1%  sum 96157297
+qemu_main            m0  45.6%  m1   8.1%  m2  40.9%  m3   5.4%  sum 72324849
+IO mon_iothread      m0  21.1%  m1  16.4%  m2  47.3%  m3  15.3%  sum 359370
+38 ctrtcg boot 38
+366 ctrtcg loop guest 193 host 193
+473 ctrtcg copy guest 64 host 65
+477 aok: main loop entered streams 0 times and TCG's code 190829150 times; lookups in C found a stream 0, TCG's TB 0, nothing 0
+CPU 0/TCG            m0  16.6%  m1   3.2%  m2  56.4%  m3  23.8%  sum 103658007
+qemu_main            m0  43.2%  m1   8.0%  m2  42.8%  m3   6.0%  sum 73050914
+IO mon_iothread      m0  22.2%  m1  18.1%  m2  46.0%  m3  13.7%  sum 867879
+== ibctl p
+Main Thread          m0  37.4%  m1   6.2%  m2  56.3%  m3   0.0%  sum 50352551
+== ibctl r
+Main Thread          m0   4.2%  m1   0.1%  m2  63.2%  m3  32.5%  sum 47925164
