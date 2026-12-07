@@ -1,0 +1,8 @@
+rfi 1 boot=18 loop=19 copy=17  803.5 831.2 1,148.1 1,140.2 axrfi1 OS9-WORK-DONE 237 s
+ax 1 boot=18 loop=19 copy=17  935.9 761.6 1,166.8 994.0 axax1 OS9-WORK-DONE 237 s
+rfi 2 boot=18 loop=20 copy=17  730.7 1,167.5 1,016.8 757.6 axrfi2 OS9-WORK-DONE 237 s
+ax 2 boot=18 loop=20 copy=17  1,164.1 1,167.5 1,164.1 1,162.1 axax2 OS9-WORK-DONE 237 s
+rfi 3 boot=19 loop=19 copy=17  896.4 766.0 1,001.5 804.5 axrfi3 OS9-WORK-DONE 238 s
+ax 3 boot=19 loop=18 copy=16  813.0 736.4MB/sec 830.2 811.0 axax3 OS9-WORK-DONE 236 s
+AB-AX-DONE
+AX-ALL-DONE

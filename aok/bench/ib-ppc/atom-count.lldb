@@ -1,0 +1,11 @@
+breakpoint set -n aok_ppc_lwarx
+breakpoint set -n aok_ppc_stwcx
+breakpoint modify --auto-continue true 1 2
+process handle SIGUSR2 SIGUSR1 SIGALRM -s false -p true -n false
+script lldb.debugger.SetAsync(True)
+process launch -- -L $HOME/aok-vm-bench/src-aok/pc-bios -M mac99 -m 128 -bios $HOME/aok-vm-bench/una/atomtest.bin -display none -serial none -monitor none
+script import time; time.sleep(8)
+process interrupt
+script time.sleep(1)
+breakpoint list
+process kill

@@ -1,0 +1,141 @@
+diff -ru a/target/ppc/tcg/aok/gadgets.S b/target/ppc/tcg/aok/gadgets.S
+--- a/target/ppc/tcg/aok/gadgets.S	2026-12-07 10:16:46
++++ b/target/ppc/tcg/aok/gadgets.S	2026-12-07 10:16:46
+@@ -1951,6 +1951,13 @@
+     /* (entered here with nip in x10, zero-extended, and _ip at the two operands) */
+     .globl SYM(aok_ppc_lookup_pc)
+ SYM(aok_ppc_lookup_pc):
++    /* MEASUREMENT ONLY (ib profile): every indirect lookup recorded in C */
++    stp x10, x30, [sp, #-16]!
++    aok_fp_end
++    mov x0, _ip
++    mov x1, x10
++    bl SYM(aok_ppc_ib_record)
++    ldp x10, x30, [sp], #16
+     aok_lookup_jc
+ 
+ /* ---- Calls to C ----------------------------------------------------------
+diff -ru a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+--- a/target/ppc/tcg/aok/translate.c	2026-12-07 10:16:46
++++ b/target/ppc/tcg/aok/translate.c	2026-12-07 10:16:46
+@@ -201,6 +201,120 @@
+  * QEMU_AOK_STITCH=0 turns them off too; QEMU_AOK_WHOLE=0 alone.
+  */
+ #include "block.h.inc"
++
++/*
++ * MEASUREMENT ONLY (ib profile): indirect-branch lookups by site (the stream
++ * address of the gadget's operands), each 5 s: lookups, how many a one-entry
++ * and a four-entry per-site cache of the target would have answered, and
++ * distinct targets (to 64). The sites' guest pcs from tcg_tb_lookup at print.
++ */
++#include "tcg/tcg.h"
++#include "qemu/timer.h"
++#define IB_SITES 65536
++typedef struct IbSite {
++    uintptr_t ip;
++    uint64_t n, hit1, hit4;
++    uint32_t last[4];
++    uint32_t tg[64];
++    unsigned ntg;
++} IbSite;
++static IbSite *ib_sites;
++static uint64_t ib_total, ib_lost;
++static int64_t ib_start, ib_last;
++
++static int ib_cmp(const void *a, const void *b)
++{
++    const IbSite *x = a, *y = b;
++    return x->n < y->n ? 1 : x->n > y->n ? -1 : 0;
++}
++
++static void ib_print(int64_t now)
++{
++    IbSite *v = g_new(IbSite, IB_SITES);
++    unsigned m = 0;
++    uint64_t h1 = 0, h4 = 0;
++
++    for (unsigned i = 0; i < IB_SITES; i++) {
++        if (ib_sites[i].ip) {
++            v[m++] = ib_sites[i];
++            h1 += ib_sites[i].hit1;
++            h4 += ib_sites[i].hit4;
++        }
++    }
++    qsort(v, m, sizeof(*v), ib_cmp);
++    fprintf(stderr, "aok ib %.1f s: %.2f s, %" PRIu64 " lookups (%.1fM/s) at %u sites"
++            " (%" PRIu64 " not kept); 1-entry %.1f%%, 4-entry %.1f%%\n",
++            (now - ib_start) / 1e9, (now - ib_last) / 1e9, ib_total,
++            ib_total / ((now - ib_last) / 1e9) / 1e6, m, ib_lost,
++            ib_total ? 100.0 * h1 / ib_total : 0, ib_total ? 100.0 * h4 / ib_total : 0);
++    for (unsigned i = 0; i < m && i < 12; i++) {
++        TranslationBlock *tb = tcg_tb_lookup(v[i].ip);
++        fprintf(stderr, "aok ib   %5.1f%% site tb %08x (+%ld) targets %s%u, 1-entry %.0f%%, 4-entry %.0f%%,"
++                " e.g. %08x %08x\n", 100.0 * v[i].n / ib_total,
++                tb ? (unsigned)tb->pc : 0, tb ? (long)(v[i].ip - (uintptr_t)tb->tc.ptr) : -1L,
++                v[i].ntg >= 64 ? ">=" : "", v[i].ntg, 100.0 * v[i].hit1 / v[i].n,
++                100.0 * v[i].hit4 / v[i].n, v[i].tg[0], v[i].ntg > 1 ? v[i].tg[1] : 0);
++    }
++    g_free(v);
++    memset(ib_sites, 0, sizeof(IbSite) * IB_SITES);
++    ib_total = ib_lost = 0;
++    ib_last = now;
++}
++
++void aok_ppc_ib_record(uintptr_t ip, uint64_t target);
++void aok_ppc_ib_record(uintptr_t ip, uint64_t target)
++{
++    uint32_t t = target;
++    IbSite *s;
++    unsigned h;
++
++    if (unlikely(!ib_sites)) {
++        ib_sites = g_new0(IbSite, IB_SITES);
++        ib_start = ib_last = get_clock();
++    }
++    if (unlikely((++ib_total & 0xffff) == 0)) {
++        int64_t now = get_clock();
++        if (now - ib_last > 5000000000ll) {
++            ib_print(now);
++            ib_total = 1;
++        }
++    }
++    h = (unsigned)((ip >> 3) * 0x9e3779b1u) >> 16;
++    for (unsigned k = 0; k < 8; k++, h = (h + 1) & (IB_SITES - 1)) {
++        s = &ib_sites[h];
++        if (s->ip == ip || !s->ip) {
++            break;
++        }
++    }
++    if (s->ip != ip && s->ip) {
++        ib_lost++;
++        return;
++    }
++    s->ip = ip;
++    s->n++;
++    if (s->n > 1 && s->last[0] == t) {
++        s->hit1++;
++    }
++    for (unsigned k = 0; k < 4; k++) {
++        if (s->n > 1 && s->last[k] == t) {
++            s->hit4++;
++            memmove(&s->last[1], &s->last[0], k * 4);
++            s->last[0] = t;
++            goto seen;
++        }
++    }
++    memmove(&s->last[1], &s->last[0], 12);
++    s->last[0] = t;
++seen:
++    if (s->ntg < 64) {
++        unsigned k;
++        for (k = 0; k < s->ntg && s->tg[k] != t; k++) {
++        }
++        if (k == s->ntg) {
++            s->tg[s->ntg++] = t;
++        }
++    }
++}
+ static AokWholeSet ppc_whole = {
+     ARRAY_SIZE(ppc_wh_fused), ppc_wh_fused, ppc_wh_first, ppc_wh_elem,
+     ppc_wh_nops, ppc_wh_opi, ppc_wh_ops

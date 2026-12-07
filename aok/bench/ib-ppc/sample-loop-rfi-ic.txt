@@ -1,0 +1,40 @@
+== smrfi
+16 smrfi boot 16
+175 smrfi loop guest 23 host 23
+238 aok: main loop entered streams 63725936 times and TCG's code 796656 times; lookups in C found a stream 82195423, TCG's TB 273, nothing 181480
+Sort by top of stack, same collapsed (when >= 5):
+        __select  (in libsystem_kernel.dylib)        7864
+        __psynch_cvwait  (in libsystem_kernel.dylib)        4079
+        __sigwait  (in libsystem_kernel.dylib)        3967
+        mach_msg2_trap  (in libsystem_kernel.dylib)        3967
+        aok_ppc_lookup_pc  (in q-pp-rfi)        527
+        aok_gadget_ppc_bc_t  (in q-pp-rfi)        237
+        aok_gadget_ppc_bc_f  (in q-pp-rfi)        203
+        cpu_tb_exec  (in q-pp-rfi)        134
+        aok_gadget_ppc_whole_4  (in q-pp-rfi)        99
+        __psynch_mutexwait  (in libsystem_kernel.dylib)        82
+        aok_gadget_ppc_b  (in q-pp-rfi)        63
+        cpu_exec_setjmp  (in q-pp-rfi)        61
+        aok_gadget_ppc_whole_9  (in q-pp-rfi)        59
+        aok_gadget_ppc_stw_d  (in q-pp-rfi)        58
+        get_bql_locked  (in q-pp-rfi)        58
+== smic
+18 smic boot 18
+177 smic loop guest 22 host 23
+240 aok: main loop entered streams 63932875 times and TCG's code 802117 times; lookups in C found a stream 62998824, TCG's TB 271, nothing 180976
+Sort by top of stack, same collapsed (when >= 5):
+        __select  (in libsystem_kernel.dylib)        7912
+        __psynch_cvwait  (in libsystem_kernel.dylib)        3987
+        __sigwait  (in libsystem_kernel.dylib)        3986
+        mach_msg2_trap  (in libsystem_kernel.dylib)        3986
+        aok_ppc_lookup_ic  (in q-pp-ic)        393
+        aok_gadget_ppc_bc_t  (in q-pp-ic)        245
+        aok_gadget_ppc_bc_f  (in q-pp-ic)        197
+        aok_ppc_lookup_pc  (in q-pp-ic)        196
+        cpu_tb_exec  (in q-pp-ic)        130
+        aok_gadget_ppc_whole_4  (in q-pp-ic)        100
+        __psynch_mutexwait  (in libsystem_kernel.dylib)        89
+        aok_gadget_ppc_b  (in q-pp-ic)        76
+        aok_gadget_ppc_whole_11  (in q-pp-ic)        70
+        cpu_exec_setjmp  (in q-pp-ic)        66
+        aok_gadget_ppc_bl  (in q-pp-ic)        65

@@ -1,0 +1,7 @@
+ua 1 boot=16 loop=20 copy=16  794.6 1,150.1 808.7 792.1 rfua1 OS9-WORK-DONE 235 s
+rfi 1 boot=20 loop=19 copy=17  1,142.2 1,148.1 804.2 795.5 rfrfi1 OS9-WORK-DONE 240 s
+ua 2 boot=16 loop=20 copy=16  747.4 782.5 805.8 885.7 rfua2 OS9-WORK-DONE 235 s
+rfi 2 boot=16 loop=19 copy=16  715.0MB/sec 1,155.4 875.6 801.3 rfrfi2 OS9-WORK-DONE 236 s
+ua 3 boot=16 loop=19 copy=16  803.5 865.4MB/sec 1,001.5 1,154.7 rfua3 OS9-WORK-DONE 235 s
+rfi 3 boot=16 loop=19 copy=16  1,005.0 759.6 1,170.9 726.7 rfrfi3 OS9-WORK-DONE 236 s
+AB-RFI-DONE

@@ -1,0 +1,246 @@
+diff --git a/accel/tcg/aok.c b/accel/tcg/aok.c
+index 50fa682184..f3e291bd49 100644
+--- a/accel/tcg/aok.c
++++ b/accel/tcg/aok.c
+@@ -159,6 +159,46 @@ static void __attribute__((constructor)) aok_init(void)
+     }
+ }
+ 
++/*
++ * The indirect branches' slots (aok_ic_slot()): 8 MB of address space, of
++ * which only the slots handed out since the last flush are touched.
++ */
++#define AOK_IC_SLOTS (1u << 20)
++static uint64_t *aok_ic_slots;
++static uint64_t aok_ic_shared;
++static unsigned aok_ic_used;
++
++uint64_t *aok_ic_slot(void)
++{
++    uint64_t *slots = qatomic_read(&aok_ic_slots);
++    unsigned i;
++
++    if (unlikely(!slots)) {
++        uint64_t *s = g_new0(uint64_t, AOK_IC_SLOTS);
++
++        slots = qatomic_cmpxchg(&aok_ic_slots, NULL, s);
++        if (slots) {
++            g_free(s);
++        } else {
++            slots = s;
++        }
++    }
++    i = qatomic_fetch_inc(&aok_ic_used);
++    return i < AOK_IC_SLOTS ? &slots[i] : &aok_ic_shared;
++}
++
++/* With every TB gone (tb_flush__exclusive_or_serial(): nothing runs) */
++void aok_ic_reset(void)
++{
++    unsigned n = MIN(aok_ic_used, AOK_IC_SLOTS);
++
++    if (aok_ic_slots) {
++        memset(aok_ic_slots, 0, n * sizeof(uint64_t));
++    }
++    aok_ic_shared = 0;
++    aok_ic_used = 0;
++}
++
+ void aok_gen_begin(AokGen *g, CPUState *cpu, TranslationBlock *tb,
+                    int max_insns, int mmu_idx)
+ {
+diff --git a/accel/tcg/tb-maint.c b/accel/tcg/tb-maint.c
+index aaf0606883..fdc0824ba2 100644
+--- a/accel/tcg/tb-maint.c
++++ b/accel/tcg/tb-maint.c
+@@ -1095,6 +1095,10 @@ void tb_flush__exclusive_or_serial(void)
+ 
+     qht_reset_size(&tb_ctx.htable, CODE_GEN_HTABLE_SIZE);
+     tb_remove_all();
++#ifdef CONFIG_AOK_GADGETS
++    /* The indirect branches' slots hold TBs too */
++    aok_ic_reset();
++#endif
+ 
+     tcg_region_reset_all();
+ 
+diff --git a/include/accel/tcg/aok-asm.h b/include/accel/tcg/aok-asm.h
+index 82339a8c8f..d50a538cd7 100644
+--- a/include/accel/tcg/aok-asm.h
++++ b/include/accel/tcg/aok-asm.h
+@@ -87,7 +87,11 @@ _ip      .req x28
+  * syscall and with the null one an interrupt leaves), and then the two TBs
+  * of one pc sit side by side.
+  */
+-.macro aok_lookup_jc
++/*
++ * With \slot, x8 is a site's own cache of the TB it last went to (an indirect
++ * branch's: aok_ic_slot()), and a TB found here is kept there.
++ */
++.macro aok_lookup_jc slot=0
+     ldr x11, [_bps]
+     eor x12, x10, x10, lsr #5
+     cbnz x11, 3f
+@@ -117,6 +121,9 @@ _ip      .req x28
+     b.ne 3f
+ 5:  ldrb w17, [x14, #28]            /* aok */
+     cbz w17, 3f
++    .if \slot
++    str x14, [x8]
++    .endif
+     ldr w11, [_exitreq]
+     ldr _ip, [x14, #32]             /* tc.ptr */
+     mov _pc, x10
+diff --git a/include/accel/tcg/aok.h b/include/accel/tcg/aok.h
+index cec85d163e..611a8b73de 100644
+--- a/include/accel/tcg/aok.h
++++ b/include/accel/tcg/aok.h
+@@ -271,6 +271,15 @@ static inline void aok_emit_gadget(AokGen *g, void (*gadget)(void))
+     aok_emit(g, (uintptr_t)gadget);
+ }
+ 
++/*
++ * An indirect branch's own cache of the TB it last went to (one word, which a
++ * front end's lookup checks as it checks cpu->tb_jmp_cache's, then fills):
++ * zero at first, and all of them zero again when the TBs are flushed
++ * (aok_ic_reset()). When they run out, sites share one.
++ */
++uint64_t *aok_ic_slot(void);
++void aok_ic_reset(void);
++
+ /* The lookup gadget's two operands: what a TB there must have to be next. */
+ static inline void aok_emit_lookup_operands(AokGen *g)
+ {
+diff --git a/target/ppc/tcg/aok/gadgets.S b/target/ppc/tcg/aok/gadgets.S
+index 8272ce1269..77a0e90707 100644
+--- a/target/ppc/tcg/aok/gadgets.S
++++ b/target/ppc/tcg/aok/gadgets.S
+@@ -1873,9 +1873,9 @@ ppc_fp_special:
+ /* ---- Indirect branches ---------------------------------------------------
+  *
+  * blr, bctr and their linking forms: [link delta] for those, then
+- * [flags | cflags << 32][cs_base]. The target is read before the link is
+- * written (blrl branches to the old LR), its low two bits cleared; then
+- * aok_ppc_lookup_pc finds the TB there. A TB that may not look its
++ * [flags | cflags << 32][cs_base][slot]. The target is read before the link
++ * is written (blrl branches to the old LR), its low two bits cleared; then
++ * aok_ppc_lookup_ic finds the TB there. A TB that may not look its
+  * successor up has the _exit forms, after which the stream exits.
+  */
+ .macro indirect name, src, link
+@@ -1888,7 +1888,7 @@ ppc_fp_special:
+     str w9, [_cpu, #AOK_PPC_ENV_LR]
+     .endif
+     str w10, [_pcp]
+-    b SYM(aok_ppc_lookup_pc)
++    b SYM(aok_ppc_lookup_ic)
+ 
+ .gadget ppc_\name\()_exit
+     ldr w10, [_cpu, #\src]
+@@ -1908,7 +1908,7 @@ ppc_fp_special:
+ 
+ /*
+  * bclr on a CR bit, without LK (beqlr, bnelr ...): [crf offset][bit]
+- * [fall-through way][flags | cflags << 32][cs_base].
++ * [fall-through way][flags | cflags << 32][cs_base][slot].
+  */
+ .macro bclrc name, set, src=AOK_PPC_ENV_LR
+ .gadget ppc_\name
+@@ -1924,7 +1924,7 @@ ppc_fp_special:
+     and w10, w10, #0xfffffffc
+     str w10, [_pcp]
+     add _ip, _ip, #32
+-    b SYM(aok_ppc_lookup_pc)
++    b SYM(aok_ppc_lookup_ic)
+ 1:  leave 16
+ .endm
+     bclrc bclr_t, 1
+@@ -1953,6 +1953,39 @@ ppc_fp_special:
+ SYM(aok_ppc_lookup_pc):
+     aok_lookup_jc
+ 
++/*
++ * The indirect branches' lookup: nip in x10 and _ip at [flags | cflags << 32]
++ * [cs_base][slot], the slot the site's own cache of the TB it last went to
++ * (aok_ic_slot()). Most sites go to one TB most of the time (Mac OS 9's 68k
++ * emulator, its AppleScript loop: 73M lookups a second, 83% to the TB of the
++ * time before at the site), and the slot, which is checked as the jump cache's
++ * entries are, is one load from a line already being read where the jump
++ * cache is a hash and a load from 256 KB. A TB that is not the one there is
++ * looked up in the jump cache as before, and kept in the slot when found.
++ */
++    .globl SYM(aok_ppc_lookup_ic)
++SYM(aok_ppc_lookup_ic):
++    ldr x8, [_ip, #16]              /* slot */
++    ldr x11, [_bps]
++    ldr x14, [x8]
++    cbnz x11, 7f
++    cbz x14, 6f
++    ldp x11, x9, [_ip]              /* what the TB must have */
++    ldr x15, [x14]                  /* pc */
++    ldp x12, x16, [x14, #8]         /* cs_base, flags | cflags << 32 */
++    cmp x15, x10
++    ccmp x16, x11, #0, eq
++    ccmp x12, x9, #0, eq
++    b.ne 6f
++    ldr w11, [_exitreq]
++    ldr _ip, [x14, #32]             /* tc.ptr */
++    mov _pc, x10
++    tbnz w11, #31, 8f
++    gret AOK_ENTER_WORDS
++6:  aok_lookup_jc 1
++7:  b SYM(aok_lookup_slow)
++8:  b SYM(aok_exit_requested)
++
+ /* ---- Calls to C ----------------------------------------------------------
+  *
+  * [function][pc delta][insn] -- an insn done in C: function(env, pc, insn).
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index 092868ff24..9c9b26188a 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -233,6 +233,12 @@ static void __attribute__((constructor)) ppc_pairs_init(void)
+ 
+ /* What gadgets.S knows of CPUPPCState (aok-ppc-asm.h). */
+ QEMU_BUILD_BUG_ON(TARGET_LONG_BITS != 32);
++/* aok_ppc_lookup_ic reads a TB's pc, cs_base, flags and cflags, and tc.ptr */
++QEMU_BUILD_BUG_ON(offsetof(TranslationBlock, pc) != 0);
++QEMU_BUILD_BUG_ON(offsetof(TranslationBlock, cs_base) != 8);
++QEMU_BUILD_BUG_ON(offsetof(TranslationBlock, flags) != 16);
++QEMU_BUILD_BUG_ON(offsetof(TranslationBlock, cflags) != 20);
++QEMU_BUILD_BUG_ON(offsetof(TranslationBlock, tc.ptr) != 32);
+ QEMU_BUILD_BUG_ON(TARGET_PAGE_BITS != AOK_TLB_PAGE_BITS);
+ QEMU_BUILD_BUG_ON(offsetof(CPUPPCState, gpr) != AOK_PPC_ENV_GPR);
+ QEMU_BUILD_BUG_ON(offsetof(CPUPPCState, aok_zero) != AOK_PPC_ENV_AOK_ZERO);
+@@ -1737,6 +1743,13 @@ static int bc(Ctx *c)
+     return END;
+ }
+ 
++/* An indirect branch's lookup operands: the two, and its slot (aok_ppc_lookup_ic) */
++static void ic_operands(Ctx *c)
++{
++    aok_emit_lookup_operands(&c->g);
++    aok_emit(&c->g, (uintptr_t)aok_ic_slot());
++}
++
+ /* bclr and bcctr that always branch: blr, blrl, bctr, bctrl */
+ static int indirect(Ctx *c, bool ctr)
+ {
+@@ -1766,7 +1779,7 @@ static int indirect(Ctx *c, bool ctr)
+         aok_emit(&c->g, crf(bi >> 2));
+         aok_emit(&c->g, 8 >> (bi & 3));
+         way(c, 1, cia(c) + 4);
+-        aok_emit_lookup_operands(&c->g);
++        ic_operands(c);
+         return END;
+     }
+     if ((bo & 0x14) != 0x14) {
+@@ -1780,7 +1793,7 @@ static int indirect(Ctx *c, bool ctr)
+         emitg(c, aok_gadget_exit_tb);
+         aok_emit(&c->g, 0);
+     } else {
+-        aok_emit_lookup_operands(&c->g);
++        ic_operands(c);
+     }
+     return END;
+ }

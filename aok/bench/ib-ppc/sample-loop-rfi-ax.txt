@@ -1,0 +1,48 @@
+== smrfi
+3967 Thread_5079346: CPU 0/TCG
+Sort by top of stack, same collapsed (when >= 5):
+        __select  (in libsystem_kernel.dylib)        7864
+        __psynch_cvwait  (in libsystem_kernel.dylib)        4079
+        __sigwait  (in libsystem_kernel.dylib)        3967
+        mach_msg2_trap  (in libsystem_kernel.dylib)        3967
+        aok_ppc_lookup_pc  (in q-pp-rfi)        527
+        aok_gadget_ppc_bc_t  (in q-pp-rfi)        237
+        aok_gadget_ppc_bc_f  (in q-pp-rfi)        203
+        cpu_tb_exec  (in q-pp-rfi)        134
+        aok_gadget_ppc_whole_4  (in q-pp-rfi)        99
+        __psynch_mutexwait  (in libsystem_kernel.dylib)        82
+        aok_gadget_ppc_b  (in q-pp-rfi)        63
+        cpu_exec_setjmp  (in q-pp-rfi)        61
+        aok_gadget_ppc_whole_9  (in q-pp-rfi)        59
+        aok_gadget_ppc_stw_d  (in q-pp-rfi)        58
+        get_bql_locked  (in q-pp-rfi)        58
+-- slow-path memory lookups (QEMU_AOK_TLBPROF), loop
+aok tlbprof 166.1 s: 1.005 s; lookups 2379236 missed 1256 victim 886; fills load 196 store 4 code 17
+aok tlbprof 167.1 s: 1.008 s; lookups 2459054 missed 998 victim 843; fills load 81 store 0 code 74, 
+aok tlbprof 168.1 s: 1.034 s; lookups 2465060 missed 1063 victim 886; fills load 88 store 0 code 89,
+aok tlbprof 169.3 s: 1.160 s; lookups 2829759 missed 1147 victim 960; fills load 99 store 0 code 88,
+aok tlbprof 170.4 s: 1.099 s; lookups 2613392 missed 1198 victim 938; fills load 148 store 0 code 11
+== smax
+3292 Thread_5190931: CPU 0/TCG
+Sort by top of stack, same collapsed (when >= 5):
+        __select  (in libsystem_kernel.dylib)        6524
+        __psynch_cvwait  (in libsystem_kernel.dylib)        3292
+        __sigwait  (in libsystem_kernel.dylib)        3292
+        mach_msg2_trap  (in libsystem_kernel.dylib)        3292
+        aok_ppc_lookup_pc  (in q-pp-ax)        418
+        aok_gadget_ppc_bc_t  (in q-pp-ax)        210
+        aok_gadget_ppc_bc_f  (in q-pp-ax)        151
+        cpu_tb_exec  (in q-pp-ax)        108
+        aok_gadget_ppc_whole_4  (in q-pp-ax)        82
+        __psynch_mutexwait  (in libsystem_kernel.dylib)        80
+        aok_gadget_ppc_whole_11  (in q-pp-ax)        73
+        aok_gadget_ppc_bl  (in q-pp-ax)        70
+        aok_gadget_ppc_b  (in q-pp-ax)        57
+        aok_gadget_ppc_whole_15  (in q-pp-ax)        53
+        get_bql_locked  (in q-pp-ax)        53
+-- slow-path memory lookups (QEMU_AOK_TLBPROF), loop
+aok tlbprof 166.8 s: 1.007 s; lookups 2901 missed 1295 victim 930; fills load 189 store 5 code 171, 
+aok tlbprof 167.8 s: 1.007 s; lookups 2672 missed 1016 victim 861; fills load 77 store 0 code 78, 0.
+aok tlbprof 168.9 s: 1.097 s; lookups 2787 missed 1125 victim 943; fills load 93 store 0 code 89, 0.
+aok tlbprof 170.0 s: 1.053 s; lookups 2796 missed 1109 victim 921; fills load 96 store 0 code 92, 0.
+aok tlbprof 171.0 s: 1.000 s; lookups 2779 missed 1168 victim 904; fills load 147 store 0 code 117, 
