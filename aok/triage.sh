@@ -18,6 +18,8 @@ gh pr list -R $REPO --state open --limit 200 --json number,title,updatedAt,autho
 python3 -I - "$PRODUCT" "$SINCE" <<'EOF'
 import datetime, glob, json, os, re, sys
 product, since = sys.argv[1], datetime.datetime.fromisoformat(sys.argv[2].replace("Z", "+00:00"))
+if since.tzinfo is None:  # a bare date, "2026-12-09": UTC
+    since = since.replace(tzinfo=datetime.timezone.utc)
 
 def fresh(path, what):
     if not os.path.exists(path):
