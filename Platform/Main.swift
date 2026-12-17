@@ -35,6 +35,10 @@ class Main {
     static var jitAvailable = true
     
     static func main() {
+        // AOK VM: the shared URL cache in memory only, before anything (the app's code or Apple's) makes a request.
+        // Nothing here needs responses kept on disk, and on one iPhone (iOS 15.8.8) storing a response in the
+        // on-disk cache's SQLite database crashed the app in unixShmLock about a second after launch, builds 11-16.
+        URLCache.shared = URLCache(memoryCapacity: 4 * 1024 * 1024, diskCapacity: 0, diskPath: nil)
         #if (os(iOS) || os(visionOS)) && WITH_JIT
         // check if we have jailbreak
         if jb_spawn_ptrace_child(CommandLine.argc, CommandLine.unsafeArgv) {
