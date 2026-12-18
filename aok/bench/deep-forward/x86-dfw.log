@@ -1,0 +1,51 @@
+BUILT-PROF
+JOB boot 21889910 0
+JOB forkexec 22431365 0
+JOB shloop 22109460 0
+JOB pipes 22520803 0
+JOB pystart 29270469 0
+JOB pydict 28367887 0
+JOB pysort 28836494 0
+JOB awkc 22240477 0
+JOB sortu 22378443 0
+JOB gz 22083972 0
+JOB gunz 22226319 0
+JOB xzc 22692567 0
+JOB sha 22049134 0
+JOB md5 22038353 0
+JOB findx 22444373 0
+JOB treecopy 22552592 0
+JOB tarx 22317120 0
+JOB grepr 22306960 0
+JOB coremark 22538023 0
+JOB nbody 22089737 0
+PROF-DONE
+wrote stx/tab-d1.txt
+tab-d1:     1024 lines, 854 forwarding tokens, 0 deep
+wrote stx/tab-d15.txt
+tab-d15:     1024 lines, 1614 forwarding tokens, 948 deep
+1024 stitched gadgets, 1024 entries, 7318 bodies; forwards 854 from the body before, 0 from further back, 0 not held
+1024 stitched gadgets, 1024 entries, 7303 bodies; forwards 907 from the body before, 1091 from further back, 8 not held
+BUILT-D1-D15
+aok-xt vs ref-xt: 69 lines IDENTICAL; x86test 3; ref x86test 6;
+aok32-xt vs ref32-xt: 69 lines IDENTICAL; x86test 4; ref x86test 10;
+aok-g1 vs ref-g1: 147 lines IDENTICAL; check 4;fptest 2;memtest 2; ref check 9;fptest 14;memtest 11;
+aok32-g1 vs ref32-g1: 147 lines IDENTICAL; check 4;fptest 4;memtest 3; ref check 10;fptest 9;memtest 11;
+aok-mt4 vs ref-mt4: 31 lines IDENTICAL; check 3;stress 5;memtest 5; ref check 9;stress 9;memtest 8;
+aok32-mt4 vs ref32-mt4: 31 lines IDENTICAL; check 4;stress 3;memtest 3; ref check 12;stress 8;memtest 8;
+aok-g4 vs ref-g4: 31 lines IDENTICAL; check 3;stress 2;memtest 2; ref check 8;stress 4;memtest 4;
+aok-fpv vs ref-fpv: 369966 lines IDENTICAL; fptestv 2; ref fptestv 3;
+logs/x64/aok-g1.log:aok stitch: 54326 stitches (181578 gadgets), 145811 pairs, 1366 stitches forwarding from further back
+logs/x64/aok-xt.log:aok stitch: 32252 stitches (109022 gadgets), 97885 pairs, 519 stitches forwarding from further back
+control A: changed translate-x86.c
+cA-g1 vs ref-g1: 0 lines DIFFERENT (147 in ref);  ref check 9;fptest 14;memtest 11;
+cA-xt vs ref-xt: 0 lines DIFFERENT (69 in ref);  ref x86test 6;
+control B: changed stitch.S.inc
+cB-g1 vs ref-g1: 0 lines DIFFERENT (147 in ref);  ref check 9;fptest 14;memtest 11;
+cB-xt vs ref-xt: 0 lines DIFFERENT (69 in ref);  ref x86test 6;
+control C: changed translate-x86.c
+cC-g1 vs ref-g1: 0 lines DIFFERENT (147 in ref);  ref check 9;fptest 14;memtest 11;
+cC-xt vs ref-xt: 0 lines DIFFERENT (69 in ref);  ref x86test 6;
+RESTORED-DIFFERS
+BUILT-HEAD
+X86-DFW-DONE

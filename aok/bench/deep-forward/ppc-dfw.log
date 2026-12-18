@@ -1,0 +1,42 @@
+BUILT-DFW
+BUILT-HEAD
+ppc-a vs ppc-t: 166 lines IDENTICAL
+HEAPSTRESS ok 40 rounds
+TLBFOLD ok: 0 of 120000 checks wrong
+PPC-GATES-DONE
+kit: 166 lines, IDENTICAL
+aok stitch: 59299 stitches (192539 gadgets), 100700 pairs, 5616 stitches forwarding from further back
+aok: 100700 pairs fused, 3649 of them forwarding a register
+build-pst: 42 lines with the gadgets, 42 without; 0 differ; fpstress 227 185 against 563 473
+build-pst: 20 lines with the gadgets (20 of the single pass), 20 without; 0 differ; fpstress 4396 4381 against 5909 5879
+aok: ppc: 1 TBs left whole to TCG, which has an insn of the loop they are in
+build-pst gadgets, contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, contexts: PASS (before the isync: 55555555 77777777)
+build-pst gadgets, no contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, no contexts: PASS (before the isync: 55555555 77777777)
+CTX-TEST-DONE
+GATES-PPC-DONE
+control A: changed accel/tcg/aok.c
+control A: 0 lines DIFFERENT (control failed: good); TIMEOUT after 1500s 
+control B: changed target/ppc/tcg/aok/stitch.S.inc
+control B: 0 lines DIFFERENT (control failed: good); TIMEOUT after 1500s 
+control D: changed target/ppc/tcg/aok/stitch.S.inc
+control D: 0 lines DIFFERENT (control failed: good); TIMEOUT after 1500s 
+RESTORED-DIFFERS
+pst t=30: a4a4b6 NIP 6806e8c4
+pst t=60: 5c9f19 NIP 00322ae0
+pst t=90: 5c9f19 NIP 6806e8c4
+pst t=120: 0b0938 NIP 00322ae0
+pst t=150: 0b0938 NIP 00322ae0
+aok: tlb contexts: 5557 switches found their contents, 74920 did not; 2 flushes discarded contexts; 0 tables flushed to grow
+aok: main loop entered streams 6779470 times and TCG's code 465657 times; lookups in C found a stream 37394052, TCG's TB 260, nothing 105729
+OS9-TRY-DONE pst
+pphd t=30: a5dd1d NIP 00322ae0
+pphd t=60: a5dd1d NIP 00322ae0
+pphd t=90: 924a4b NIP 00322ae0
+pphd t=120: 924a4b NIP 00322ae0
+pphd t=150: d8f34f NIP 00322ae0
+aok: tlb contexts: 4021 switches found their contents, 66512 did not; 2 flushes discarded contexts; 0 tables flushed to grow
+aok: main loop entered streams 6707728 times and TCG's code 443810 times; lookups in C found a stream 33961655, TCG's TB 261, nothing 105022
+OS9-TRY-DONE pphd
+PPC-DFW-DONE

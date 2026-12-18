@@ -1,0 +1,11 @@
+1
+rvctlA-rv-a1 vs rvctlA-rv-t1: 0 lines DIFFERENT; 
+rvctlA-rv-a4 vs rvctlA-rv-t4: 0 lines DIFFERENT; 
+rvctlB-rv-a1 vs rvctlB-rv-t1: 0 lines DIFFERENT; 
+rvctlB-rv-a4 vs rvctlB-rv-t4: 0 lines DIFFERENT; 
+.macro rv_save_held
+.endm
+rvctlD-rv-a1 vs rvctlD-rv-t1: 0 lines DIFFERENT; 
+rvctlD-rv-a4 vs rvctlD-rv-t4: 0 lines DIFFERENT; 
+RESTORED
+RVCTL-DONE
