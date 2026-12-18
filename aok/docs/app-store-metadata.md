@@ -52,7 +52,7 @@ and category are indexed anyway.
     • Every one is free, open-source software, and their sources are published.
 
     BRING YOUR OWN
-    • Make a machine from an ISO or a disk image: PCs (x86-64 and 32-bit), ARM64 and RISC-V boards, and Power Macs (G3 and G4), which start Mac OS 9 and Mac OS X 10.4 from your own install media, on one processor or two.
+    • Make a machine from an ISO or a disk image: PCs (x86-64 and 32-bit), which install Windows 10 from your own install media, ARM64 and RISC-V boards, and Power Macs (G3 and G4), which start Mac OS 9 and Mac OS X 10.4 from yours, on one processor or two.
     • Choose memory, processor cores, disks, display, sound, USB and network for each machine.
 
     MADE FOR A TABLET
@@ -64,7 +64,7 @@ and category are indexed anyway.
     FAST WHERE IT COUNTS
     • x86 machines use several cores at once, with AVX-512 and floating point that gives an x86 processor's answers bit for bit.
     • PowerPC machines do floating point and AltiVec on the device's own hardware.
-    • New in build 17: ARM64 and RISC-V machines take about 3 to 7% less time, PowerPC Linux about 2.5% less.
+    • New in build 17: ARM64 and RISC-V machines take about 3 to 7% less time, PowerPC Linux about 2.5% less, and Windows 10 setup no longer stops with a blue screen.
 
     PRIVATE
     No accounts, no analytics, no ads, no tracking. Machines and their files stay on your device. The app goes to the network only for the machine list and the machines you choose to download, and a machine's own traffic is its own.
