@@ -91,3 +91,19 @@ change reaches the screen.
 
 The idle console's blinking cursor keeps the fast rate most of the time: a
 blink is a change, and each one holds 16 ms for the next 128 ms.
+
+## Two changes in a row (engine 8dca576c00)
+
+The refresh now goes to 16 ms only once two refreshes in a row find a change,
+so a lone change (a cursor's blink) leaves it at 30 ms. The same tests, with
+`gfx2d.sh` now also reading QEMU's refresh trace in the simulator:
+
+| | changing screen | idle console (blinking cursor) |
+|---|---|---|
+| M4, 05a3c7bbe0 | 62.1 refreshes/s | 49.5, 49.6/s |
+| M4, 8dca576c00 | 62.1, 62.1/s | 32.1, 32.2/s |
+| M4, old timing | 33.3/s | 32.1/s |
+| simulator, 8dca576c00 | 60.0, 59.8 pictures/s on screen (61.9 refreshes/s) | 31.6, 31.5 refreshes/s; CPU 4.3, 4.15% |
+| simulator, old timing | 35.1, 34.8 pictures/s (33.2 refreshes/s) | 31.5, 31.5/s; CPU 4.2, 3.95% |
+
+The M4's engines came from m6 again; `assemble.sh` makes the test app.
