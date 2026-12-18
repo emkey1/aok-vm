@@ -4,6 +4,38 @@ One entry a subject, newest thinking first within it; moved here from iSH-AOK's 
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
+- **Graphics, 2026-12-18 (the user: "work on graphics improvements"; the fixed-function GL fix is another
+  session's).** (1) **The 2D display ran at 33 Hz; now 60 (emkey1/qemu aok-vm 05a3c7bbe0, not pushed yet, not
+  in aok/ENGINE).** A 2D surface (virtio-vga, virtio-ramfb, VGA, ramfb: every default display) reaches spice
+  only at QEMU's 30 ms console refresh. GL scanouts don't wait for it. While the picture changes the refresh
+  now runs every 16 ms, and it falls back to 30 ms after 128 ms without a change. Measured end to end in the
+  simulator on MBP5 (`bench/gfx-2d`: the RISC-V display machine printing a counter flat out, the screen
+  recorded, the counter's changes counted): 35 different pictures a second before, 59.5 after, the same
+  binary with QEMU_SPICE_REFRESH_MS=30 against without; idle CPU 3.7% of a core against 4.0%, within the
+  spread. Still to do: the next engine build, and a look on a device. (2) **3D on the A10X: not run.** The
+  iPad was running build 17 for another session (Mac OS X Leopard changed at 18:12) and was left alone.
+  `bench/gltest.sh` in "AOK RISC-V Display GL" is the ready test. (3) **Saving a GL machine: not possible
+  as things stand.** QEMU adds a migration blocker whenever virgl is on ("virgl is not yet migratable",
+  hw/display/virtio-gpu-base.c:229), and UTM refuses up front for any -gl display (determineSnapshotSupport).
+  The guest's GL objects live in the host's virglrenderer/ANGLE (and venus/MoltenVK), and nothing upstream
+  serializes them. In the background the app pauses such a machine instead, and iOS ending the app loses it.
+  (4) **GL as the default for Linux machines: not recommended.** It would cost the default machine its
+  suspend, for the reason in (3), on iPads where the background ends apps often. The A10X has never shown
+  GL, and since (1) 2D already runs at the screen's rate. Better to keep GL a choice (the "Ultimate"/"GL"
+  machines). (5) **Shared memory in place of spice's socket: not started.** At 60 Hz with a console-sized
+  picture the socket was not the limit; worth measuring only with a full-screen 2D animation at a high
+  resolution. (6) **AOK-Workstation's GPU stack (ish-AOK 8107f41ed).** Its render node (fs/virtgpu.c, #484)
+  stands in for a guest kernel driver: it answers the virtio_gpu DRM uAPI in process and calls
+  virglrenderer's venus directly. AOK VM has QEMU's real virtio-gpu device and the guest's own driver, so
+  that design is no use here. Two of its forks' patches are worth porting to the dependencies AOK VM ships
+  (UTM's MoltenVK and virglrenderer, rebuilt into the sysroot): emkey1/MoltenVK "iOS: hold GPU commits in
+  the background; a refusal there is not a lost GPU" (iOS refuses Metal work in the background, MoltenVK
+  then marks the device lost, and a guest waiting on its fences hangs: AOK VM's case is a venus machine set
+  to run in the background), and emkey1/virglrenderer c97e677c (an Objective-C exception from MoltenVK ends
+  that guest context, not the app). Its fork's other 12 MoltenVK commits (v1.4.2 + 14) are triangle-fan,
+  format and robustness fixes found under zink; they belong with the excluded zink/MoltenVK work. Whether
+  UTM's MoltenVK already has either fix was not checked: its source isn't on these machines.
+
 - **Build 17 ready for the App Store, not sent (2026-12-18).** iOS engines built on MBP5 from c2bfa4c017
   (device and simulator, AOK_GL=1; the build dirs had to be configured again: MBP5's Xcode moved to the 27.3
   SDK and the old dirs named iPhoneOS27.2.sdk) and copied into the Air's two sysroots (build 16's engines kept
