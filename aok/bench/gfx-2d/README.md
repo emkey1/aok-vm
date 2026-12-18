@@ -64,3 +64,30 @@ timer, not measured.
 
 Not tried: a device. The A10X was running build 17 for another session's
 testing (its Leopard machine had changed at 18:12) and was left alone.
+
+## On the M4 iPad (2026-12-18, engines built on m6)
+
+The device engines are c2bfa4c017 plus 05a3c7bbe0, all five, built on m6
+(`gfx-build.sh ios-tci` with `--python=/opt/homebrew/bin/python3.12`; m6 got
+UTM's device sysroot and scripts from MBP5). `wrap-dev.sh` wraps them as
+frameworks. Build 17's signed app had its five engine frameworks replaced
+(stripped `-S -x`) and was signed again with the same identity and entitlements,
+so the test app is build 17 with only this change. It is installed on the M4
+in place of build 16; the machines and data stay.
+
+The screen could not be recorded: the M4 never appeared as a CoreMediaIO
+capture device over USB (`ipadrec.swift`; the A10X and the iPhones did). So
+the device numbers are QEMU's side: the machine has `-trace
+qemu_spice_display_refresh -msg timestamp=on`, and `refresh-stats.py` reads the
+refreshes from its debug.log (`m4trace.sh`). The trace's notify field is not a
+count of pictures sent (a refresh with an empty queue always notifies), so the
+figure is refreshes a second. The simulator showed that each refresh with a
+change reaches the screen.
+
+| Run | 30 ms: counter / idle console | 16 ms adaptive: counter / idle console |
+|---|---|---|
+| 1 | 33.2/s (gap 30.0 ms) / 32.1/s | 62.1/s (16.0 ms) / 49.5/s |
+| 2 | 33.3/s (30.0 ms) / 32.1/s | 62.1/s (16.0 ms) / 49.6/s |
+
+The idle console's blinking cursor keeps the fast rate most of the time: a
+blink is a change, and each one holds 16 ms for the next 128 ms.
