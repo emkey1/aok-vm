@@ -1,4 +1,7 @@
-# AOK VM 1.0 (release candidate 9)
+# AOK VM 1.0 (release candidate 10)
+## New in build 17
+* **Every gadget engine a little faster again**: a step can now take a value from up to 15 steps back while it is still in a register, not only from the step just before it. Measured on a Mac with the same 19 jobs as build 16: ARM64 and RISC-V machines take about 3 to 7% less time, x86 about 1%; PowerPC Linux about 2.5%.
+* **A crash at launch on one iPhone**: an iPhone 7 Plus on iOS 15 crashed about a second after every launch, in iOS's own cache of web responses, which was damaged on that phone. The app keeps that cache in memory now and never opens the file.
 ## New in build 16
 * **A smaller app**: the download is less than half the size it was.
   * ReactOS is no longer built in. Get it under + and Get a Ready-Made Machine (159 MB). A ReactOS machine you already have stays.
