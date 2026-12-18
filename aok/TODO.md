@@ -5,7 +5,7 @@ with the rest of the project. "The user" is the maintainer; "the plug-in" is the
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
 - **Graphics, 2026-12-18 (the user: "work on graphics improvements"; the fixed-function GL fix is another
-  session's).** (1) **The 2D display ran at 33 Hz; now 60 (emkey1/qemu aok-vm 05a3c7bbe0, not pushed yet, not
+  session's).** (1) **The 2D display ran at 33 Hz; now 60 (emkey1/qemu aok-vm 05a3c7bbe0, pushed by the user, not
   in aok/ENGINE).** A 2D surface (virtio-vga, virtio-ramfb, VGA, ramfb: every default display) reaches spice
   only at QEMU's 30 ms console refresh. GL scanouts don't wait for it. While the picture changes the refresh
   now runs every 16 ms, and it falls back to 30 ms after 128 ms without a change. Measured end to end in the
