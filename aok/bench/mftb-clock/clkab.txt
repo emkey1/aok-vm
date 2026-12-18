@@ -1,0 +1,174 @@
+1 wc  forkexec 4.62
+1 wc  shloop 3.71
+1 wc  perl 1.73
+1 wc  python 2.58
+1 wc  ruby 4.02
+1 wc  php 3.54
+1 wc  sqlite 4.28
+1 wc  sha1 0.56
+1 wc  aes 0.51
+1 wc  md5 0.32
+1 wc  gzip 3.65
+1 wc  gunzip 0.43
+1 wc  bzip2 5.22
+1 wc  bunzip2 1.80
+1 wc  find 3.03
+1 wc  lsR 1.04
+1 wc  tar 1.99
+1 wc  size 5289805
+1 wc  size 16777216
+1 wc  size 5980516
+1 wc  sum dat 3db9fbd5f1d35db44b0afefef592c191
+1 wc  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+1 wc  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+1 wc  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+1 wc  sum aes 01b07d993843126b87da3b5327be8367
+1 wc  sum sqlite 13756|283212312
+1 wc  sum perl 36212
+1 wc  sum python d5816f35916d1d9482fb0f1ec201101d
+1 wc  WS-GUEST-DONE 
+1 clk  forkexec 4.50
+1 clk  shloop 3.65
+1 clk  perl 1.75
+1 clk  python 2.57
+1 clk  ruby 3.99
+1 clk  php 3.49
+1 clk  sqlite 4.25
+1 clk  sha1 0.55
+1 clk  aes 0.50
+1 clk  md5 0.31
+1 clk  gzip 3.63
+1 clk  gunzip 0.43
+1 clk  bzip2 5.22
+1 clk  bunzip2 1.85
+1 clk  find 3.03
+1 clk  lsR 0.96
+1 clk  tar 1.87
+1 clk  size 5289805
+1 clk  size 16777216
+1 clk  size 5980516
+1 clk  sum dat 3db9fbd5f1d35db44b0afefef592c191
+1 clk  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+1 clk  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+1 clk  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+1 clk  sum aes 01b07d993843126b87da3b5327be8367
+1 clk  sum sqlite 13756|283212312
+1 clk  sum perl 36212
+1 clk  sum python d5816f35916d1d9482fb0f1ec201101d
+1 clk  WS-GUEST-DONE 
+2 wc  forkexec 4.59
+2 wc  shloop 3.63
+2 wc  perl 1.71
+2 wc  python 2.55
+2 wc  ruby 3.96
+2 wc  php 3.49
+2 wc  sqlite 4.29
+2 wc  sha1 0.55
+2 wc  aes 0.51
+2 wc  md5 0.31
+2 wc  gzip 3.72
+2 wc  gunzip 0.44
+2 wc  bzip2 5.24
+2 wc  bunzip2 1.81
+2 wc  find 3.02
+2 wc  lsR 0.95
+2 wc  tar 1.90
+2 wc  size 5289805
+2 wc  size 16777216
+2 wc  size 5980516
+2 wc  sum dat 3db9fbd5f1d35db44b0afefef592c191
+2 wc  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+2 wc  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+2 wc  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+2 wc  sum aes 01b07d993843126b87da3b5327be8367
+2 wc  sum sqlite 13756|283212312
+2 wc  sum perl 36212
+2 wc  sum python d5816f35916d1d9482fb0f1ec201101d
+2 wc  WS-GUEST-DONE 
+2 clk  forkexec 4.53
+2 clk  shloop 3.44
+2 clk  perl 1.71
+2 clk  python 2.57
+2 clk  ruby 3.94
+2 clk  php 3.53
+2 clk  sqlite 4.22
+2 clk  sha1 0.56
+2 clk  aes 0.51
+2 clk  md5 0.32
+2 clk  gzip 3.60
+2 clk  gunzip 0.44
+2 clk  bzip2 5.26
+2 clk  bunzip2 1.80
+2 clk  find 2.96
+2 clk  lsR 0.96
+2 clk  tar 1.89
+2 clk  size 5289805
+2 clk  size 16777216
+2 clk  size 5980516
+2 clk  sum dat 3db9fbd5f1d35db44b0afefef592c191
+2 clk  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+2 clk  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+2 clk  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+2 clk  sum aes 01b07d993843126b87da3b5327be8367
+2 clk  sum sqlite 13756|283212312
+2 clk  sum perl 36212
+2 clk  sum python d5816f35916d1d9482fb0f1ec201101d
+2 clk  WS-GUEST-DONE 
+3 wc  forkexec 4.55
+3 wc  shloop 3.61
+3 wc  perl 1.74
+3 wc  python 2.53
+3 wc  ruby 3.99
+3 wc  php 3.44
+3 wc  sqlite 4.25
+3 wc  sha1 0.56
+3 wc  aes 0.51
+3 wc  md5 0.31
+3 wc  gzip 4.10
+3 wc  gunzip 0.43
+3 wc  bzip2 5.13
+3 wc  bunzip2 1.77
+3 wc  find 3.00
+3 wc  lsR 0.95
+3 wc  tar 1.91
+3 wc  size 5289805
+3 wc  size 16777216
+3 wc  size 5980516
+3 wc  sum dat 3db9fbd5f1d35db44b0afefef592c191
+3 wc  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+3 wc  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+3 wc  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+3 wc  sum aes 01b07d993843126b87da3b5327be8367
+3 wc  sum sqlite 13756|283212312
+3 wc  sum perl 36212
+3 wc  sum python d5816f35916d1d9482fb0f1ec201101d
+3 wc  WS-GUEST-DONE 
+3 clk  forkexec 4.47
+3 clk  shloop 3.67
+3 clk  perl 1.71
+3 clk  python 2.54
+3 clk  ruby 3.89
+3 clk  php 3.49
+3 clk  sqlite 4.22
+3 clk  sha1 0.55
+3 clk  aes 0.52
+3 clk  md5 0.31
+3 clk  gzip 3.60
+3 clk  gunzip 0.43
+3 clk  bzip2 5.22
+3 clk  bunzip2 1.79
+3 clk  find 2.96
+3 clk  lsR 0.96
+3 clk  tar 1.87
+3 clk  size 5289805
+3 clk  size 16777216
+3 clk  size 5980516
+3 clk  sum dat 3db9fbd5f1d35db44b0afefef592c191
+3 clk  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+3 clk  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+3 clk  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+3 clk  sum aes 01b07d993843126b87da3b5327be8367
+3 clk  sum sqlite 13756|283212312
+3 clk  sum perl 36212
+3 clk  sum python d5816f35916d1d9482fb0f1ec201101d
+3 clk  WS-GUEST-DONE 

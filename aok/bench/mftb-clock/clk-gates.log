@@ -1,0 +1,42 @@
+BUILT
+== ARM64
+clk-a1 vs clk-t1: 151 lines IDENTICAL; check 6;fptest 5;memtest 5; ref check 11;fptest 10;memtest 9;
+clk-a4 vs clk-t4: 35 lines IDENTICAL; check 6;stress 6;memtest 7; ref check 10;stress 9;memtest 8;
+clk-amax vs clk-tmax: 140 lines IDENTICAL; check 10;fptest 10; ref check 11;fptest 10;
+clk-av vs clk-tv: 30 lines IDENTICAL; check 7;memtest 5; ref check 10;memtest 8;
+clk-asimd vs clk-tsimd: 327 lines IDENTICAL; simdtest 5; ref simdtest 17;
+aok stitch: 32875 stitches (149542 gadgets), 140308 pairs, 6227 stitches forwarding from further back
+GATES-DONE
+== RISC-V
+clk-rv-a1 vs clk-rv-t1: 147 lines IDENTICAL; check 8;fptest 7;memtest 6;
+clk-rv-a4 vs clk-rv-t4: 24 lines IDENTICAL; check 6;stress 5;
+aok stitch: 51890 stitches (153414 gadgets), 117202 pairs, 6984 stitches forwarding from further back
+aok: 117202 pairs fused, 35209 of them forwarding a register
+GATES-DONE
+== PowerPC
+TLBFOLD ok: 0 of 120000 checks wrong
+PPC-GATES-DONE
+kit: 166 lines, IDENTICAL
+aok stitch: 60514 stitches (196405 gadgets), 102553 pairs, 5698 stitches forwarding from further back
+aok: 102553 pairs fused, 3700 of them forwarding a register
+build-pst: 42 lines with the gadgets, 42 without; 0 differ; fpstress 128 109 against 237 193
+build-pst: 20 lines with the gadgets (20 of the single pass), 20 without; 0 differ; fpstress 2174 2164 against 4386 4359
+aok: ppc: 1 TBs left whole to TCG, which has an insn of the loop they are in
+build-pst gadgets, contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, contexts: PASS (before the isync: 55555555 77777777)
+build-pst gadgets, no contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, no contexts: PASS (before the isync: 55555555 77777777)
+CTX-TEST-DONE
+GATES-PPC-DONE
+== x86
+aok-xt vs ref-xt: 69 lines IDENTICAL; x86test 7; ref x86test 6;
+aok32-xt vs ref32-xt: 69 lines IDENTICAL; x86test 11; ref x86test 10;
+aok-g1 vs ref-g1: 147 lines IDENTICAL; check 5;fptest 4;memtest 4; ref check 9;fptest 14;memtest 11;
+aok32-g1 vs ref32-g1: 147 lines IDENTICAL; check 10;fptest 8;memtest 9; ref check 10;fptest 9;memtest 11;
+aok-mt4 vs ref-mt4: 31 lines IDENTICAL; check 6;stress 7;memtest 6; ref check 9;stress 9;memtest 8;
+aok32-mt4 vs ref32-mt4: 31 lines IDENTICAL; check 10;stress 8;memtest 7; ref check 12;stress 8;memtest 8;
+aok-g4 vs ref-g4: 31 lines IDENTICAL; check 6;stress 4;memtest 4; ref check 8;stress 4;memtest 4;
+aok-fpv vs ref-fpv: 369966 lines IDENTICAL; fptestv 4; ref fptestv 3;
+CLK-GATES-DONE
+
+[exited with code 0]
