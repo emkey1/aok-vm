@@ -107,3 +107,34 @@ so a lone change (a cursor's blink) leaves it at 30 ms. The same tests, with
 | simulator, old timing | 35.1, 34.8 pictures/s (33.2 refreshes/s) | 31.5, 31.5/s; CPU 4.2, 3.95% |
 
 The M4's engines came from m6 again; `assemble.sh` makes the test app.
+
+## Whole-screen pictures (engine 915060cee7, 520b5f5fd9)
+
+`runfull.sh` (`JOB=runfull.sh bash gfx2d.sh LABEL`) writes whole 1280x800 frames to the guest's `/dev/fb0`:
+every pixel changes, the 2D path's worst case. As fast as it can (729 frames a second in the guest), two
+colours in turn, it showed only 33 pictures a second, but that was the test: a 16 ms refresh then finds
+the colour it last sent about half the time, and rightly sends nothing. With `RATE=120` (120 frames a
+second in 8 colours, each pair 255 apart in some channel; `frames.swift` now compares per channel), each
+refresh sees a new picture, and the 2D path keeps up: 57-60 pictures a second on screen. `TRACE="event
+..."` adds QEMU trace events, counted by `event-stats.py`; `PROFILE=1` samples the app, and
+`thread-busy.py` gives each thread's running share from that sample.
+
+What it cost, and two changes (iPad simulator on m6; three or two rounds each):
+
+- **The spice socket's send buffer (915060cee7).** On Darwin a unix stream socket's sender buffer limits
+  each write; at the default 8 KB, spice-server sent a whole picture in ~500 writes, each waking its own
+  and the client's poll loops (`sockbw.c`: 8 KB, 531 pictures a second between two threads; 4 MB,
+  8100). QEMU now makes the listening socket itself with an 8 MB send buffer (accepted sockets inherit
+  it) and hands it to spice-server. The app's CPU 66, 63, 61% of a core against 122, 110, 112%; the SPICE
+  worker 5.5% against 13-14%; pictures 57.7, 57.3, 57.8/s against 59.8, 59.8, 59.7.
+- **Neighbouring changed columns as one update (520b5f5fd9).** The diff finds changes in 32-px columns
+  and sent each as its own draw (40 for a whole screen, which the client could show across two frames).
+  Now 57 updates a second against 2240; the client's SPICE loop 8.5, 6.8% against 9.0, 9.6%; pictures
+  55.3, 57.5/s (gap p90 25, 20 ms) against 59.4, 53.3 (p90 20, 30).
+
+On the M4 (both changes, five device engines from m6 in build 17, `m4trace.sh`): the display connects
+through QEMU's socket, and 62.1, 62.2 refreshes a second while the counter runs, 32.1 idle, as before.
+
+Where the rest goes (profile at 120 frames a second): the guest's own copying (the vCPU thread 25-30%
+of a core, TCG), QEMU's TRANSFER_TO_HOST_2D copy into the pixman surface (`iov_to_buf`), the diff's two
+pixman copies (surface to mirror, mirror to bitmap), the socket, and CocoaSpice's copy into its canvas.

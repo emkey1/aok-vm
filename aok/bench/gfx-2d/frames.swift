@@ -20,14 +20,15 @@ while let sb = out.copyNextSampleBuffer() {
     CVPixelBufferLockBaseAddress(pb, .readOnly)
     let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), bpr = CVPixelBufferGetBytesPerRow(pb)
     let base = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
-    var cur = [UInt8](repeating: 0, count: (w / 2 + 1) * (h / 2 + 1))
+    var cur = [UInt8](repeating: 0, count: 3 * (w / 2 + 1) * (h / 2 + 1))
     var k = 0
     for y in stride(from: max(0, reg[1]), to: min(h - 1, reg[3]), by: 2) { for x in stride(from: max(0, reg[0]), to: min(w - 1, reg[2]), by: 2) {
-        let p = base + y * bpr + x * 4; cur[k] = UInt8((Int(p[0]) + Int(p[1]) * 2 + Int(p[2])) / 4); k += 1 } }
+        let p = base + y * bpr + x * 4; cur[k] = p[0]; cur[k + 1] = p[1]; cur[k + 2] = p[2]; k += 3 } }
     CVPixelBufferUnlockBaseAddress(pb, .readOnly)
     if let pv = prev {
         var n = 0
-        for i in 0..<min(k, pv.count) where abs(Int(cur[i]) - Int(pv[i])) > 40 { n += 1 }
+        // a pixel changed when any of its channels moved by more than 40
+        for i in stride(from: 0, to: min(k, pv.count), by: 3) where max(abs(Int(cur[i]) - Int(pv[i])), abs(Int(cur[i + 1]) - Int(pv[i + 1])), abs(Int(cur[i + 2]) - Int(pv[i + 2]))) > 40 { n += 1 }
         if n > 4 { changes.append(t) }
     }
     prev = cur
