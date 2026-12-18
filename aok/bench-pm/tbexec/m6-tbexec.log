@@ -1,0 +1,69 @@
+== 1 CPU
+busy samples 39209, waiting 39432
+   3871   9.9%  aok_gadget_ppc_bc_f
+   1343   3.4%  aok_ppc_lookup_pc
+    275   0.7%  tlb_flush_page_locked
+    160   0.4%  aok_gen_stitch
+    139   0.4%  __psynch_mutexwait
+    136   0.3%  mach_continuous_time
+    119   0.3%  aok_lookup_tb_ptr
+    109   0.3%  tlb_context_switch
+     78   0.2%  qht_lookup_custom
+     78   0.2%  tcg_flush_jmp_cache
+     77   0.2%  cpu_tb_exec
+     70   0.2%  tb_lookup_slow
+     62   0.2%  _tlv_get_addr
+     59   0.2%  probe_access_internal
+     58   0.1%  _platform_memset
+     54   0.1%  victim_tlb_hit
+     49   0.1%  tlb_flush_run_locked.cold.1
+     43   0.1%  address_space_translate_internal
+     42   0.1%  get_ptr_rcu_reader
+     38   0.1%  _platform_memcmp
+     36   0.1%  tlb_set_page_full
+     34   0.1%  _pthread_cond_wait
+     32   0.1%  address_space_ldm_internal
+     31   0.1%  _platform_memmove
+     30   0.1%  ppc_hash32_xlate
+     30   0.1%  mmu_lookup1
+     30   0.1%  hreg_store_msr
+     29   0.1%  cpu_exec_loop
+     29   0.1%  hreg_compute_hflags
+     27   0.1%  __bzero
+gadgets total: 83.6
+== 2 CPU
+busy samples 14027, waiting 60654
+   1015   7.2%  aok_gadget_ppc_bc_f
+    780   5.6%  mach_continuous_time
+    374   2.7%  aok_ppc_lookup_pc
+    181   1.3%  tlb_flush_page_locked
+    128   0.9%  __psynch_mutexwait
+     83   0.6%  tlb_context_switch
+     72   0.5%  tcg_flush_jmp_cache
+     59   0.4%  aok_gen_stitch
+     57   0.4%  tlb_flush_run_locked.cold.1
+     54   0.4%  aok_lookup_tb_ptr
+     51   0.4%  __psynch_cvbroad
+     47   0.3%  cpu_tb_exec
+     46   0.3%  qht_lookup_custom
+     45   0.3%  mmu_lookup1
+     36   0.3%  _tlv_get_addr
+     33   0.2%  _platform_memset
+     32   0.2%  _platform_memmove
+     31   0.2%  get_ptr_rcu_reader
+     31   0.2%  tlb_reset_dirty
+     28   0.2%  probe_access_internal
+     28   0.2%  cpu_get_clock
+     27   0.2%  tb_lookup_slow
+     25   0.2%  address_space_translate_internal
+     25   0.2%  tlb_set_page_full
+     23   0.2%  _pthread_cond_wait
+     20   0.1%  hreg_compute_hflags
+     19   0.1%  ppc_hash32_xlate
+     19   0.1%  address_space_ldm_internal
+     19   0.1%  hreg_store_msr
+     18   0.1%  mmu_lookup
+gadgets total: 70.8
+TBX-DONE
+
+[exited with code 0]
