@@ -9,8 +9,8 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   the user, in aok/ENGINE; `bench/deep-forward`).** A body reads an operand from a result up to 15 bodies back,
   held in a register until its last reader (AOK-Workstation cff47f180). Gates identical, deliberate breaks fail.
   MBP5 geomeans against the build before: ARM64 0.926 and 0.969 (order reversed), RISC-V 0.936 and 0.927,
-  PowerPC 0.975 (loaded host), x86 0.987. Open: RISC-V's sortu, gz and nbody are a few percent slower in both
-  runs; not yet in a device build or timed on a device.
+  PowerPC 0.975 (loaded host), x86 0.987. RISC-V on a quiet m6 (2026-12-18): 0.911, nothing slower (MBP5's
+  losses on sortu, gz and nbody were its load). Open: not yet in a device build or timed on a device.
 - **Mac OS 9's AppleScript loop: what is left (2026-12-07, `bench/tlb-ppc`, `bench/ib-ppc`).** Of the three
   items the loop's sample showed, two are done: `lwarx`/`stwcx.` are gadgets (aa1ff63735; they were the 1.7M
   aligned accesses a second going to C: 2.4M a second before, 2.8k after, and 2.6% of the vCPU thread to 0.4%),

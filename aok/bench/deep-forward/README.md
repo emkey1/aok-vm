@@ -38,8 +38,12 @@ Geomeans against the previous build. Below 1 is faster.
 | RISC-V | 0.936 (`lws-dfwrv.txt`) | 0.927 (`lws-dfwrvr.txt`) |
 | x86 (depth 15) | 0.987 (`lws-xdfw.txt`) | |
 
-- **RISC-V:** mixed. md5 and tarx gain the most. sortu, gz and nbody lose a
-  few percent in both runs.
+- **RISC-V:** on MBP5, mixed: md5 and tarx gained the most, and sortu, gz and
+  nbody lost a few percent in both runs. On m6 with nothing else running
+  (2026-12-18, `m6-rv3.sh`, `lws-rv3-m6*.txt`) it is 0.911 and nothing is
+  slower: sortu 0.916, gz 0.907, nbody 1.000. MBP5's losses were its load. The
+  new code with the old depth-1 table is 1.008, so the slow paths' register
+  saves cost under 1%.
 - **x86:** a depth-1 table regrown from the same profiles is 1.001, so the gain
   is the deep forwarding itself.
 - **PowerPC** (`ab-pdfw.sh`, `ab-pdfw.log`, the kit's five workloads): 0.975.
