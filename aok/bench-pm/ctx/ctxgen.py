@@ -3,7 +3,7 @@
 # (engine: tlb_context_switch(), target/ppc's check_tlb_flush()) where a stale translation would show. No
 # assembler, no OS. It builds a hashed page table in which one effective address means different pages under
 # different VSIDs, turns translation on, and walks segment register 4 through them. Each observation is a word
-# at 0x3000; ctxcheck.py reads them from the monitor's "xp /44wx 0x3000".
+# at 0x3000; ctxcheck.py reads them from the monitor's "xp /52wx 0x3000".
 #
 #   T1  res0-3    SR4 = V1, V2, V1, V2 (an isync after each): the word at EA_A is V1's page's, V2's, V1's, V2's.
 #   T4  res4-7    the same four with a call to code at EA_C: V1's code returns 1, V2's returns 2 (the jump cache
@@ -39,7 +39,12 @@
 #                 gone; the word is unchanged, so a stwcx. that compared values alone would succeed). TCG's code
 #                 does not see helper_dcbz give the reservation up, so its stwcx. succeeds: ctxcheck.py takes
 #                 either from a run labelled TCG or aok=0.
-#   res37 "DONE" (or "FAIL", with the vector in res38, SRR0 in res39 and DAR in res40, on any exception).
+#   T11 res37-44  mtspr and mfspr of the BATs (gadgets since 2026-12-18): DBAT2 maps EA_BD to the block at BD1,
+#                 read; then DBAT2U = 0, DBAT2L and DBAT2U for BD2, isync, read: the new block's word (an old
+#                 translation left in the TLB would give BD1's). The same with IBAT2 and code: a call to EA_BI runs
+#                 BI1's code (returns 0x41), then after the remap BI2's (0x42; the jump cache is flushed too). Then
+#                 the four BAT words read back by mfspr.
+#   res45 "DONE" (or "FAIL", with the vector in res46, SRR0 in res47 and DAR in res48, on any exception).
 import struct, sys
 
 ROM, MAIN, FAIL, RES, HTAB = 0xfff00000, 0x2000, 0x1800, 0x3000, 0x100000
@@ -82,6 +87,8 @@ IBAT0U, IBAT0L, IBAT1U, IBAT1L, DBAT0U, DBAT0L, DBAT1U, DBAT1L = 528, 529, 530, 
 V1, V2, V3 = 0x111, 0x222, 0x333
 EA_X, EA_Y = 0x40010000, 0x42010000
 EA_A, EA_B, EA_C, EA_D, EA_E = 0x40000000, 0x40001000, 0x40002000, 0x40003000, 0x40004000
+EA_BD, BD1, BD2, EA_BI, BI1, BI2 = 0x50000000, 0x400000, 0x420000, 0x60000000, 0x440000, 0x460000   # 128 KB blocks
+IBAT2U, IBAT2L, DBAT2U, DBAT2L = 532, 533, 540, 541
 def P(i): return 0x200000 + i * 0x1000
 PC1, PC2, PX = 0x220000, 0x221000, 0x230000
 NV = 12
@@ -129,8 +136,10 @@ for k in range(NV):
 put(PC1, li(3, 1)); put(PC1 + 4, BLR)
 put(PC2, li(3, 2)); put(PC2 + 4, BLR)
 put(PX, li(3, 7)); put(PX + 4, BLR)
-for i in range(44):
+for i in range(52):
     put(RES + 4 * i, 0)
+put(BD1, 0xd1d1d1d1); put(BD2, 0xd2d2d2d2)
+put(BI1, li(3, 0x41)); put(BI1 + 4, BLR); put(BI2, li(3, 0x42)); put(BI2 + 4, BLR)
 put(P(8), 0x01020304); put(P(8) + 4, 0x05060708)
 # the MMU: the page table, a VSID of its own for every segment, and BATs for this code and for RAM
 m.extend(li32(3, HTAB) + [mtspr(SDR1, 3)])
@@ -207,6 +216,14 @@ m.extend(li32(6, LINE + 64) + [lwz(7, 0, 6)]); res(7)
 put(LINE + 64, 0)     # what the dcbz leaves, so that only the reservation can fail the stwcx.
 m.extend(li32(6, LINE + 64) + li32(8, LINE + 72) + [lwarx(7, 0, 6), dcbz(0, 8), stwcx(7, 0, 6), mfcr(9),
          rlwinm(10, 9, 3, 31, 31)]); res(10)
+# T11
+def bat(u, l, vu, vl): m.extend([li(3, 0), mtspr(u, 3)] + li32(3, vl) + [mtspr(l, 3)] + li32(3, vu) + [mtspr(u, 3), ISYNC])
+bat(DBAT2U, DBAT2L, EA_BD | 2, BD1 | 2); rd(EA_BD); res(7)
+bat(DBAT2U, DBAT2L, EA_BD | 2, BD2 | 2); rd(EA_BD); res(7)
+bat(IBAT2U, IBAT2L, EA_BI | 2, BI1 | 2); call(EA_BI); res(3)
+bat(IBAT2U, IBAT2L, EA_BI | 2, BI2 | 2); call(EA_BI); res(3)
+for n in (DBAT2U, DBAT2L, IBAT2U, IBAT2L):
+    m.append(mfspr(7, n)); res(7)
 NDONE = nres
 m.extend(li32(4, 0x444f4e45)); res(4)
 m.append(SPIN)
@@ -223,7 +240,7 @@ for v in range(0x200, 0x1800, 0x100):
 at(0xc00, [li(21, 0x5c), RFI])      # the system call: back to the insn after the sc
 at(FAIL, fail)
 at(MAIN, m)
-assert nres == 38 and NDONE == 37 and len(rom) < 0x100000
+assert nres == 46 and NDONE == 45 and len(rom) < 0x100000
 out = sys.argv[1] if len(sys.argv) > 1 else 'ctxtest.bin'
 open(out, 'wb').write(rom)
 print(len(rom), 'bytes;', len(m), 'words of main;', nres, 'results')

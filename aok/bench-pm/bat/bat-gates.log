@@ -1,0 +1,38 @@
+== before (182da19cb2), and Homebrew's QEMU
+build-pst gadgets, contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, contexts: PASS (before the isync: 55555555 77777777)
+build-pst gadgets, no contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, no contexts: PASS (before the isync: 55555555 77777777)
+CTX-TEST-DONE
+Homebrew QEMU TCG: PASS (before the isync: 55555555 77777777)
+== new
+/Users/mke/aok-hr/qa/q-ppc-bat gadgets, contexts: NO RESULTS (0 words)
+/Users/mke/aok-hr/qa/q-ppc-bat TCG, contexts: NO RESULTS (0 words)
+/Users/mke/aok-hr/qa/q-ppc-bat gadgets, no contexts: NO RESULTS (0 words)
+/Users/mke/aok-hr/qa/q-ppc-bat TCG, no contexts: NO RESULTS (0 words)
+CTX-TEST-DONE
+control noflush: /Users/mke/aok-hr/qa/q-ppc-batctl gadgets, contexts: NO RESULTS (0 words)
+control otherhalf: /Users/mke/aok-hr/qa/q-ppc-batctl gadgets, contexts: NO RESULTS (0 words)
+control wrongnr: /Users/mke/aok-hr/qa/q-ppc-batctl gadgets, contexts: NO RESULTS (0 words)
+REBUILT-DIFFERS
+== PowerPC gates, new
+ppc-a vs ppc-t: 166 lines IDENTICAL
+HEAPSTRESS ok 40 rounds
+TLBFOLD ok: 0 of 120000 checks wrong
+PPC-GATES-DONE
+kit: 166 lines, IDENTICAL
+aok stitch: 61622 stitches (201276 gadgets), 104049 pairs, 5986 stitches forwarding from further back
+aok: 104049 pairs fused, 3739 of them forwarding a register
+build-pst: 42 lines with the gadgets, 42 without; 0 differ; fpstress 100 86 against 203 164
+build-pst: 20 lines with the gadgets (20 of the single pass), 20 without; 0 differ; fpstress 2458 2449 against 5111 5095
+aok: ppc: 1 TBs left whole to TCG, which has an insn of the loop they are in
+build-pst gadgets, contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, contexts: PASS (before the isync: 55555555 77777777)
+build-pst gadgets, no contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, no contexts: PASS (before the isync: 55555555 77777777)
+CTX-TEST-DONE
+GATES-PPC-DONE
+RESTORED
+BAT-GATES-DONE
+
+[exited with code 0]

@@ -1,0 +1,30 @@
+aok: ppc: 24 TBs left whole to TCG, which has an insn of the loop they are in
+aok: ppc: 51645 FP insns by QEMU's helpers, 49104 of them with FPSCR's RN, NI or an enable set: cmp/conv/0:1029 cmp/conv/14:49104 cmp/conv/15:1512
+aok: tlb: 138815 tables flushed, of 4098 entries on average, the largest of 8192
+aok: tlb contexts: 3756453 switches found their contents, 71969 did not; 26 flushes discarded contexts; 26 tables flushed to grow
+aok: tcg-entry       6210 00000000ffff8a40 2c220a7c
+aok: tcg-entry       5841 00000000ffff8aa4 0c20007c
+aok: tcg-entry       4243 00000000ffff8910 000004c8
+aok: tcg-entry       2006 00000000ffff82f0 708020c8
+aok: tcg-entry       1835 00000000000a08d4 ec5f037c
+aok: tcg-entry       1632 00000000906d4e70 70ffc1d9
+aok: tcg-entry       1276 00000000000ab024 ec27237c
+aok: tcg-entry       1263 00000000000ab02c ec2f237c
+aok: tcg-entry       1058 000000000006eb44 70ffc1d9
+aok: tcg-entry       1000 0000000092bc4050 70ffc1d9
+aok: tcg-entry        764 0000000090040aa0 00f81ac8
+aok: tcg-entry        689 00000000907dee34 f8ffe1cb
+aok: tcg-entry        517 0000000090a41194 98ff21d8
+aok: tcg-entry        495 00000000907d5ad8 f8ffe1db
+aok: tcg-entry        264 000000009039d428 f8ffe1cb
+aok: tcg-entry        177 0000000090001a34 8e0400fc
+aok: tcg-entry        154 00000000903873fc f8ffe1db
+aok: tcg-entry        152 0000000000009848 000009c8
+aok: tcg-entry        150 00000000000acd04 ec27007c
+aok: tcg-entry        150 00000000903be2e4 14001dc0
+aok: tcg-entry        149 0000000000008134 70ffc1c9
+aok: tcg-entry        122 00000000056106dc 00004390
+aok: tcg-entry        120 000000000003fb30 00001f90
+aok: tcg-entry        114 000000009378c290 ce618b7e
+aok: tcg-entry         93 00000000000036d4 f8ffe1cb
+aok: tcg-entry         93 00000000000035c8 0000a2c9

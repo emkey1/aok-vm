@@ -1,0 +1,13 @@
+== new
+build-pst gadgets, contexts: PASS (before the isync: 55555555 77777777)
+    aok: tlb contexts: 18 switches found their contents, 46 did not; 1 flushes discarded contexts; 0 tables flushed to grow
+build-pst TCG, contexts: PASS (before the isync: 55555555 77777777)
+    aok: tlb contexts: 17 switches found their contents, 47 did not; 2 flushes discarded contexts; 0 tables flushed to grow
+build-pst gadgets, no contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, no contexts: PASS (before the isync: 55555555 77777777)
+CTX-TEST-DONE
+control noflush: build-pst gadgets, contexts: FAIL: T11 a DBAT remapped: read d1d1d1d1 d1d1d1d1, not d1d1d1d1 d2d2d2d2; T11 an IBAT remapped: read 41 41, not 41 42
+control otherhalf: build-pst gadgets, contexts: FAIL: T11 the BATs read back: read 50000002 420002 460002 60000002, not 50000002 420002 60000002 460002
+control wrongnr: build-pst gadgets, contexts: FAIL: T11 the BATs read back: read 0 0 0 0, not 50000002 420002 60000002 460002
+RESTORED
+BAT-CTL-DONE

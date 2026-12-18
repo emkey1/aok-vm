@@ -1,0 +1,100 @@
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index 3271e566f8..5f9c510797 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -958,6 +958,29 @@ static void aok_ppc_mtdec(CPUPPCState *env, uint64_t pc, uint64_t insn)
+     helper_store_decr(env, env->gpr[(insn >> 21) & 31]);
+ }
+ 
++/*
++ * mtspr of a BAT register: QEMU's helpers, with the number spr_write_ibatu
++ * and the rest pass them (bat_spr() has checked at translation that the
++ * SPR's callback is the one for its number). IBATs are 528-535 and 560-567,
++ * DBATs 536-543 and 568-575, the upper half at the even number. The helpers
++ * flush what the old and the new block cover; TCG's code goes on in its TB
++ * after them, and so does the stream.
++ */
++static void aok_ppc_mtbat(CPUPPCState *env, uint64_t pc, uint64_t insn)
++{
++    unsigned f = (insn >> 11) & 0x3ff, sprn = ((f >> 5) & 0x1f) | ((f & 0x1f) << 5);
++    bool high = sprn >= SPR_IBAT4U;
++    unsigned off = sprn - (high ? SPR_IBAT4U : SPR_IBAT0U);
++    uint32_t nr = (off & 7) / 2 + (high ? 4 : 0);
++    target_ulong v = env->gpr[(insn >> 21) & 31];
++
++    if (off >= 8) {
++        (sprn & 1 ? helper_store_dbatl : helper_store_dbatu)(env, nr, v);
++    } else {
++        (sprn & 1 ? helper_store_ibatl : helper_store_ibatu)(env, nr, v);
++    }
++}
++
+ /*
+  * tlbie: QEMU's helper, and the flush it asks of the next sync or isync, as
+  * do_tlbie() generates. That flush is of the whole TLB, and discards every
+@@ -1885,6 +1908,44 @@ static bool spr_generic(Ctx *c, unsigned sprn, bool write)
+     return (c->pr ? cb->uea_read : cb->hea_read) == spr_read_generic;
+ }
+ 
++/*
++ * A BAT register in supervisor mode whose callback is the one TCG's code
++ * uses for its number (the CPU has it, and it is a BAT on this model): for
++ * mfspr, the offset of its word in env, as spr_read_ibat and the rest load
++ * it; for mtspr, nonzero, and aok_ppc_mtbat() calls the helper. 0 if not.
++ */
++static size_t bat_spr(Ctx *c, unsigned sprn, bool write)
++{
++    ppc_spr_t *cb = &c->env->spr_cb[sprn];
++    bool high = sprn >= SPR_IBAT4U && sprn <= SPR_DBAT7L;
++    unsigned off;
++    uint32_t nr;
++    bool data, upper;
++
++    if (c->pr || !c->hv ||
++        !(high || (sprn >= SPR_IBAT0U && sprn <= SPR_DBAT3L))) {
++        return 0;
++    }
++    off = sprn - (high ? SPR_IBAT4U : SPR_IBAT0U);
++    data = off >= 8;
++    upper = !(sprn & 1);
++    nr = (off & 7) / 2 + (high ? 4 : 0);
++    if (write) {
++        void (*want)(DisasContext *, int, int) =
++            data ? (high ? (upper ? spr_write_dbatu_h : spr_write_dbatl_h)
++                         : (upper ? spr_write_dbatu : spr_write_dbatl))
++                 : (high ? (upper ? spr_write_ibatu_h : spr_write_ibatl_h)
++                         : (upper ? spr_write_ibatu : spr_write_ibatl));
++        return cb->hea_write == want;
++    }
++    if (cb->hea_read != (data ? (high ? spr_read_dbat_h : spr_read_dbat)
++                              : (high ? spr_read_ibat_h : spr_read_ibat))) {
++        return 0;
++    }
++    return data ? offsetof(CPUPPCState, DBAT[!upper][nr])
++                : offsetof(CPUPPCState, IBAT[!upper][nr]);
++}
++
+ /* opcode 31: the X and XO forms */
+ static int op31(Ctx *c)
+ {
+@@ -2059,6 +2120,10 @@ static int op31(Ctx *c)
+             c->env->spr_cb[SPR_DECR].hea_read == spr_read_decr) {
+             return call(c, aok_ppc_mfdec);
+         }
++        if (bat_spr(c, spr(insn), false)) {
++            emit2(c, G(mov), gpr(d), bat_spr(c, spr(insn), false));
++            return NEXT;
++        }
+         return UNKNOWN;
+     case 467:   /* mtspr (Rc is ignored) */
+         switch (spr(insn)) {
+@@ -2081,6 +2146,9 @@ static int op31(Ctx *c)
+             c->env->spr_cb[SPR_DECR].hea_write == spr_write_decr) {
+             return call(c, aok_ppc_mtdec);
+         }
++        if (bat_spr(c, spr(insn), true)) {
++            return call(c, aok_ppc_mtbat);
++        }
+         return UNKNOWN;
+ 
+     /* X-form loads and stores (bit 0 a don't-care but in lhbrx and lwbrx) */
