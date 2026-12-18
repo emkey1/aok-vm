@@ -4,6 +4,18 @@ One entry a subject, newest thinking first within it; moved here from iSH-AOK's 
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
+- **Build 17 ready for the App Store, not sent (2026-12-18).** iOS engines built on MBP5 from c2bfa4c017
+  (device and simulator, AOK_GL=1; the build dirs had to be configured again: MBP5's Xcode moved to the 27.3
+  SDK and the old dirs named iPhoneOS27.2.sdk) and copied into the Air's two sysroots (build 16's engines kept
+  in `~/aok-vm-work/engines-b16`). In the iPad simulator build 17 boots Alpine aarch64 to its prompt, KolibriOS
+  and ReactOS to their desktops, the x86-64 and RISC-V kits to BENCH-END (four equal stress hashes), PowerPC
+  Check CHECKHASH 27 70b7a4f7 with TLBFOLD 0 of 120000 wrong, Mac OS 9's CD to the Finder and Tiger to its
+  desktop, each within 90 s; no crash report. Not tried on a device: both iPads had build 16 running at the
+  time. `TRIAGED=17 release.sh` (no publish) archived 93b8c37b: `appstore-17/AOK VM.ipa` (146 MB) for
+  Transporter, `AOK-VM-1.0-17.ipa` for sideloading. The one new report (iPhone9,4 iOS 15, sqlite in iOS's
+  URL cache, builds 11-16) is what fd3f5fbb fixes. Listing text and screenshots: `docs/app-store-metadata.md`,
+  `docs/app-store-screenshots/`. Left for the user: upload, the listing, submission, `release.sh publish`.
+
 - **Deep forwarding in stitched bodies: done on all four guests (2026-12-17, the user: "start the forwarding
   port on ARM64 please, then work through the others"; engine 10273a04e1, 5aa28acebc, c2bfa4c017, pushed by
   the user, in aok/ENGINE; `bench/deep-forward`).** A body reads an operand from a result up to 15 bodies back,
