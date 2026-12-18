@@ -27,3 +27,8 @@ pre-store invalidation stops it, so a read-modify-write is never applied twice.
 - `smc-fix-gates.sh`, `smc-fix-gates.log`: the ARM64, RISC-V, PowerPC (kit,
   vector, FP, contexts) and x86 (all eight sets) gates are identical to TCG.
   RESTORED-DIFFERS is header only: `otool -t` is identical.
+
+## Speed (m6, nothing else running, lws.sh, 19 workloads, five rounds)
+
+`m6-smc.sh`, `lws-smcx-m6*.txt`: the fix against c2bfa4c017 is 1.000, all
+sums agree; no job is more than 2.6% either way (treecopy, 0.4 s).
