@@ -1,0 +1,51 @@
+BUILT
+== SMC test, fixed x86
+SMC1 errors 0
+SMC2 errors 0
+SMC1 errors 0
+SMC2 errors 0
+== ARM64
+smc-a1 vs smc-t1: 151 lines IDENTICAL; check 9;fptest 13;memtest 10; ref check 24;fptest 22;memtest 22;
+smc-a4 vs smc-t4: 35 lines IDENTICAL; check 9;stress 12;memtest 12; ref check 20;stress 15;memtest 11;
+smc-amax vs smc-tmax: 140 lines IDENTICAL; check 13;fptest 10; ref check 8;fptest 8;
+smc-av vs smc-tv: 30 lines IDENTICAL; check 12;memtest 14; ref check 8;memtest 7;
+smc-asimd vs smc-tsimd: 327 lines IDENTICAL; simdtest 6; ref simdtest 28;
+aok stitch: 32893 stitches (149640 gadgets), 140399 pairs, 6227 stitches forwarding from further back
+GATES-DONE
+== RISC-V
+smc-rv-a1 vs smc-rv-t1: 147 lines IDENTICAL; check 12;fptest 9;memtest 11;
+smc-rv-a4 vs smc-rv-t4: 24 lines IDENTICAL; check 12;stress 11;
+aok stitch: 52429 stitches (154857 gadgets), 116790 pairs, 7043 stitches forwarding from further back
+aok: 116790 pairs fused, 34843 of them forwarding a register
+GATES-DONE
+== PowerPC
+TLBFOLD ok: 0 of 120000 checks wrong
+PPC-GATES-DONE
+kit: 166 lines, IDENTICAL
+aok stitch: 59926 stitches (194108 gadgets), 101806 pairs, 5657 stitches forwarding from further back
+aok: 101806 pairs fused, 3670 of them forwarding a register
+build-pst: 42 lines with the gadgets, 42 without; 0 differ; fpstress 142 124 against 438 344
+build-pst: 20 lines with the gadgets (20 of the single pass), 20 without; 0 differ; fpstress 4765 4753 against 8529 8472
+aok: ppc: 1 TBs left whole to TCG, which has an insn of the loop they are in
+build-pst gadgets, contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, contexts: PASS (before the isync: 55555555 77777777)
+build-pst gadgets, no contexts: PASS (before the isync: 55555555 77777777)
+build-pst TCG, no contexts: PASS (before the isync: 55555555 77777777)
+CTX-TEST-DONE
+GATES-PPC-DONE
+== x86
+aok-xt vs ref-xt: 69 lines IDENTICAL; x86test 11; ref x86test 6;
+aok32-xt vs ref32-xt: 69 lines IDENTICAL; x86test 14; ref x86test 10;
+aok-g1 vs ref-g1: 147 lines IDENTICAL; check 7;fptest 11;memtest 11; ref check 9;fptest 14;memtest 11;
+aok32-g1 vs ref32-g1: 147 lines IDENTICAL; check 8;fptest 9;memtest 12; ref check 10;fptest 9;memtest 11;
+aok-mt4 vs ref-mt4: 31 lines IDENTICAL; check 13;stress 7;memtest 9; ref check 9;stress 9;memtest 8;
+aok32-mt4 vs ref32-mt4: 31 lines IDENTICAL; check 13;stress 9;memtest 13; ref check 12;stress 8;memtest 8;
+aok-g4 vs ref-g4: 31 lines IDENTICAL; check 13;stress 12;memtest 11; ref check 8;stress 4;memtest 4;
+aok-fpv vs ref-fpv: 369966 lines IDENTICAL; fptestv 7; ref fptestv 3;
+== control: the store never ends the stream
+control: changed
+SMC1 errors 255
+SMC2 errors 255
+RESTORED-DIFFERS
+SMC-GATES-DONE
+

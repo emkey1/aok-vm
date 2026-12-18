@@ -1,0 +1,22 @@
+# Windows 10 22H2 setup ISO, -cpu max -smp 2 unless named, seconds from start (w10v.sh).
+# v-tcg is QEMU_AOK=0; v-smc1-3 are the fix (killed at 79 min, still at Setup); the rest the d15 engine with one thing off.
+v-base: BSOD 33 FAIL base
+v-base2: SETUP 54  (watcher stopped after this: script edited mid-run)
+v-intlog: SETUP 54 BSOD 143 FAIL intlog
+v-no64: SETUP 87  (watcher stopped after this: script edited mid-run)
+v-noavx: SETUP 88 BSOD 155 FAIL noavx
+v-nofp: BSOD 21  (watcher stopped after this: script edited mid-run)
+v-nofw: BSOD 33 FAIL nofw
+v-nolive: SETUP 54 BSOD 286  (watcher stopped after this: script edited mid-run)
+v-nopair: BSOD 33 FAIL nopair
+v-nost: SETUP 88 BSOD 144 FAIL nost
+v-novec: BSOD 21  (watcher stopped after this: script edited mid-run)
+v-nox87: SETUP 54 BSOD 154  (watcher stopped after this: script edited mid-run)
+v-sky: SETUP 99 BSOD 166 FAIL sky
+v-smc1: SETUP 54 PASS smc1
+v-smc2: SETUP 43 PASS smc2
+v-smc3: SETUP 54 PASS smc3
+v-smp1: FAIL smp1
+v-smp1b: SETUP 65 BSOD 154  (watcher stopped after this: script edited mid-run)
+v-sseh: SETUP 54 BSOD 142  (watcher stopped after this: script edited mid-run)
+v-tcg: SETUP 133
