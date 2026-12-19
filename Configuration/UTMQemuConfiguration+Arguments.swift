@@ -15,6 +15,9 @@
 //
 
 import Foundation
+#if os(iOS)
+import UIKit // AOK VM: the iPad's screen, for a Power Mac's
+#endif
 #if os(macOS)
 import Virtualization // for getting network interfaces
 #endif
@@ -284,6 +287,10 @@ import Virtualization // for getting network interfaces
                     }
                     if display.hardware.rawValue.lowercased().contains("vga") && isClassicMacNewWorld {
                         "edid=on"
+                        if let screen = classicMacScreenSize {
+                            "xres=\(screen.width)"
+                            "yres=\(screen.height)"
+                        }
                     }
                     if isDisplayGLSupported(display) && isVulkanSupported {
                         "hostmem=8G"
@@ -388,6 +395,27 @@ import Virtualization // for getting network interfaces
         let via = (qemu.machinePropertyOverride ?? "").split(separator: ",")
             .first(where: { $0.hasPrefix("via=") })?.dropFirst(4) ?? "pmu"
         return via == "pmu"
+    }
+
+    /// AOK VM: the screen a Power Mac (mac99) starts with on an iPad: the iPad's own, landscape, in points, the
+    /// width a multiple of 8 (QEMU's VGA rounds it down so). QEMU's EDID offers it as the preferred mode and
+    /// OpenBIOS sets it up (-g); the Mac VGA driver keeps both since aok/ndrv. Nil on a screen smaller than
+    /// 800x600 (an iPhone) and on a Mac, which keep the firmware's 800x600.
+    private var classicMacScreenSize: (width: Int, height: Int)? {
+        #if os(iOS)
+        guard isClassicMacNewWorld else {
+            return nil
+        }
+        let size = UIScreen.main.bounds.size
+        let width = Int(max(size.width, size.height)) & ~7
+        let height = Int(min(size.width, size.height))
+        guard width >= 800 && height >= 600 else {
+            return nil
+        }
+        return (width, height)
+        #else
+        return nil
+        #endif
     }
 
     @QEMUArgumentBuilder private var serialArguments: [QEMUArgument] {
@@ -711,6 +739,10 @@ import Virtualization // for getting network interfaces
             f()
             f("-prom-env")
             f("boot-command=init-program go")
+            if let screen = classicMacScreenSize {
+                f("-g")
+                f("\(screen.width)x\(screen.height)x32")
+            }
         }
         f("-m")
         system.memorySize
