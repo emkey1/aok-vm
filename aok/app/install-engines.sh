@@ -10,7 +10,7 @@
 #
 # PowerPC (ppc, ppc64) is this tree's TCTI too, since build 7: no gadgets yet, but
 # tctiSH's threaded interpreter in place of the QEMU 10 UTM ships (the race: aok/bench-pm). Their firmware
-# (OpenBIOS, ppc-ndrvloader) stays UTM's. The 68k Mac's engine (m68k) left the app in build 16 (71 MB).
+# (OpenBIOS, ppc-ndrvloader) stays UTM's; the Mac VGA driver (qemu_vga.ndrv) is aok/ndrv's. The 68k Mac's engine (m68k) left the app in build 16 (71 MB).
 #
 # x86 is one engine for both PCs. The x86-64 QEMU runs 32-bit guests too, and it is the one with the
 # gadgets (their operands are offsets into a CPU state whose registers are 64 bits wide, which the i386
@@ -32,8 +32,9 @@ mkdir -p "$STOCK"
 for a in $ARCHS; do
     [ -d "$STOCK/qemu-$a-softmmu.framework" ] || cp -a "$PREFIX/Frameworks/qemu-$a-softmmu.framework" "$STOCK/"
 done
-for f in $FILES; do [ -f "$STOCK/$f" ] || cp -p "$PREFIX/share/qemu/$f" "$STOCK/"; done
+for f in $FILES qemu_vga.ndrv; do [ -f "$STOCK/$f" ] || cp -p "$PREFIX/share/qemu/$f" "$STOCK/"; done
 if [ "$1" = stock ]; then
+    cp -p "$STOCK/qemu_vga.ndrv" "$PREFIX/share/qemu/"
     for a in $ARCHS; do
         rsync -a --delete "$STOCK/qemu-$a-softmmu.framework/" "$PREFIX/Frameworks/qemu-$a-softmmu.framework/"
     done
@@ -45,6 +46,8 @@ for a in $ARCHS; do
     "$E/UTM/scripts/fixup.sh" -p "$PLAT" -s "$PREFIX" -m 15.0 "$OUT/lib/libqemu-$a-softmmu.dylib"
 done
 for f in $FILES; do cp -p "$OUT/share/qemu/$f" "$PREFIX/share/qemu/"; done
+# the Power Mac's VGA driver with the iPad's screen modes (aok/ndrv), in place of QEMU's
+cp -p "$(dirname "$0")/../ndrv/qemu_vga.ndrv" "$PREFIX/share/qemu/"
 for a in $ARCHS; do
     FW=$PREFIX/Frameworks/qemu-$a-softmmu.framework
     [ "$a" = riscv64 ] && otool -L "$FW/qemu-$a-softmmu" | tail -n +2 | awk '{print "  " $1}'
