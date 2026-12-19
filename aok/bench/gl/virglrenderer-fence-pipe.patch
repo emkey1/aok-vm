@@ -1,0 +1,136 @@
+From 191dcabc11c39f4bb709a8ad7e183e54e169b2da Mon Sep 17 00:00:00 2001
+From: Mike Miller <emkey1@oneopa.com>
+Date: Sat, 19 Dec 2026 09:43:06 +0000
+Subject: [PATCH] vrend: a fence thread on Darwin too, signalling through a
+ pipe
+
+vrend's sync thread, which retires a fence as soon as the GPU has finished
+it, was enabled only where sys/eventfd.h exists.  On Darwin (UTM on iOS and
+macOS) every fence therefore waited for the client's next
+virgl_renderer_poll(): QEMU polls on a timer, and a guest that waits on its
+fences (glFinish, a page flip) ran at the timer's rate whatever it drew.
+
+create_fence_pipe() already gives the proxy an eventfd or, elsewhere, a
+nonblocking pipe; vrend now keeps both ends of the same channel and the
+flags are passed through wherever it exists.
+
+AOK VM on an M4 iPad, Devuan ARM64 guest, glmark2-es2-drm off screen with
+QEMU polling every 1 ms: score 216 -> 596, light scenes 240 -> 780 fps,
+median SUBMIT_3D fence 2.49 -> 0.89 ms.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/virglrenderer.c        | 10 +++++-----
+ src/vrend/vrend_renderer.c | 21 +++++++++++++++++----
+ 2 files changed, 22 insertions(+), 9 deletions(-)
+
+diff --git a/src/virglrenderer.c b/src/virglrenderer.c
+index 09c204c3..83127e21 100644
+--- a/src/virglrenderer.c
++++ b/src/virglrenderer.c
+@@ -839,7 +839,7 @@ int virgl_renderer_init(void *cookie, int flags, struct virgl_renderer_callbacks
+     * The proxy path only needs a fence signalling channel, which
+     * create_fence_pipe() provides on non-Linux too (a pipe instead of an
+     * eventfd); strip the flag only where neither exists.  vrend's stricter
+-    * eventfd requirement is handled at its init below. */
++    * fence channel is the same one (see below). */
+    if ((!has_eventfd() && !has_fence_pipe()) || getenv("VIRGL_DISABLE_MT"))
+       flags &= ~VIRGL_RENDERER_THREAD_SYNC;
+ 
+@@ -943,10 +943,10 @@ int virgl_renderer_init(void *cookie, int flags, struct virgl_renderer_callbacks
+          goto fail;
+       }
+ 
+-      /* vrend's sync thread requires a real eventfd (it creates one
+-       * internally); without one, keep vrend on the poll path -- the pipe
+-       * fallback above is scoped to the proxy. */
+-      if (has_eventfd()) {
++      /* vrend's sync thread signals through create_fence_pipe(): an eventfd,
++       * or elsewhere (Darwin) a nonblocking pipe.  Without it every fence
++       * waits for the client's next virgl_renderer_poll(). */
++      if (has_eventfd() || has_fence_pipe()) {
+          if (flags & VIRGL_RENDERER_THREAD_SYNC)
+             renderer_flags |= VREND_USE_THREAD_SYNC;
+          if (flags & VIRGL_RENDERER_ASYNC_FENCE_CB)
+diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
+index e6ae0074..ca2dc137 100644
+--- a/src/vrend/vrend_renderer.c
++++ b/src/vrend/vrend_renderer.c
+@@ -374,7 +374,9 @@ struct global_renderer_state {
+    cnd_t poll_cond;
+ 
+    float tess_factors[6];
++   /* the fence channel: read end, and write end (the same eventfd, or a pipe) */
+    int eventfd;
++   int eventfd_write;
+ 
+    uint32_t max_draw_buffers;
+    uint32_t max_texture_buffer_size;
+@@ -7461,7 +7463,7 @@ static void wait_sync(struct vrend_fence *fence)
+    mtx_unlock(&vrend_state.fence_mutex);
+ 
+    if (!vrend_state.use_async_fence_cb) {
+-      if (write_eventfd(vrend_state.eventfd, 1))
++      if (write_eventfd(vrend_state.eventfd_write, 1))
+          perror("failed to write to eventfd\n");
+       return;
+    }
+@@ -7474,7 +7476,7 @@ static void wait_sync(struct vrend_fence *fence)
+     * the current fence. */
+    if (signal_poll) {
+       mtx_lock(&vrend_state.poll_mutex);
+-      if (write_eventfd(vrend_state.eventfd, 1))
++      if (write_eventfd(vrend_state.eventfd_write, 1))
+          perror("failed to write to eventfd\n");
+ 
+       struct timespec ts;
+@@ -7553,8 +7555,12 @@ static void vrend_renderer_use_threaded_sync(void)
+    }
+ 
+    if (vrend_state.eventfd == -1) {
+-      vrend_state.eventfd = create_eventfd(0);
+-      if (vrend_state.eventfd == -1) {
++      /* An eventfd, or where there is none (Darwin) a nonblocking pipe: without
++       * a channel the sync thread would not start, and every fence would wait
++       * for the next vrend_renderer_poll(). */
++      if (create_fence_pipe(&vrend_state.eventfd, &vrend_state.eventfd_write)) {
++         vrend_state.eventfd = -1;
++         vrend_state.eventfd_write = -1;
+          virgl_error("Failed to create eventfd\n");
+          vrend_clicbs->destroy_gl_context_surfaceless(vrend_state.sync_context);
+          return;
+@@ -7571,8 +7577,11 @@ static void vrend_renderer_use_threaded_sync(void)
+ 
+    vrend_state.sync_thread = u_thread_create(thread_sync, NULL);
+    if (!vrend_state.sync_thread) {
++      if (vrend_state.eventfd_write != vrend_state.eventfd)
++         close(vrend_state.eventfd_write);
+       close(vrend_state.eventfd);
+       vrend_state.eventfd = -1;
++      vrend_state.eventfd_write = -1;
+       vrend_clicbs->destroy_gl_context_surfaceless(vrend_state.sync_context);
+       cnd_destroy(&vrend_state.fence_cond);
+       mtx_destroy(&vrend_state.fence_mutex);
+@@ -7901,6 +7910,7 @@ int vrend_renderer_init(const struct vrend_if_cbs *cbs, uint32_t flags)
+    }
+ 
+    vrend_state.eventfd = -1;
++   vrend_state.eventfd_write = -1;
+    if (flags & VREND_USE_THREAD_SYNC) {
+       if (flags & VREND_USE_ASYNC_FENCE_CB)
+          vrend_state.use_async_fence_cb = true;
+@@ -7952,8 +7962,11 @@ vrend_renderer_fini(void)
+    vrend_state.finishing = true;
+ 
+    if (vrend_state.eventfd != -1) {
++      if (vrend_state.eventfd_write != vrend_state.eventfd)
++         close(vrend_state.eventfd_write);
+       close(vrend_state.eventfd);
+       vrend_state.eventfd = -1;
++      vrend_state.eventfd_write = -1;
+    }
+ 
+    vrend_free_fences();
+-- 
+2.54.0 (Apple Git-157)
+

@@ -22,10 +22,11 @@ The guest gets virgl, OpenGL ES 3.0 (Mesa 25.0.7). With the engine before ab5f9d
 at 65-79 frames a second whatever it drew (13-15 ms a frame) with the guest mostly idle. The fence trace
 (`TRACE="virtio_gpu_fence_ctrl virtio_gpu_fence_resp"`) showed why: a SUBMIT_3D's fence retired in 1.1-1.7 ms
 while the guest kept submitting (each command's handling polls the renderer) and in 10.6-13 ms whenever the
-guest stopped to wait. virglrenderer's sync thread, which reports fences as the GPU retires them, starts only
-when it can make an eventfd (vrend_renderer_use_threaded_sync; create_eventfd is -1 without sys/eventfd.h),
-even with VIRGL_RENDERER_ASYNC_FENCE_CB, which does not need one. On Darwin it never starts, so QEMU's 10 ms
-fence_poll timer retired them. ab5f9df6b9 polls every 1 ms on hosts without eventfd.
+guest stopped to wait. virglrenderer's sync thread, which reports fences as the GPU retires them, never
+starts on Darwin: UTM's fork (virgl_renderer_init) drops VIRGL_RENDERER_THREAD_SYNC and ASYNC_FENCE_CB for
+vrend unless sys/eventfd.h exists, silently, so QEMU's 10 ms fence_poll timer retired them. ab5f9df6b9 polls
+every 1 ms on hosts without eventfd. (The first reading here blamed create_eventfd in
+vrend_renderer_use_threaded_sync; that is never reached: no "Failed to create eventfd" in the log.)
 
 | glmark2 (M4) | 10 ms poll | 1 ms poll (ab5f9df6b9) | 250 us poll (tried, not kept) |
 |---|---|---|---|
@@ -37,9 +38,29 @@ fence_poll timer retired them. ab5f9df6b9 polls every 1 ms on hosts without even
 | fence latency p50 / p90 | 1.64 / 11.29 ms | 2.49 / 3.89 ms | |
 
 With the 1 ms poll a light frame is a steady 4.0-4.1 ms: its fence retires 2.65 ms after the submit, and the
-guest takes ~1.2 ms to the next one. A 250 us poll did not shorten it, so the 2.65 ms is the host's: ANGLE
-committing the work to Metal and reporting its fence done. Faster still needs the sync thread
-(virglrenderer: an eventfd only when the async fence callback is not in use, or a pipe), which waits on the
-fence itself instead of being polled, or a look at how ANGLE's Metal backend signals a fence; both are
-dependency rebuilds. For scale, AOK-Workstation's zink on venus scores 1016-1299 on the M4 (its full default
-suite, roadmap.md), against virgl's 491 here (this subset).
+guest takes ~1.2 ms to the next one. A 250 us poll did not shorten it.
+
+## The fence thread on Darwin (virglrenderer-fence-pipe.patch)
+
+`virglrenderer-fence-pipe.patch` (UTM's fork at 5d26f605, the commit patches/sources names; m6
+~/aok-vm-bench/virgl/src, branch aok-fence-pipe 191dcabc) gives vrend's sync thread the channel the proxy
+already uses, create_fence_pipe(): an eventfd, or a nonblocking pipe elsewhere, and passes the two flags
+through wherever it exists. QEMU does not read the channel; with ASYNC_FENCE_CB the thread hands each fence to
+QEMU's callback (a bottom half) itself. `virgl-build.sh` builds it on m6 against the engines' sysroot as
+build_dependencies.sh does (PyYAML in a venv there) and makes the framework with the shipped one's install
+names; its exported symbols are the same. On the M4 in place of the app's framework, engine ab5f9df6b9:
+
+| glmark2 (M4) | 1 ms poll | fence thread |
+|---|---|---|
+| on screen, score | 494 | 680 |
+| off screen, score | 216 | 596 |
+| build / texture / shading / bump | 251 / 250 / 247 / 248 fps | 812 / 788 / 765 / 773 |
+| effect2d / pulsar / jellyfish | 317 / 237 / 236 | 658 / 737 / 631 |
+| refract / terrain | 91 / 80 | 134 / 81 |
+| fence latency p50 / p90 / p99 | 2.49 / 3.89 / 12.68 ms | 0.89 / 1.29 / 10.73 ms |
+
+(Before it, the rebuilt framework with only the pipe in vrend scored 216: the gate above held.) A light frame is
+now ~1.25 ms. No warning, fence timeout or GL error in the log. terrain (~12.5 ms a frame) did not move: it
+is the GPU's. For scale, AOK-Workstation's zink on venus scores 1016-1299 on the M4 (its full default suite,
+roadmap.md), against virgl's 680 here (this subset). To ship it: the patch on emkey1/virglrenderer and
+VIRGLRENDERER_COMMIT pointed there, so the sysroot is built with it.
