@@ -410,8 +410,25 @@ static CGRect CGRectClipToBounds(CGRect rect1, CGRect rect2) {
     return translation;
 }
 
-// AOK VM: Mac OS X on mac99 dozes with its USB ports suspended and does not notice a mouse wakeup, but a key wakes
-// it. The display sleeps only after minutes without input, so a click after a quiet minute sends a Shift first.
+// AOK VM: Mac OS X on mac99 dozes with its USB ports suspended, and a click does not wake it. The display sleeps
+// only after minutes without input, so a click after a quiet minute first sends a Shift and moves the tablet. In
+// its full doze Leopard answers the remote wakeup of the tablet's port alone: the keyboard's and the mouse's ports
+// are suspended with its root hub's, and a wakeup there is ignored (the key works only on a doze that left the
+// keyboard's port running). In relative mode the tablet is not the pointer, so it is taken for the move and given
+// back.
+- (void)nudgeGuestTabletThenRestore:(BOOL)restore tries:(int)tries {
+    if (self.vmInput.serverModeCursor) {
+        if (tries > 0) {
+            [self onDelay:0.2f action:^{ [self nudgeGuestTabletThenRestore:restore tries:tries - 1]; }];
+        }
+        return;
+    }
+    [self moveMouseAbsolute:CGPointMake(CGRectGetMidX(self.mtkView.bounds), CGRectGetMidY(self.mtkView.bounds))];
+    if (restore) {
+        [self onDelay:0.2f action:^{ [self switchMouseType:VMMouseTypeRelative]; }];
+    }
+}
+
 - (void)wakeGuestBeforeButtonPress {
     NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
     NSTimeInterval quiet = now - self.lastButtonPressTime;
@@ -419,11 +436,18 @@ static CGRect CGRectClipToBounds(CGRect rect1, CGRect rect2) {
     if (!self.wakesGuestWithKey || quiet < 60) {
         return;
     }
-    UTMLog(@"debug: Shift before a click after a quiet minute, to wake a dozing Mac guest");
+    UTMLog(@"debug: Shift and a tablet move before a click after a quiet minute, to wake a dozing Mac guest");
     [self.vmInput sendKey:kCSInputKeyPress code:0x2A];
     [self onDelay:0.1f action:^{ // held as a typed key is: the wake was seen with QEMU's send-key, which holds 100 ms
         [self.vmInput sendKey:kCSInputKeyRelease code:0x2A];
     }];
+    if (!self.delegate.qemuInputLegacy) {
+        BOOL relative = self.vmInput.serverModeCursor;
+        if (relative) {
+            [self switchMouseType:VMMouseTypeAbsolute];
+        }
+        [self onDelay:0.15f action:^{ [self nudgeGuestTabletThenRestore:relative tries:10]; }];
+    }
 }
 
 - (void)mouseClick:(CSInputButton)button location:(CGPoint)location {
