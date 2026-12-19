@@ -62,5 +62,5 @@ names; its exported symbols are the same. On the M4 in place of the app's framew
 (Before it, the rebuilt framework with only the pipe in vrend scored 216: the gate above held.) A light frame is
 now ~1.25 ms. No warning, fence timeout or GL error in the log. terrain (~12.5 ms a frame) did not move: it
 is the GPU's. For scale, AOK-Workstation's zink on venus scores 1016-1299 on the M4 (its full default suite,
-roadmap.md), against virgl's 680 here (this subset). To ship it: the patch on emkey1/virglrenderer and
-VIRGLRENDERER_COMMIT pointed there, so the sysroot is built with it.
+roadmap.md), against virgl's 680 here (this subset). The patch is emkey1/virglrenderer aok-fence-pipe
+191dcabc; to ship it, VIRGLRENDERER_REPO and VIRGLRENDERER_COMMIT point there, so the sysroot is built with it.
