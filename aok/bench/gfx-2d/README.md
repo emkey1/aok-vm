@@ -138,3 +138,28 @@ through QEMU's socket, and 62.1, 62.2 refreshes a second while the counter runs,
 Where the rest goes (profile at 120 frames a second): the guest's own copying (the vCPU thread 25-30%
 of a core, TCG), QEMU's TRANSFER_TO_HOST_2D copy into the pixman surface (`iov_to_buf`), the diff's two
 pixman copies (surface to mirror, mirror to bitmap), the socket, and CocoaSpice's copy into its canvas.
+
+## A shared IOSurface in place of bitmaps (engine 3d6f4b5af4)
+
+A 2D display on a unix socket is now the client's GL scanout: an IOSurface of the display's size, named
+to CocoaSpice by its ID, as a GL machine's is. At each refresh QEMU compares the dirty rows with the
+IOSurface 32 pixels at a time, copies only what changed, once, and sends a draw of that rectangle. The
+client copies it on the GPU and answers. Gone: the mirror and bitmap copies, the bitmap through the
+socket, and the client's copy into its canvas. `AOK_SPICE_2D_SOCKET=1` keeps the bitmap path, for A/B.
+
+Whole-screen pictures at 120 a second (`RATE=120 JOB=runfull.sh`), iPad simulator on m6, three rounds:
+
+| | shared IOSurface | bitmaps (`AOK_SPICE_2D_SOCKET=1`) |
+|---|---|---|
+| QEMU main loop | 6.1, 8.7, 7.1% of a core | 11.2, 11.6, 12.1% |
+| SPICE worker | under 1% | 5.0, 5.6, 5.7% |
+| client's SPICE loop | under 1% | 7.5, 8.3, 8.2% |
+| refreshes | 60.0, 60.0, 60.0/s | 53.5, 57.8, 58.0/s |
+| pictures on screen | 59.7, 57.8, 59.9/s | 57.7, 57.5, 57.7/s |
+| app CPU (noisy: the vCPU thread varies) | 49, 60, 55% | 57, 62, 64% |
+
+The counter test gave 58.4 pictures a second. KolibriOS (x86, VGA) and Alpine (ARM64) draw as before
+(`vmshot.sh`), and so does KolibriOS with the conversion branch forced, which a surface in a format
+other than 32-bit takes. On the M4 (device engines from m6 in build 17, `m4trace.sh`): the counter draws,
+62.2 and 62.1 refreshes a second, as with bitmaps (62.1). In this path the trace's notify field counts
+dirty marks, not pictures.
