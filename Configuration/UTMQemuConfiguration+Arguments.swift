@@ -376,6 +376,20 @@ import Virtualization // for getting network interfaces
         [.ppc, .ppc64].contains(system.architecture) && system.target.rawValue == QEMUTarget_ppc.mac99.rawValue
     }
 
+    /// AOK VM: a Power Mac with no ADB (via=pmu, the default here) gets a USB keyboard and mouse from its board
+    /// (hw/ppc/mac_newworld.c), so a second pair would only take QEMU's hub with it, and keys go to the last
+    /// keyboard made: the one behind the hub. When that keyboard woke its hub port by itself in Mac OS X 10.5's
+    /// doze, Leopard never read it again, and a key on the iPad left the screen black (2026-12-19, traced).
+    /// The board's own pair, on the controller's ports, is read again after the doze.
+    private var isMacNewWorldWithUsbInput: Bool {
+        guard isClassicMacNewWorld else {
+            return false
+        }
+        let via = (qemu.machinePropertyOverride ?? "").split(separator: ",")
+            .first(where: { $0.hasPrefix("via=") })?.dropFirst(4) ?? "pmu"
+        return via == "pmu"
+    }
+
     @QEMUArgumentBuilder private var serialArguments: [QEMUArgument] {
         for i in serials.indices {
             f("-chardev")
@@ -1042,7 +1056,7 @@ import Virtualization // for getting network interfaces
             f("-device")
             f("usb-tablet,bus=usb-bus.0")
         }
-        if !qemu.hasPS2Controller {
+        if !qemu.hasPS2Controller && !isMacNewWorldWithUsbInput {
             f("-device")
             f("usb-mouse,bus=usb-bus.0")
             f("-device")
