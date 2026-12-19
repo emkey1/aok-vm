@@ -139,7 +139,7 @@ Where the rest goes (profile at 120 frames a second): the guest's own copying (t
 of a core, TCG), QEMU's TRANSFER_TO_HOST_2D copy into the pixman surface (`iov_to_buf`), the diff's two
 pixman copies (surface to mirror, mirror to bitmap), the socket, and CocoaSpice's copy into its canvas.
 
-## A shared IOSurface in place of bitmaps (engine 3d6f4b5af4)
+## A shared IOSurface in place of bitmaps (engine f74f83a3aa)
 
 A 2D display on a unix socket is now the client's GL scanout: an IOSurface of the display's size, named
 to CocoaSpice by its ID, as a GL machine's is. At each refresh QEMU compares the dirty rows with the
