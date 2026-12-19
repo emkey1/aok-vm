@@ -163,3 +163,28 @@ The counter test gave 58.4 pictures a second. KolibriOS (x86, VGA) and Alpine (A
 other than 32-bit takes. On the M4 (device engines from m6 in build 17, `m4trace.sh`): the counter draws,
 62.2 and 62.1 refreshes a second, as with bitmaps (62.1). In this path the trace's notify field counts
 dirty marks, not pictures.
+
+## A PowerPC Mac's screen, and partial-width transfers (engine 48138840b5, 780a64a23e)
+
+std VGA on a big-endian guest shares its VRAM with the console as `b8g8r8x8`, and the IOSurface path
+gave every format but `x8r8g8b8` to pixman, which composited the whole dirty rectangle each refresh with
+no fast path for that conversion. 48138840b5 swaps it 32 pixels at a time and writes only the blocks that
+changed. `ppcvga.sh` (`ENGINES="riscv64 ppc" gfx-install.sh` first): a diskless mac99 with std VGA at
+1024x768x32 whose OpenBIOS, from nvramrc and `boot-command` (no quotes: UTM's argument splitting breaks
+them), fills the screen with a new grey in a loop; `BOXES=1` draws a red, a green and a blue box instead,
+which came out in their colours, with OpenBIOS's text. iPad simulator on m6, 10 s samples of ~7000:
+
+| | swapped (48138840b5) | pixman (f74f83a3aa) |
+|---|---|---|
+| samples in display_refresh | 1, 1, 1 | 2767, 3466 (39%, 48% of a core) |
+| refreshes | 60.5, 60.3, 55.0/s | 28.4, 31.9/s |
+| app CPU (the guest's CPU thread is ~100% of it) | 98, 97, 89% | 127, 142% |
+
+Mac OS X and Mac OS 9 in millions of colours draw this way; thousands of colours (15-bit big-endian)
+has no pixman format, so std VGA converts it into a 32-bit surface itself and the fast path takes that.
+
+780a64a23e: a virtio-gpu TRANSFER_TO_HOST_2D narrower than its resource copied row by row with
+`iov_to_buf()`, which searched the backing's pieces from the first for each row. A model of the loop on
+the Mac (a 1280x1024 resource, a 640x1024 transfer): 0.65 ms with 4 KB pieces against 0.10 ms when the
+place carries from row to row; 0.18 against 0.08 with 16 KB pieces. A full-width transfer was one call
+already. The counter test: 59.5 changes a second, as before.
