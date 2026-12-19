@@ -164,6 +164,8 @@ struct VMDisplayHostedView: UIViewControllerRepresentable {
             let mvc = VMDisplayMetalViewController(display: display, input: session.primaryInput)
             mvc.delegate = context.coordinator
             mvc.setDisplayScaling(state.displayScale, origin: state.displayOrigin)
+            // AOK VM: Mac OS X wakes from its doze on a key, not the mouse (VMDisplayMetalViewController+Touch.m)
+            mvc.wakesGuestWithKey = (vm.config as? UTMQemuConfiguration)?.system.target.rawValue == QEMUTarget_ppc.mac99.rawValue
             vc = mvc
         case .serial(let serial, let id):
             let style = vm.config.serials[id].terminal

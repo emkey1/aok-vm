@@ -37,6 +37,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) CGPoint lastLongPressOrigin;
 @property (nonatomic) CGPoint lastTapLocation;
 @property (nonatomic) NSTimeInterval lastTapTime;
+@property (nonatomic) NSTimeInterval lastButtonPressTime; // AOK VM: for wakesGuestWithKey
 @property (nonatomic) BOOL isTouchScrolling;
 @property (nonatomic) BOOL touchChangedMouseType;  // the touch that is down asked for the other kind of pointer,
 @property (nonatomic) BOOL touchWantsServerCursor; // this kind: the relative one

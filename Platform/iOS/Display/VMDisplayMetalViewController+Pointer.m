@@ -78,6 +78,9 @@
             return;
         }
         self.mouseLeftDown = pressed;
+        if (pressed) {
+            [self wakeGuestBeforeButtonPress];
+        }
         [self.vmInput sendMouseButton:kCSInputButtonLeft mask:self.mouseButtonDown pressed:pressed];
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {

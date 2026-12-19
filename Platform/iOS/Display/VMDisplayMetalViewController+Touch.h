@@ -53,6 +53,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (CGPoint)moveMouseRelative:(CGPoint)translation;
 - (CGPoint)moveMouseScroll:(CGPoint)translation;
 - (void)scrollWithInertia:(UIPanGestureRecognizer *)sender;
+- (void)wakeGuestBeforeButtonPress;
 - (void)mouseClick:(CSInputButton)button location:(CGPoint)location;
 
 @end

@@ -410,10 +410,27 @@ static CGRect CGRectClipToBounds(CGRect rect1, CGRect rect2) {
     return translation;
 }
 
+// AOK VM: Mac OS X on mac99 dozes with its USB ports suspended and does not notice a mouse wakeup, but a key wakes
+// it. The display sleeps only after minutes without input, so a click after a quiet minute sends a Shift first.
+- (void)wakeGuestBeforeButtonPress {
+    NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
+    NSTimeInterval quiet = now - self.lastButtonPressTime;
+    self.lastButtonPressTime = now;
+    if (!self.wakesGuestWithKey || quiet < 60) {
+        return;
+    }
+    UTMLog(@"debug: Shift before a click after a quiet minute, to wake a dozing Mac guest");
+    [self.vmInput sendKey:kCSInputKeyPress code:0x2A];
+    [self onDelay:0.1f action:^{ // held as a typed key is: the wake was seen with QEMU's send-key, which holds 100 ms
+        [self.vmInput sendKey:kCSInputKeyRelease code:0x2A];
+    }];
+}
+
 - (void)mouseClick:(CSInputButton)button location:(CGPoint)location {
     if (!self.serverModeCursor) {
         self.cursor.center = location;
     }
+    [self wakeGuestBeforeButtonPress];
     [self.vmInput sendMouseButton:button mask:kCSInputButtonNone pressed:YES];
     [self onDelay:0.05f action:^{
         self.mouseLeftDown = NO;
@@ -450,6 +467,7 @@ static CGRect CGRectClipToBounds(CGRect rect1, CGRect rect2) {
         if (middle) {
             self.mouseMiddleDown = YES;
         }
+        [self wakeGuestBeforeButtonPress];
         [self.vmInput sendMouseButton:button mask:self.mouseButtonDown pressed:YES];
     } else if (state == UIGestureRecognizerStateEnded || state == UIGestureRecognizerStateCancelled) {
         self.mouseLeftDown = NO;

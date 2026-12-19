@@ -42,6 +42,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong) NSMutableArray<UIKeyCommand *> *mutableKeyCommands;
 
 @property (nonatomic) BOOL isDynamicResolutionSupported;
+/// AOK VM: a Mac guest (mac99) whose display may be asleep: a click after a quiet minute is preceded by a Shift
+/// press, because Mac OS X wakes from its doze on a key but not on the mouse.
+@property (nonatomic) BOOL wakesGuestWithKey;
 
 - (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil bundle:(nullable NSBundle *)nibBundleOrNil NS_UNAVAILABLE;
