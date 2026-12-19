@@ -1055,6 +1055,13 @@ import Virtualization // for getting network interfaces
         if !isClassicMacNewWorld {
             f("-device")
             f("usb-tablet,bus=usb-bus.0")
+        } else {
+            // AOK VM: Mac OS X has no driver for the virtio tablet Mac OS 9 follows (otherInputsArguments), so
+            // a pointer that positions the cursor reached it not at all. It follows a USB tablet, but takes 15%
+            // off each axis and stretches the rest (abs-inset). Mac OS 9 polls the USB tablet as well; the engine
+            // leaves the pointer with the virtio tablet once its driver opens it.
+            f("-device")
+            f("usb-tablet,bus=usb-bus.0,abs-inset=15")
         }
         if !qemu.hasPS2Controller && !isMacNewWorldWithUsbInput {
             f("-device")
