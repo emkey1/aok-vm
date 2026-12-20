@@ -1,0 +1,124 @@
+# VirtioGPU: a virtio-gpu display driver for Mac OS X 10.4/10.5 on PowerPC (2026-12-20)
+
+Stages 0–2 of `../docs/macosx-virtio-gpu.md`: an `IOFramebuffer` kext for QEMU's
+`virtio-gpu-pci` on the mac99 machine. It gives Mac OS X a display of any size that
+follows the host window (or the iPad turning), and a hardware cursor. The user chose two
+display devices: std VGA stays for Open Firmware, the boot picture and the NDRV console;
+this driver adds the virtio-gpu display beside it.
+
+`VirtioGPU/` is the kext. `tools/dispctl.c` is a guest-side test tool: it lists displays
+and modes, switches modes, makes a display the main one, moves the pointer, times
+full-screen redraws and sets the driver's properties. `test/` holds the scripts that run
+the test machine on m6.
+
+## How it works
+
+- **Transport** (`VirtioPCI.cpp`): virtio 1.0 over PCI. The vendor capabilities are found
+  in config space, and BAR4 (64-bit, put at 0x82020000 by OpenBIOS) is mapped with
+  `mapDeviceMemoryWithRegister`. It negotiates `VIRTIO_F_VERSION_1` and
+  `VIRTIO_GPU_F_EDID`, and sets up split virtqueues: controlq with 64 entries and cursorq with 16. Every
+  device-visible field is little-endian, written with `OSWriteLittleInt*` (stwbrx and
+  sthbrx on PowerPC). The structs are packed and their sizes checked at compile time.
+  Used-ring interrupts are off (`VRING_AVAIL_F_NO_INTERRUPT`) and completions are polled.
+  The INTx line is taken by a filter interrupt source, only for configuration changes.
+- **Framebuffer** (`VirtioGPU.cpp`): one wired, physically contiguous buffer in guest
+  RAM, square (2048×2048 by default, or larger when the host display is), is the backing
+  of a 2D resource in `X8R8G8B8` format. That is bytes x,R,G,B: Mac OS X's own order, so
+  nothing is swizzled. A mode is a `SET_SCANOUT` of a rectangle of it, with a fixed row
+  stride. A 60 Hz timer on the driver's own work loop sends `TRANSFER_TO_HOST_2D` and
+  `RESOURCE_FLUSH` in one kick, and calls IOGraphics' VBL handler.
+- **Modes**: by default only the host's size, read with `GET_DISPLAY_INFO`. When QEMU
+  reports a display change, the driver gives the new size a new mode ID and drops the
+  cached `IOFBConfig`, as IONDRVFramebuffer does. It then raises IOGraphics'
+  connect-change interrupt, and the WindowServer rebuilds its mode list and switches.
+  The fixed list (`VirtioGPUFixedModes`=1) is off by default. When the WindowServer
+  re-probes a display it goes back to the resolution it remembers for it, whenever that
+  size is still offered, so with the list on the desktop stops following the host.
+- **EDID** comes from `GET_EDID` and goes to IODisplay through `hasDDCConnect`/`getDDCBlock`.
+  The display then shows up as QEMU's monitor (vendor 0x4914, product 0x1234).
+- **Cursor**: IOGraphics calls `setCursorImage`/`setCursorState` under its cursor spin
+  lock. The driver converts the image into a staging buffer (`convertCursorImage`, 32-bit
+  ARGB) and wakes its work loop. The work loop copies the image byte-swapped into a
+  64×64 `B8G8R8A8` resource (the byte order QEMU's cursor wants), sends
+  `TRANSFER_TO_HOST_2D` and then `UPDATE_CURSOR`, and sends `MOVE_CURSOR` for moves (resource 0
+  hides the cursor).
+
+Properties in the personality (Info.plist): `VirtioGPURefreshHz` (60), `VirtioGPUHardwareCursor`
+(1), `VirtioGPUEDID` (1), `VirtioGPUFixedModes` (0), `VirtioGPUTestPattern` (0),
+`VirtioGPUBufferSide` (0 = automatic). `VirtioGPURefreshHz` can also be changed while
+running: `sudo dispctl set VirtioGPURefreshHz 30`.
+
+## Building and installing
+
+It is built inside the guest with Xcode 2.5 (gcc 4.0, 10.4u SDK). The flags are those of
+Xcode 2.5's IOKit Driver template, put in a Makefile:
+
+    cd VirtioGPU && make            # build/VirtioGPU.kext
+    sudo cp -R build/VirtioGPU.kext /System/Library/Extensions/
+    sudo chown -R root:wheel /System/Library/Extensions/VirtioGPU.kext
+    sudo touch /System/Library/Extensions   # then restart
+
+The machine needs `-device virtio-gpu-pci` beside `-device VGA,edid=on`. Without the
+kext, Mac OS X ignores the device. Safe boot (`-x`) skips the kext.
+
+## The test machine (m6, `~/osx-vgpu`)
+
+- `tiger-build.qcow2`: an overlay on `aok-vm-bench/macosx/work/tiger-final5.qcow2`
+  (Tiger 10.4.11 with tigersrc's sshd), with Xcode 2.5 installed (`installer -pkg
+  .../Packages/XcodeTools.mpkg`, from the user's xcode25_8m2558_developerdvd.dmg converted
+  to a CD image). `tiger-build.xcode25.qcow2` is the same overlay before the kext was
+  installed.
+- `tvm.sh TAG`: starts it on the gfx engine (build-doze) with 2 CPUs and 1.5 GB, ssh on
+  127.0.0.1:2290, and QMP at `TAG.qmp`. `gs.sh CMD` runs a command in the guest.
+  `gbuild.sh`/`ginstall.sh` build from `src/` and install in the guest, then shut it down.
+  `gboot.sh TAG` boots and waits for the driver. `shot.sh TAG NAME vgpu` takes a picture
+  of the virtio console. `perf.sh TAG N` measures QEMU's CPU while the guest is idle and
+  during a full-screen fill. `rot.sh TAG WxH...` resizes through VNC.
+- Resizes: `vnc-build.sh` builds the same engine source with VNC
+  (`~/osx-vgpu/build-vnc`), and `vncresize.py` sends RFB SetDesktopSize. QEMU passes that
+  to the device as a UI size change, which is what the app's window or the iPad's
+  rotation does. Use `GPUFIRST=1 ENGINE=.../build-vnc/qemu-system-ppc tvm.sh TAG -vnc
+  127.0.0.1:17`: `-vnc display=` cannot name a device, because it is parsed before
+  devices exist.
+
+## What was checked (Tiger 10.4.11, m6, gfx engine)
+
+- **G0.2**: the kext maps BAR4, reads the features (`0x101:30000002`: VERSION_1, EDID,
+  no virgl on plain `virtio-gpu-pci`), sets up both queues, and `GET_DISPLAY_INFO` returns
+  the host's 1280×800.
+- **G1**: Mac OS X's own desktop on the virtio scanout, with correct colours
+  (pictures from QMP screendump of the `vgpu` console).
+- **G2.1**:
+  - The WindowServer runs on it as a second display, and as the main one: menu bar,
+    Dock and Finder at 1024×768 (`dispctl main 1`, kept across restarts).
+  - Mode switches work.
+  - The hardware cursor works. QEMU's `virtio_gpu_update_cursor` trace shows the moves
+    on the virtio display, and the cursor hides when the pointer leaves it. The cursor
+    image dumped from guest memory is Apple's arrow with correct alpha.
+  - Resizes from the host are followed: 1280×800 → 1536×2048 (portrait) → 2048×1536 →
+    1366×1024 (rounded down to 1360 wide: rows are kept a multiple of 32 bytes) →
+    1280×800, with the main display kept on the virtio screen.
+- **Cost** at 1024×768, std VGA alone against the virtio display as main, same disk and
+  engine (one run each):
+
+  | | VGA (NDRV) | virtio-gpu, 60 Hz | virtio-gpu, 1 Hz |
+  |---|---|---|---|
+  | QEMU CPU, guest idle (`-display none`) | 4.0% | 9.8% | 4.0% |
+  | full-screen fills, guest | 173/s | 176–189/s | 175/s |
+
+  A full-screen redraw costs the same as on the VGA path (G2.1's criterion). The 60 Hz
+  copy costs about 6% of a host core more when idle, because every frame is sent
+  whether or not anything changed. It falls back to the VGA figure at 1 Hz. Sampling
+  QEMU puts most of it on the main loop (command handling and copying), not in the
+  vCPUs. Damage tracking would remove it: the stage-4 accelerator's flush hooks, or a
+  host-side compare in our QEMU's `transfer_to_host_2d` (not done).
+
+## Not done yet
+
+- **Leopard**: not yet tried. Our Leopard image is 10.5.0; the user chose 10.5.8, which
+  needs Apple's combo update. Building with Xcode 3.1.4 (10.4u and 10.5 SDKs) or loading
+  this 10.4-built kext on 10.5 is the next check.
+- **G2.2**: the app on the iPad, with the kext in the guest and `virtio-gpu-pci` added to
+  the app's mac99 machine for Mac OS X.
+- Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
+  CLUT are accepted and ignored. Only 32-bit depth is offered.

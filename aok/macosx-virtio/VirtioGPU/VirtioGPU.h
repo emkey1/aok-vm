@@ -1,0 +1,167 @@
+/*
+ * VirtioGPU.h -- an IOFramebuffer for QEMU's virtio-gpu-pci on Mac OS X 10.4/10.5 PowerPC.
+ *
+ * The framebuffer is wired, physically contiguous guest RAM, attached as the backing of a
+ * 2D virtio-gpu resource sized for the largest mode. A mode is a SET_SCANOUT of a
+ * rectangle of it, and a timer copies the visible rectangle to the host
+ * (TRANSFER_TO_HOST_2D + RESOURCE_FLUSH) at the refresh rate. The cursor is a 64x64
+ * resource on the cursor queue. Every virtio command runs on the driver's own work loop,
+ * behind its command gate; the cursor entry points, which IOGraphics calls under a spin
+ * lock, only stage their data and wake the work loop.
+ */
+#ifndef VIRTIO_GPU_H
+#define VIRTIO_GPU_H
+
+#include <IOKit/graphics/IOFramebuffer.h>
+#include <IOKit/IOWorkLoop.h>
+#include <IOKit/IOCommandGate.h>
+#include <IOKit/IOTimerEventSource.h>
+#include <IOKit/IOFilterInterruptEventSource.h>
+#include <IOKit/IOInterruptEventSource.h>
+#include "VirtioPCI.h"
+
+#define VirtioGPU org_aokvm_VirtioGPU
+
+enum { kVGPUCursorSide = 64 };
+
+class VirtioGPU : public IOFramebuffer
+{
+    OSDeclareDefaultStructors(org_aokvm_VirtioGPU)
+
+private:
+    IOPCIDevice *               fPCI;
+    VirtioPCI                   fVirtio;
+    VirtioQueue                 fCtrlQ;
+    VirtioQueue                 fCursorQ;
+    bool                        fVirtioUp;
+
+    IOWorkLoop *                fWL;
+    IOCommandGate *             fGate;
+    IOTimerEventSource *        fTimer;
+    IOInterruptEventSource *    fKick;
+    IOFilterInterruptEventSource * fIntr;
+    volatile UInt32             fISRPending;
+
+    /* controlq request/response buffer (up to two commands in flight) */
+    IOBufferMemoryDescriptor *  fCmdMem;
+    UInt8 *                     fCmdVA;
+    UInt32                      fCmdPA;
+
+    /* framebuffer */
+    IOBufferMemoryDescriptor *  fFBMem;
+    UInt8 *                     fFBVA;
+    UInt32                      fFBPA;
+    UInt32                      fFBSize;
+    UInt32                      fMaxW, fMaxH, fStride;
+    bool                        fFBResource;
+    bool                        fScanoutOn;
+    UInt32                      fRefreshMS;
+    UInt32                      fFlushes;
+
+    /* modes: see modeSize() */
+    bool                        fFixedModes;
+    IODisplayModeID             fHostMode;
+    IODisplayModeID             fCurMode;
+    IODisplayModeID             fStartupMode;
+    UInt32                      fHostW, fHostH;
+
+    /* EDID from the host (VIRTIO_GPU_F_EDID), handed to IODisplay through the DDC calls */
+    bool                        fEDIDOn;
+    UInt8                       fEDID[1024];
+    UInt32                      fEDIDLen;
+
+    /* IOGraphics interrupt clients */
+    IOFBInterruptProc           fVBLProc;
+    OSObject *                  fVBLTarget;
+    void *                      fVBLRef;
+    bool                        fVBLOn;
+    IOFBInterruptProc           fConnProc;
+    OSObject *                  fConnTarget;
+    void *                      fConnRef;
+    bool                        fConnOn;
+
+    /* hardware cursor */
+    bool                        fHWCursor;
+    IOSimpleLock *              fCurLock;
+    UInt32 *                    fCurStage;      /* converted ARGB, host order, fCurW x fCurH */
+    UInt32                      fCurW, fCurH;
+    SInt32                      fCurX, fCurY;
+    bool                        fCurVisible;
+    bool                        fCurImgPending, fCurMovePending, fCurImgLoaded;
+    IOBufferMemoryDescriptor *  fCurMem;        /* 64x64 B8G8R8A8 backing + cursorq slots */
+    UInt8 *                     fCurVA;
+    UInt32                      fCurPA;
+    UInt16                      fCurSlot;
+
+    /* work-loop side */
+    static IOReturn gatedEnable(OSObject * o, void *, void *, void *, void *);
+    static IOReturn gatedSetMode(OSObject * o, void * mode, void *, void *, void *);
+    static void     timerFired(OSObject * o, IOTimerEventSource * t);
+    static void     kickFired(OSObject * o, IOInterruptEventSource * s, int count);
+    static bool     intrFilter(OSObject * o, IOFilterInterruptEventSource * s);
+    static void     intrFired(OSObject * o, IOInterruptEventSource * s, int count);
+
+    bool     virtioStart(void);
+    void     virtioStop(void);
+    IOReturn ctrlSubmit(UInt32 n, const UInt32 * reqLen, const UInt32 * respLen, UInt32 * respType);
+    IOReturn ctrlCmd(UInt32 reqLen, UInt32 respLen, UInt32 * respType);
+    IOReturn getDisplayInfo(UInt32 * w, UInt32 * h);
+    void     fetchEDID(void);
+    IOReturn createResource(UInt32 id, UInt32 format, UInt32 w, UInt32 h);
+    IOReturn attachBacking(UInt32 id, UInt32 pa, UInt32 len);
+    IOReturn setScanout(UInt32 resource, UInt32 w, UInt32 h);
+    IOReturn transferAndFlush(UInt32 resource, UInt32 w, UInt32 h, bool flush);
+    void     cursorSubmit(UInt32 type, bool visible);
+    void     cursorWork(void);
+    void     checkDisplayChange(void);
+    bool     modeSize(IODisplayModeID mode, UInt32 * w, UInt32 * h);
+    void     drawTestPattern(UInt32 w, UInt32 h);
+
+public:
+    virtual IOService * probe(IOService * provider, SInt32 * score);
+    virtual bool start(IOService * provider);
+    virtual void stop(IOService * provider);
+    virtual void free(void);
+    virtual IOReturn setProperties(OSObject * properties);
+
+    virtual IOReturn enableController(void);
+    virtual bool isConsoleDevice(void);
+
+    virtual IODeviceMemory * getApertureRange(IOPixelAperture aperture);
+    virtual const char * getPixelFormats(void);
+    virtual IOItemCount getDisplayModeCount(void);
+    virtual IOReturn getDisplayModes(IODisplayModeID * allDisplayModes);
+    virtual IOReturn getInformationForDisplayMode(IODisplayModeID mode, IODisplayModeInformation * info);
+    virtual UInt64 getPixelFormatsForDisplayMode(IODisplayModeID mode, IOIndex depth);
+    virtual IOReturn getPixelInformation(IODisplayModeID mode, IOIndex depth,
+                                         IOPixelAperture aperture, IOPixelInformation * info);
+    virtual IOReturn getCurrentDisplayMode(IODisplayModeID * mode, IOIndex * depth);
+    virtual IOReturn setDisplayMode(IODisplayModeID mode, IOIndex depth);
+    virtual IOReturn setStartupDisplayMode(IODisplayModeID mode, IOIndex depth);
+    virtual IOReturn getStartupDisplayMode(IODisplayModeID * mode, IOIndex * depth);
+    virtual IOReturn getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation * info);
+
+    virtual IOReturn setAttribute(IOSelect attribute, UInt32 value);
+    virtual IOReturn getAttribute(IOSelect attribute, UInt32 * value);
+    virtual IOItemCount getConnectionCount(void);
+    virtual IOReturn setAttributeForConnection(IOIndex connect, IOSelect attribute, UInt32 value);
+    virtual IOReturn getAttributeForConnection(IOIndex connect, IOSelect attribute, UInt32 * value);
+
+    virtual bool hasDDCConnect(IOIndex connect);
+    virtual IOReturn getDDCBlock(IOIndex connect, UInt32 blockNumber, IOSelect blockType,
+                                 IOOptionBits options, UInt8 * data, IOByteCount * length);
+
+    virtual IOReturn setGammaTable(UInt32 channelCount, UInt32 dataCount, UInt32 dataWidth, void * data);
+    virtual IOReturn setCLUTWithEntries(IOColorEntry * colors, UInt32 index, UInt32 numEntries,
+                                        IOOptionBits options);
+
+    virtual IOReturn setCursorImage(void * cursorImage);
+    virtual IOReturn setCursorState(SInt32 x, SInt32 y, bool visible);
+
+    virtual IOReturn registerForInterruptType(IOSelect interruptType, IOFBInterruptProc proc,
+                                              OSObject * target, void * ref, void ** interruptRef);
+    virtual IOReturn unregisterInterrupt(void * interruptRef);
+    virtual IOReturn setInterruptState(void * interruptRef, UInt32 state);
+};
+
+#endif
