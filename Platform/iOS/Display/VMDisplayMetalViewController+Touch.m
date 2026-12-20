@@ -382,7 +382,8 @@ static CGRect CGRectClipToBounds(CGRect rect1, CGRect rect2) {
     translated.y = CGPointToPixel(self.view, translated.y);
     translated = [self clipCursorToDisplay:translated];
     if (!self.vmInput.serverModeCursor) {
-        [self.vmInput sendMousePosition:self.mouseButtonDown absolutePoint:translated];
+        // the display it is on, which an agent needs when there are several (as macOS sends it)
+        [self.vmInput sendMousePosition:self.mouseButtonDown absolutePoint:translated forMonitorID:self.vmDisplay.monitorID];
         [self.vmDisplay.cursor moveTo:translated]; // required to show cursor on screen
     } else {
         UTMLog(@"Warning: ignored mouse set (%f, %f) while mouse is in server mode", translated.x, translated.y);

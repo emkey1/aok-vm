@@ -220,6 +220,12 @@ import Virtualization // for getting network interfaces
             "streaming-video=filter"
         }
         "gl=\(glBackend)"
+        if hasClassicMacVirtioGPU {
+            // AOK VM: Mac OS X has no SPICE agent, and beside the VGA it boots on, spice-server keeps the
+            // mouse relative and passes no window sizes on; our QEMU stands in for the agent
+            // (ui/spice-agent-standin.c in emkey1/qemu, branch aok-vm)
+            "agent-standin=on"
+        }
         f()
         f("-chardev")
         if isRemoteSpice {
@@ -393,6 +399,11 @@ import Virtualization // for getting network interfaces
     /// vgamem_mb, which only VGA-class devices have.
     private func isClassicMacVirtioGPU(_ display: UTMQemuConfigurationDisplay) -> Bool {
         isClassicMacNewWorld && display.hardware.rawValue == QEMUDisplayDevice_ppc.virtio_gpu_pci.rawValue
+    }
+
+    /// AOK VM: a Power Mac with a virtio-gpu-pci display, which QEMU's SPICE agent stand-in serves.
+    private var hasClassicMacVirtioGPU: Bool {
+        displays.contains { isClassicMacVirtioGPU($0) }
     }
 
     /// AOK VM: a Power Mac with no ADB (via=pmu, the default here) gets a USB keyboard and mouse from its board
