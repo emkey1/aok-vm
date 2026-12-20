@@ -64,3 +64,24 @@ now ~1.25 ms. No warning, fence timeout or GL error in the log. terrain (~12.5 m
 is the GPU's. For scale, AOK-Workstation's zink on venus scores 1016-1299 on the M4 (its full default suite,
 roadmap.md), against virgl's 680 here (this subset). The patch is emkey1/virglrenderer aok-fence-pipe
 191dcabc; to ship it, VIRGLRENDERER_REPO and VIRGLRENDERER_COMMIT point there, so the sysroot is built with it.
+
+## The A10X (2026-12-20)
+
+The user: "Yes, run it". `glrun.sh 5c56dee8545a5a555e052ecd50aa0e3ca9334a3b a10x-gl1 setup` on the A10X iPad
+(iPad7,2, iPadOS 17.7.11) in the app installed there for the doze and screen tests (build 17's app with the
+gfx engines, engine 7db2337d18: the 1 ms fence poll, not the fence thread, whose framework only the M4 has).
+The same machine, 4 CPUs, 2 GB. The guest gets virgl, OpenGL ES 3.0 on ANGLE's Metal renderer ("Apple A10X
+GPU"); no GL error or fence timeout in the log.
+
+| glmark2 | A10X, 1 ms poll | M4, 1 ms poll |
+|---|---|---|
+| on screen, score | 134 | 491 |
+| off screen, score | 100 | 221 |
+| build / texture / shading / bump | 136 / 137 / 136 / 138 fps | 248 / 245 / 248 / 245 |
+| effect2d / pulsar / jellyfish | 78 / 133 / 107 | 327 / 238 / 261 |
+| refract / terrain | 27 / 22 | 106 / 80 |
+
+The light scenes sit at a flat 7.3 ms a frame whatever they draw, the shape the M4 had before the fence thread
+(4.0 ms there), so the fence round trip, not the GPU, bounds them; refract and terrain (38 and 46 ms) are the
+A10X's GPU. On screen it prints "Failed to set crtc: -22" for every frame too.
+
