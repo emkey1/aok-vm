@@ -1,0 +1,174 @@
+1 wc  forkexec 5.10
+1 wc  shloop 4.73
+1 wc  perl 1.80
+1 wc  python 2.53
+1 wc  ruby 4.01
+1 wc  php 3.55
+1 wc  sqlite 4.95
+1 wc  sha1 0.61
+1 wc  aes 0.56
+1 wc  md5 0.50
+1 wc  gzip 3.54
+1 wc  gunzip 0.46
+1 wc  bzip2 5.38
+1 wc  bunzip2 1.71
+1 wc  find 3.42
+1 wc  lsR 1.09
+1 wc  tar 2.03
+1 wc  size 5289805
+1 wc  size 16777216
+1 wc  size 5980516
+1 wc  sum dat 3db9fbd5f1d35db44b0afefef592c191
+1 wc  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+1 wc  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+1 wc  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+1 wc  sum aes 01b07d993843126b87da3b5327be8367
+1 wc  sum sqlite 13756|283212312
+1 wc  sum perl 36212
+1 wc  sum python d5816f35916d1d9482fb0f1ec201101d
+1 wc  WS-GUEST-DONE 
+1 wc QEMU_AOK_NO_BC_GO=1 forkexec 4.43
+1 wc QEMU_AOK_NO_BC_GO=1 shloop 4.06
+1 wc QEMU_AOK_NO_BC_GO=1 perl 1.73
+1 wc QEMU_AOK_NO_BC_GO=1 python 2.67
+1 wc QEMU_AOK_NO_BC_GO=1 ruby 4.02
+1 wc QEMU_AOK_NO_BC_GO=1 php 3.55
+1 wc QEMU_AOK_NO_BC_GO=1 sqlite 4.46
+1 wc QEMU_AOK_NO_BC_GO=1 sha1 0.58
+1 wc QEMU_AOK_NO_BC_GO=1 aes 0.53
+1 wc QEMU_AOK_NO_BC_GO=1 md5 0.33
+1 wc QEMU_AOK_NO_BC_GO=1 gzip 3.80
+1 wc QEMU_AOK_NO_BC_GO=1 gunzip 0.43
+1 wc QEMU_AOK_NO_BC_GO=1 bzip2 5.44
+1 wc QEMU_AOK_NO_BC_GO=1 bunzip2 1.88
+1 wc QEMU_AOK_NO_BC_GO=1 find 3.05
+1 wc QEMU_AOK_NO_BC_GO=1 lsR 1.00
+1 wc QEMU_AOK_NO_BC_GO=1 tar 1.75
+1 wc QEMU_AOK_NO_BC_GO=1 size 5289805
+1 wc QEMU_AOK_NO_BC_GO=1 size 16777216
+1 wc QEMU_AOK_NO_BC_GO=1 size 5980516
+1 wc QEMU_AOK_NO_BC_GO=1 sum dat 3db9fbd5f1d35db44b0afefef592c191
+1 wc QEMU_AOK_NO_BC_GO=1 sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+1 wc QEMU_AOK_NO_BC_GO=1 sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+1 wc QEMU_AOK_NO_BC_GO=1 sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+1 wc QEMU_AOK_NO_BC_GO=1 sum aes 01b07d993843126b87da3b5327be8367
+1 wc QEMU_AOK_NO_BC_GO=1 sum sqlite 13756|283212312
+1 wc QEMU_AOK_NO_BC_GO=1 sum perl 36212
+1 wc QEMU_AOK_NO_BC_GO=1 sum python d5816f35916d1d9482fb0f1ec201101d
+1 wc QEMU_AOK_NO_BC_GO=1 WS-GUEST-DONE 
+2 wc  forkexec 5.20
+2 wc  shloop 4.73
+2 wc  perl 1.84
+2 wc  python 2.57
+2 wc  ruby 3.96
+2 wc  php 3.64
+2 wc  sqlite 4.94
+2 wc  sha1 0.62
+2 wc  aes 0.55
+2 wc  md5 0.34
+2 wc  gzip 3.48
+2 wc  gunzip 0.43
+2 wc  bzip2 5.08
+2 wc  bunzip2 1.70
+2 wc  find 3.43
+2 wc  lsR 1.07
+2 wc  tar 1.95
+2 wc  size 5289805
+2 wc  size 16777216
+2 wc  size 5980516
+2 wc  sum dat 3db9fbd5f1d35db44b0afefef592c191
+2 wc  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+2 wc  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+2 wc  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+2 wc  sum aes 01b07d993843126b87da3b5327be8367
+2 wc  sum sqlite 13756|283212312
+2 wc  sum perl 36212
+2 wc  sum python d5816f35916d1d9482fb0f1ec201101d
+2 wc  WS-GUEST-DONE 
+2 wc QEMU_AOK_NO_BC_GO=1 forkexec 4.49
+2 wc QEMU_AOK_NO_BC_GO=1 shloop 3.99
+2 wc QEMU_AOK_NO_BC_GO=1 perl 1.77
+2 wc QEMU_AOK_NO_BC_GO=1 python 2.75
+2 wc QEMU_AOK_NO_BC_GO=1 ruby 4.56
+2 wc QEMU_AOK_NO_BC_GO=1 php 3.77
+2 wc QEMU_AOK_NO_BC_GO=1 sqlite 4.96
+2 wc QEMU_AOK_NO_BC_GO=1 sha1 0.59
+2 wc QEMU_AOK_NO_BC_GO=1 aes 0.53
+2 wc QEMU_AOK_NO_BC_GO=1 md5 0.33
+2 wc QEMU_AOK_NO_BC_GO=1 gzip 3.85
+2 wc QEMU_AOK_NO_BC_GO=1 gunzip 0.44
+2 wc QEMU_AOK_NO_BC_GO=1 bzip2 5.50
+2 wc QEMU_AOK_NO_BC_GO=1 bunzip2 1.86
+2 wc QEMU_AOK_NO_BC_GO=1 find 3.11
+2 wc QEMU_AOK_NO_BC_GO=1 lsR 0.94
+2 wc QEMU_AOK_NO_BC_GO=1 tar 1.72
+2 wc QEMU_AOK_NO_BC_GO=1 size 5289805
+2 wc QEMU_AOK_NO_BC_GO=1 size 16777216
+2 wc QEMU_AOK_NO_BC_GO=1 size 5980516
+2 wc QEMU_AOK_NO_BC_GO=1 sum dat 3db9fbd5f1d35db44b0afefef592c191
+2 wc QEMU_AOK_NO_BC_GO=1 sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+2 wc QEMU_AOK_NO_BC_GO=1 sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+2 wc QEMU_AOK_NO_BC_GO=1 sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+2 wc QEMU_AOK_NO_BC_GO=1 sum aes 01b07d993843126b87da3b5327be8367
+2 wc QEMU_AOK_NO_BC_GO=1 sum sqlite 13756|283212312
+2 wc QEMU_AOK_NO_BC_GO=1 sum perl 36212
+2 wc QEMU_AOK_NO_BC_GO=1 sum python d5816f35916d1d9482fb0f1ec201101d
+2 wc QEMU_AOK_NO_BC_GO=1 WS-GUEST-DONE 
+3 wc  forkexec 5.13
+3 wc  shloop 4.80
+3 wc  perl 1.93
+3 wc  python 2.65
+3 wc  ruby 4.02
+3 wc  php 3.57
+3 wc  sqlite 4.98
+3 wc  sha1 0.62
+3 wc  aes 0.56
+3 wc  md5 0.36
+3 wc  gzip 4.18
+3 wc  gunzip 0.68
+3 wc  bzip2 5.74
+3 wc  bunzip2 1.72
+3 wc  find 3.39
+3 wc  lsR 1.16
+3 wc  tar 2.07
+3 wc  size 5289805
+3 wc  size 16777216
+3 wc  size 5980516
+3 wc  sum dat 3db9fbd5f1d35db44b0afefef592c191
+3 wc  sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+3 wc  sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+3 wc  sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+3 wc  sum aes 01b07d993843126b87da3b5327be8367
+3 wc  sum sqlite 13756|283212312
+3 wc  sum perl 36212
+3 wc  sum python d5816f35916d1d9482fb0f1ec201101d
+3 wc  WS-GUEST-DONE 
+3 wc QEMU_AOK_NO_BC_GO=1 forkexec 4.48
+3 wc QEMU_AOK_NO_BC_GO=1 shloop 3.93
+3 wc QEMU_AOK_NO_BC_GO=1 perl 1.79
+3 wc QEMU_AOK_NO_BC_GO=1 python 2.77
+3 wc QEMU_AOK_NO_BC_GO=1 ruby 4.06
+3 wc QEMU_AOK_NO_BC_GO=1 php 3.57
+3 wc QEMU_AOK_NO_BC_GO=1 sqlite 4.57
+3 wc QEMU_AOK_NO_BC_GO=1 sha1 0.58
+3 wc QEMU_AOK_NO_BC_GO=1 aes 0.53
+3 wc QEMU_AOK_NO_BC_GO=1 md5 0.33
+3 wc QEMU_AOK_NO_BC_GO=1 gzip 4.01
+3 wc QEMU_AOK_NO_BC_GO=1 gunzip 0.46
+3 wc QEMU_AOK_NO_BC_GO=1 bzip2 5.48
+3 wc QEMU_AOK_NO_BC_GO=1 bunzip2 1.84
+3 wc QEMU_AOK_NO_BC_GO=1 find 3.08
+3 wc QEMU_AOK_NO_BC_GO=1 lsR 1.09
+3 wc QEMU_AOK_NO_BC_GO=1 tar 1.87
+3 wc QEMU_AOK_NO_BC_GO=1 size 5289805
+3 wc QEMU_AOK_NO_BC_GO=1 size 16777216
+3 wc QEMU_AOK_NO_BC_GO=1 size 5980516
+3 wc QEMU_AOK_NO_BC_GO=1 sum dat 3db9fbd5f1d35db44b0afefef592c191
+3 wc QEMU_AOK_NO_BC_GO=1 sum gz 3db9fbd5f1d35db44b0afefef592c191 eecc2e8a09a2f430c8ccd993f9cac4d4
+3 wc QEMU_AOK_NO_BC_GO=1 sum bz2 3db9fbd5f1d35db44b0afefef592c191 7da04fd70db4109f0fad5c4754c25823
+3 wc QEMU_AOK_NO_BC_GO=1 sum sha1 459e536c326246f5d303e8d139d7062488bf87ce
+3 wc QEMU_AOK_NO_BC_GO=1 sum aes 01b07d993843126b87da3b5327be8367
+3 wc QEMU_AOK_NO_BC_GO=1 sum sqlite 13756|283212312
+3 wc QEMU_AOK_NO_BC_GO=1 sum perl 36212
+3 wc QEMU_AOK_NO_BC_GO=1 sum python d5816f35916d1d9482fb0f1ec201101d
+3 wc QEMU_AOK_NO_BC_GO=1 WS-GUEST-DONE 

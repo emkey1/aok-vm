@@ -1,0 +1,389 @@
+diff --git a/accel/tcg/aok-entry.S b/accel/tcg/aok-entry.S
+index ab8a595260..6a9631c839 100644
+--- a/accel/tcg/aok-entry.S
++++ b/accel/tcg/aok-entry.S
+@@ -65,7 +65,7 @@ SYM(aok_exit):
+     add _tlb, _cpu, x10
+     gret 2
+ 1:  ldr x0, [_ip]
+-    orr x0, x0, #3              /* TB_EXIT_REQUESTED */
++    orr x0, x0, #7              /* TB_EXIT_REQUESTED */
+     b SYM(aok_exit)
+ 
+ /*
+@@ -81,7 +81,7 @@ SYM(aok_exit):
+     add _tlb, _cpu, x10
+     gret 2
+ 1:  ldr x0, [_ip]
+-    orr x0, x0, #3              /* TB_EXIT_REQUESTED */
++    orr x0, x0, #7              /* TB_EXIT_REQUESTED */
+     b SYM(aok_exit)
+ 
+ /* [value] */
+diff --git a/accel/tcg/aok.c b/accel/tcg/aok.c
+index 4e0ddc191e..4340729497 100644
+--- a/accel/tcg/aok.c
++++ b/accel/tcg/aok.c
+@@ -178,10 +178,10 @@ void aok_gen_begin(AokGen *g, CPUState *cpu, TranslationBlock *tb,
+     g->max_insns = MIN(max_insns, TCG_MAX_INSNS);
+ 
+     /* What tcg_gen_code would have set up for the rest of tb_gen_code. */
+-    tb->jmp_reset_offset[0] = TB_JMP_OFFSET_INVALID;
+-    tb->jmp_reset_offset[1] = TB_JMP_OFFSET_INVALID;
+-    tb->jmp_insn_offset[0] = TB_JMP_OFFSET_INVALID;
+-    tb->jmp_insn_offset[1] = TB_JMP_OFFSET_INVALID;
++    for (int n = 0; n < TB_MAX_JMP; n++) {
++        tb->jmp_reset_offset[n] = TB_JMP_OFFSET_INVALID;
++        tb->jmp_insn_offset[n] = TB_JMP_OFFSET_INVALID;
++    }
+     s->code_buf = (tcg_insn_unit *)g->base;
+     s->code_ptr = s->code_buf;
+     s->data_gen_ptr = NULL;
+@@ -754,7 +754,7 @@ uint64_t aok_slot(AokGen *g, int n)
+ {
+     TranslationBlock *tb = g->tb;
+ 
+-    assert(n == 0 || n == 1);
++    assert(n >= 0 && n < TB_MAX_JMP);
+     if (tb_cflags(tb) & CF_NO_GOTO_TB) {
+         return aok_slot_unlinked(g);
+     }
+@@ -785,8 +785,11 @@ int aok_gen_finish(AokGen *g, unsigned guest_size)
+     const uint64_t *holder = NULL;
+     size_t size;
+ 
+-    for (int n = 0; n < 2; n++) {
++    bool any_slot = false;
++
++    for (int n = 0; n < TB_MAX_JMP; n++) {
+         if (tb->jmp_reset_offset[n] != TB_JMP_OFFSET_INVALID) {
++            any_slot = true;
+             /* What tb_reset_jump puts in the slot: see AOK_ENTER_BYTES. */
+             tb->jmp_reset_offset[n] = (g->p - g->base) * sizeof(uint64_t)
+                                       - AOK_ENTER_BYTES;
+@@ -794,8 +797,7 @@ int aok_gen_finish(AokGen *g, unsigned guest_size)
+             aok_emit(g, tb_rx | n);
+         }
+     }
+-    if (g->n_fix || tb->jmp_reset_offset[0] != TB_JMP_OFFSET_INVALID ||
+-        tb->jmp_reset_offset[1] != TB_JMP_OFFSET_INVALID) {
++    if (g->n_fix || any_slot) {
+         /*
+          * One stub, and one word holding its address, for all of them. It
+          * comes right after the slots' stubs, where the main loop finds it
+diff --git a/accel/tcg/cpu-exec.c b/accel/tcg/cpu-exec.c
+index 70c5010ed7..6d56705bee 100644
+--- a/accel/tcg/cpu-exec.c
++++ b/accel/tcg/cpu-exec.c
+@@ -539,7 +539,7 @@ cpu_tb_exec(CPUState *cpu, TranslationBlock *itb, int *tb_exit)
+ 
+     trace_exec_tb_exit(last_tb, *tb_exit);
+ 
+-    if (*tb_exit > TB_EXIT_IDX1) {
++    if (*tb_exit > TB_EXIT_AOK_IDXMAX) {
+         /* We didn't start executing this TB (eg because the instruction
+          * counter hit zero); we must restore the guest PC to the address
+          * of the start of the TB.
+@@ -720,11 +720,14 @@ void tb_set_jmp_target(TranslationBlock *tb, int n, uintptr_t addr)
+  */
+ static void aok_slot_to_lookup(TranslationBlock *tb, int n)
+ {
+-    uint16_t r0 = tb->jmp_reset_offset[0], r1 = tb->jmp_reset_offset[1];
+-    uint16_t last = r0 == TB_JMP_OFFSET_INVALID ? r1 :
+-                    r1 == TB_JMP_OFFSET_INVALID ? r0 : MAX(r0, r1);
++    uint16_t last = 0;
+ 
+-    if (n > 1 || tb->jmp_reset_offset[n] == TB_JMP_OFFSET_INVALID ||
++    for (int i = 0; i < TB_MAX_JMP; i++) {
++        if (tb->jmp_reset_offset[i] != TB_JMP_OFFSET_INVALID) {
++            last = MAX(last, tb->jmp_reset_offset[i]);
++        }
++    }
++    if (n >= TB_MAX_JMP || tb->jmp_reset_offset[n] == TB_JMP_OFFSET_INVALID ||
+         qatomic_read(&tb->jmp_dest[n])) {
+         return;
+     }
+diff --git a/accel/tcg/tb-maint.c b/accel/tcg/tb-maint.c
+index 176c267e76..7e42b640ac 100644
+--- a/accel/tcg/tb-maint.c
++++ b/accel/tcg/tb-maint.c
+@@ -53,9 +53,9 @@
+ 
+ /* List iterators for lists of tagged pointers in TranslationBlock. */
+ #define TB_FOR_EACH_TAGGED(head, tb, n, field)                          \
+-    for (n = (head) & 1, tb = (TranslationBlock *)((head) & ~1);        \
+-         tb; tb = (TranslationBlock *)tb->field[n], n = (uintptr_t)tb & 1, \
+-             tb = (TranslationBlock *)((uintptr_t)tb & ~1))
++    for (n = (head) & 3, tb = (TranslationBlock *)((head) & ~3);        \
++         tb; tb = (TranslationBlock *)tb->field[n], n = (uintptr_t)tb & 3, \
++             tb = (TranslationBlock *)((uintptr_t)tb & ~3))
+ 
+ #define TB_FOR_EACH_JMP(head_tb, tb, n)                                 \
+     TB_FOR_EACH_TAGGED((head_tb)->jmp_list_head, tb, n, jmp_list_next)
+@@ -1274,9 +1274,10 @@ static void do_tb_phys_invalidate(TranslationBlock *tb, bool rm_from_page_list)
+         /* remove the TB from the hash list */
+         tb_jmp_cache_inval_tb(tb);
+ 
+-        /* suppress this TB from the two jump lists */
+-        tb_remove_from_jmp_list(tb, 0);
+-        tb_remove_from_jmp_list(tb, 1);
++        /* suppress this TB from its jump lists */
++        for (int n = 0; n < TB_MAX_JMP; n++) {
++            tb_remove_from_jmp_list(tb, n);
++        }
+ 
+         /* suppress any remaining jumps to this TB */
+         tb_jmp_unlink(tb);
+diff --git a/accel/tcg/translate-all.c b/accel/tcg/translate-all.c
+index 2ded55a742..58d87778f2 100644
+--- a/accel/tcg/translate-all.c
++++ b/accel/tcg/translate-all.c
+@@ -515,17 +515,16 @@ TranslationBlock *tb_gen_code(CPUState *cpu, TCGTBCPUState s)
+     /* init jump list */
+     qemu_spin_init(&tb->jmp_lock);
+     tb->jmp_list_head = (uintptr_t)NULL;
+-    tb->jmp_list_next[0] = (uintptr_t)NULL;
+-    tb->jmp_list_next[1] = (uintptr_t)NULL;
+-    tb->jmp_dest[0] = (uintptr_t)NULL;
+-    tb->jmp_dest[1] = (uintptr_t)NULL;
++    for (int n = 0; n < TB_MAX_JMP; n++) {
++        tb->jmp_list_next[n] = (uintptr_t)NULL;
++        tb->jmp_dest[n] = (uintptr_t)NULL;
++    }
+ 
+     /* init original jump addresses which have been set during tcg_gen_code() */
+-    if (tb->jmp_reset_offset[0] != TB_JMP_OFFSET_INVALID) {
+-        tb_reset_jump(tb, 0);
+-    }
+-    if (tb->jmp_reset_offset[1] != TB_JMP_OFFSET_INVALID) {
+-        tb_reset_jump(tb, 1);
++    for (int n = 0; n < TB_MAX_JMP; n++) {
++        if (tb->jmp_reset_offset[n] != TB_JMP_OFFSET_INVALID) {
++            tb_reset_jump(tb, n);
++        }
+     }
+ 
+     /*
+diff --git a/include/accel/tcg/aok.h b/include/accel/tcg/aok.h
+index ca6fca223a..3ee12084c2 100644
+--- a/include/accel/tcg/aok.h
++++ b/include/accel/tcg/aok.h
+@@ -126,7 +126,7 @@ typedef struct AokGen {
+     void (*lookup)(void);
+     /* aok_slot_unlinked operands, filled in by aok_gen_finish. */
+     int n_fix;
+-    struct { uint64_t *word; } fix[8];
++    struct { uint64_t *word; } fix[16];
+     /* aok_gen_pair: where the last step that was not fused began. */
+     uint64_t *pair_prev;
+ } AokGen;
+diff --git a/include/exec/translation-block.h b/include/exec/translation-block.h
+index a5a112bdf4..b5a9a27a82 100644
+--- a/include/exec/translation-block.h
++++ b/include/exec/translation-block.h
+@@ -127,20 +127,24 @@ struct TranslationBlock {
+      * the code of this one. This can be done either by emitting direct or
+      * indirect native jump instructions. These jumps are reset so that the TB
+      * just continues its execution. The TB can be linked to another one by
+-     * setting one of the jump targets (or patching the jump instruction). Only
+-     * two of such jumps are supported.
++     * setting one of the jump targets (or patching the jump instruction). TCG's
++     * code has two of such jumps; an AOK gadget stream may have TB_MAX_JMP,
++     * one for each side exit it takes before its end (a conditional branch
++     * whose fall-through it goes on into).
+      */
+ #define TB_JMP_OFFSET_INVALID 0xffff /* indicates no jump generated */
+-    uint16_t jmp_reset_offset[2]; /* offset of original jump target */
+-    uint16_t jmp_insn_offset[2];  /* offset of direct jump insn */
+-    uintptr_t jmp_target_addr[2]; /* target address */
++#define TB_MAX_JMP 4
++    uint16_t jmp_reset_offset[TB_MAX_JMP]; /* offset of original jump target */
++    uint16_t jmp_insn_offset[TB_MAX_JMP];  /* offset of direct jump insn */
++    uintptr_t jmp_target_addr[TB_MAX_JMP]; /* target address */
+ 
+     /*
+      * Each TB has a NULL-terminated list (jmp_list_head) of incoming jumps.
+-     * Each TB can have two outgoing jumps, and therefore can participate
+-     * in two lists. The list entries are kept in jmp_list_next[2]. The least
+-     * significant bit (LSB) of the pointers in these lists is used to encode
+-     * which of the two list entries is to be used in the pointed TB.
++     * Each TB can have TB_MAX_JMP outgoing jumps, and therefore can participate
++     * in that many lists. The list entries are kept in jmp_list_next[]. The two
++     * least significant bits of the pointers in these lists encode which of the
++     * list entries is to be used in the pointed TB (CODE_GEN_ALIGN leaves them
++     * clear).
+      *
+      * List traversals are protected by jmp_lock. The destination TB of each
+      * outgoing jump is kept in jmp_dest[] so that the appropriate jmp_lock
+@@ -153,8 +157,8 @@ struct TranslationBlock {
+      * to a destination TB that has CF_INVALID set.
+      */
+     uintptr_t jmp_list_head;
+-    uintptr_t jmp_list_next[2];
+-    uintptr_t jmp_dest[2];
++    uintptr_t jmp_list_next[TB_MAX_JMP];
++    uintptr_t jmp_dest[TB_MAX_JMP];
+ };
+ 
+ /* The alignment given to TranslationBlock during allocation. */
+diff --git a/include/tcg/tcg.h b/include/tcg/tcg.h
+index 7c17042ac0..bff25d071d 100644
+--- a/include/tcg/tcg.h
++++ b/include/tcg/tcg.h
+@@ -994,11 +994,13 @@ static inline size_t tcg_current_code_size(TCGContext *s)
+  * to this default (which just calls the prologue.code emitted by
+  * tcg_target_qemu_prologue()).
+  */
+-#define TB_EXIT_MASK      3
++#define TB_EXIT_MASK      7
+ #define TB_EXIT_IDX0      0
+ #define TB_EXIT_IDX1      1
+ #define TB_EXIT_IDXMAX    1
+-#define TB_EXIT_REQUESTED 3
++/* An AOK stream's slots go up to TB_MAX_JMP - 1 (3). */
++#define TB_EXIT_AOK_IDXMAX 3
++#define TB_EXIT_REQUESTED 7
+ 
+ #if defined(CONFIG_TCG_INTERPRETER) || defined(CONFIG_TCG_THREADED_INTERPRETER)
+ uintptr_t tcg_qemu_tb_exec(CPUArchState *env, const void *tb_ptr);
+diff --git a/target/ppc/tcg/aok/gadgets.S b/target/ppc/tcg/aok/gadgets.S
+index 525805679c..4e414b169c 100644
+--- a/target/ppc/tcg/aok/gadgets.S
++++ b/target/ppc/tcg/aok/gadgets.S
+@@ -1823,6 +1823,27 @@ ppc_fp_special:
+     leave 16
+ 1:  leave 32
+ 
++/*
++ * The same as a side exit: [crf offset][bit][taken way], and the stream goes
++ * on into the fall-through when the branch is not taken (the translator
++ * goes on past the bc while the TB has jump slots for it and for its end).
++ */
++.gadget ppc_bc_t_go
++    ldp x9, x10, [_ip]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.eq 1f
++    leave 16
++1:  gret 4
++
++.gadget ppc_bc_f_go
++    ldp x9, x10, [_ip]
++    ldr w9, [_cpu, x9]
++    tst w9, w10
++    b.ne 1f
++    leave 16
++1:  gret 4
++
+ /* bdnz, bdz: [taken way][fall-through way]; CTR is decremented first */
+ .gadget ppc_bdnz
+     ldr w9, [_cpu, #AOK_PPC_ENV_CTR]
+diff --git a/target/ppc/tcg/aok/translate.c b/target/ppc/tcg/aok/translate.c
+index 5f9c510797..25cb048a3e 100644
+--- a/target/ppc/tcg/aok/translate.c
++++ b/target/ppc/tcg/aok/translate.c
+@@ -47,7 +47,7 @@ DECL(cr0) DECL(cmp) DECL(cmpi) DECL(cmpl) DECL(cmpli)
+ DECL(crand) DECL(cror) DECL(crxor) DECL(crnand) DECL(crnor) DECL(creqv)
+ DECL(crandc) DECL(crorc)
+ DECL(mfcr) DECL(mtcrf) DECL(mfxer) DECL(mtxer) DECL(mcrxr) DECL(sync)
+-DECL(b) DECL(bl) DECL(set_lr) DECL(bc_t) DECL(bc_f) DECL(bdnz) DECL(bdz)
++DECL(b) DECL(bl) DECL(set_lr) DECL(bc_t) DECL(bc_f) DECL(bc_t_go) DECL(bc_f_go) DECL(bdnz) DECL(bdz)
+ DECL(blr) DECL(blrl) DECL(bctr) DECL(bctrl)
+ DECL(blr_exit) DECL(blrl_exit) DECL(bctr_exit) DECL(bctrl_exit)
+ DECL(lookup) DECL(tbcount) DECL(call) DECL(call_sync) DECL(call_leave) DECL(call_exit)
+@@ -211,12 +211,15 @@ static AokWholeSet ppc_whole = {
+ static bool ppc_altivec_on;
+ /* QEMU_AOK_TLBIE_GLOBAL: tlbie flushes the whole TLB at the next sync, as before (aok_ppc_tlbie()) */
+ static bool ppc_tlbie_global;
++/* QEMU_AOK_NO_BC_GO: every bc ends its TB, as before (bc()) */
++static bool ppc_bc_go;
+ 
+ static void __attribute__((constructor)) ppc_pairs_init(void)
+ {
+     ppc_pairs_on = !getenv("QEMU_AOK_NO_PAIRS");
+     ppc_altivec_on = !getenv("QEMU_AOK_NO_ALTIVEC");
+     ppc_tlbie_global = getenv("QEMU_AOK_TLBIE_GLOBAL");
++    ppc_bc_go = !getenv("QEMU_AOK_NO_BC_GO");
+     ppc_pairs.forward = !getenv("QEMU_AOK_NO_FWD");
+     aok_pair_set_init(&ppc_pairs);
+     if (!ppc_pairs_on) {
+@@ -1051,6 +1054,7 @@ typedef struct Ctx {
+     uint64_t *gs[8];
+     int ngs;
+     bool no_goto_ptr;
++    int slot_base;          /* jump slots the side exits so far have taken */
+     struct TBCount *tbc;    /* QEMU_AOK_TBCOUNT: this TB's */
+     uint64_t **steps;       /* each step's start, for the stitch pass */
+     unsigned nsteps, maxsteps;
+@@ -1707,16 +1711,18 @@ static int fp_op(Ctx *c, unsigned op)
+ /*
+  * The [pc delta][slot] of a jump to @dest. As with goto_tb, only a
+  * destination in the TB's own page may be linked; any other is looked up
+- * each time.
++ * each time. @n counts from the slots the TB's side exits have taken.
++ * True if it took a slot.
+  */
+-static void way(Ctx *c, int n, uint32_t dest)
++static bool way(Ctx *c, int n, uint32_t dest)
+ {
+     aok_emit(&c->g, (uint32_t)(dest - c->pc));
+     if ((dest & TARGET_PAGE_MASK) == (c->pc & TARGET_PAGE_MASK)) {
+-        aok_emit(&c->g, aok_slot(&c->g, n));
+-    } else {
+-        aok_emit(&c->g, aok_slot_unlinked(&c->g));
++        aok_emit(&c->g, aok_slot(&c->g, c->slot_base + n));
++        return true;
+     }
++    aok_emit(&c->g, aok_slot_unlinked(&c->g));
++    return false;
+ }
+ 
+ static inline uint32_t cia(Ctx *c)
+@@ -1759,6 +1765,28 @@ static int bc(Ctx *c)
+         way(c, 0, dest);
+         return END;
+     }
++    if ((bo & 0x04) && ppc_bc_go && c->slot_base + 3 <= TB_MAX_JMP &&
++        c->g.n_fix + 3 <= ARRAY_SIZE(c->g.fix) &&
++        c->page_off + c->off + 4 < TARGET_PAGE_SIZE) {
++        /*
++         * On a CR bit, with a jump slot for its taken way and two left for
++         * the TB's end: a side exit, and the TB goes on into the
++         * fall-through, which half of Mac OS X's bcs take. (Each bc that
++         * ended its TB was a way out and a way in, a dispatch through the
++         * slot to the next stream.)
++         */
++        if (c->insn & 1) {
++            emitg(c, G(set_lr));
++            aok_emit(&c->g, (uint32_t)(cia(c) + 4 - c->pc));
++        }
++        emitg(c, (bo & 0x08) ? G(bc_t_go) : G(bc_f_go));
++        aok_emit(&c->g, crf(bi >> 2));
++        aok_emit(&c->g, 8 >> (bi & 3));
++        if (way(c, 0, dest)) {
++            c->slot_base++;
++        }
++        return NEXT;
++    }
+     if (bo & 0x04) {
+         gadget = (bo & 0x08) ? G(bc_t) : G(bc_f);     /* on a CR bit */
+     } else if (bo & 0x10) {
+diff --git a/tcg/tcg.c b/tcg/tcg.c
+index 9f87cc14ed..d524942e30 100644
+--- a/tcg/tcg.c
++++ b/tcg/tcg.c
+@@ -6820,10 +6820,10 @@ int tcg_gen_code(TCGContext *s, TranslationBlock *tb, uint64_t pc_start)
+     }
+ 
+     /* Initialize goto_tb jump offsets. */
+-    tb->jmp_reset_offset[0] = TB_JMP_OFFSET_INVALID;
+-    tb->jmp_reset_offset[1] = TB_JMP_OFFSET_INVALID;
+-    tb->jmp_insn_offset[0] = TB_JMP_OFFSET_INVALID;
+-    tb->jmp_insn_offset[1] = TB_JMP_OFFSET_INVALID;
++    for (int n = 0; n < TB_MAX_JMP; n++) {
++        tb->jmp_reset_offset[n] = TB_JMP_OFFSET_INVALID;
++        tb->jmp_insn_offset[n] = TB_JMP_OFFSET_INVALID;
++    }
+ 
+     tcg_reg_alloc_start(s);
+ 
