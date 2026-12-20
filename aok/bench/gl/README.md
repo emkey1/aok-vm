@@ -134,3 +134,24 @@ lost device made again), and BGAT seconds after the launch the bench app takes t
 Both runs also show, in the foreground, a fence wait running out at 5 s every 6-7 seconds (VK_TIMEOUT; Mesa:
 "stuck in fence wait"), each time after a few hundred passes at ~245 a second. Not looked into.
 
+## Why nothing Vulkan reaches the screen on venus (2026-12-20)
+
+Every Vulkan program that presents dies on venus here (vkmark, vkcube; the host: "failed to import resource:
+invalid res_id"). The buffers it presents into are allocated by the guest's GL driver (GBM, a virgl resource
+in vrend), and venus runs behind virglrenderer's render-server proxy, which hands a guest resource to venus only
+as a dma-buf (proxy_context_attach_resource). vrend on Darwin has none to give: the host log has "proxy:
+exported res N to unexpected fd_type -1" for each, then the import fails and the context is fatal. Sharing a
+GL buffer with Vulkan on Darwin needs another handle (an IOSurface, which ANGLE and MoltenVK both take): new work
+in virglrenderer's proxy, vrend and venus.
+
+Mesa's copy present needs no shared buffer. `vkpresent.sh` on the A10X (a10x-vksw2), to an Xvfb, venus alone:
+
+| | normal present | MESA_VK_WSI_DEBUG=sw |
+|---|---|---|
+| vkmark (xcb) | "No suitable Vulkan physical devices" | venus, cube / vertex / texture / shading 48 / 50 / 49 / 48 fps |
+| vkcube (xcb) | asserts, no device | venus, 300 frames not done in 60 s |
+
+With every ICD offered (a10x-vksw), the programs pick llvmpipe instead (vkmark 2-6 fps). So MESA_VK_WSI_DEBUG=sw
+in a machine's environment would give its Vulkan programs the iPad's GPU on screen, by a CPU copy a frame.
+vkcube's stall looks like the fence waits below.
+
