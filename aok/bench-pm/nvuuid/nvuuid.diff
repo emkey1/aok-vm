@@ -1,0 +1,75 @@
+diff --git a/hw/nvram/mac_nvram.c b/hw/nvram/mac_nvram.c
+index efadb3c943..01eec91f1d 100644
+--- a/hw/nvram/mac_nvram.c
++++ b/hw/nvram/mac_nvram.c
+@@ -35,6 +35,7 @@
+ #include "qemu/module.h"
+ #include "qemu/error-report.h"
+ #include "trace.h"
++#include "system/system.h"
+ #include <zlib.h> /* for adler32 */
+ 
+ #define DEF_SYSTEM_SIZE 0xc10
+@@ -187,13 +188,59 @@ static void pmac_format_nvram_partition_osx(MacIONVRAMState *nvr, int off,
+     uint32_t start = off;
+     ChrpNvramPartHdr *part_header;
+     unsigned char *data = &nvr->data[start];
++    static const QemuUUID fallback = { .data = {
++        0x41, 0x4f, 0x4b, 0x56, 0x4d, 0x20, 0x4d, 0x61,
++        0x63, 0x99, 0x50, 0x6f, 0x77, 0x65, 0x72, 0x50 } };
++    const uint8_t *uuid = (qemu_uuid_set ? &qemu_uuid : &fallback)->data;
++    int end, i, run;
+ 
+-    /* empty partition */
++    /* The bank's header: its checksum and generation, below */
+     part_header = (ChrpNvramPartHdr *)data;
+     part_header->signature = OSX_NVRAM_SIGNATURE;
+-    pstrcpy(part_header->name, sizeof(part_header->name), "wwwwwwwwwwww");
++    pstrcpy(part_header->name, sizeof(part_header->name), "nvram");
++    chrp_nvram_finish_partition(part_header, 32);
++
++    /*
++     * The Open Firmware variables Mac OS X reads, a "common" partition.
++     * Mac OS X 10.5 takes the host's UUID (IOPlatformUUID, which
++     * CFGetHostUUIDString and the ByHost preferences need) only from its
++     * platform-uuid; with none, every program that asks logs
++     * "_CFGetHostUUIDString: unable to determine UUID for host. Error: 35".
++     * A real Mac's has been written there by Mac OS X; this one is the
++     * machine's -uuid. The value is binary, nul-terminated: runs of 0x00
++     * and 0xff are written 0xff and a count (0x80 in it for 0xff), as
++     * IODTNVRAM's unescapeBytesToData reads them.
++     */
++    part_header = (ChrpNvramPartHdr *)&data[32];
++    /*
++     * Not a real Mac's 0x70: OpenBIOS takes the last 0x70 partition in the
++     * chip as its own variables, and lost them (and its boot-command) to
++     * this one. Mac OS X finds this partition by its name.
++     */
++    part_header->signature = 0x71;
++    pstrcpy(part_header->name, sizeof(part_header->name), "common");
++    end = 32 + sizeof(ChrpNvramPartHdr);
++    end += sprintf((char *)&data[end], "platform-uuid=");
++    for (i = 0; i < 16; i += run) {
++        for (run = 1; i + run < 16 && uuid[i + run] == uuid[i]; run++) {
++        }
++        if (uuid[i] == 0x00 || uuid[i] == 0xff) {
++            data[end++] = 0xff;
++            data[end++] = (uuid[i] == 0xff ? 0x80 : 0) | run;
++        } else {
++            run = 1;
++            data[end++] = uuid[i];
++        }
++    }
++    data[end++] = '\0';
++    end = (end + 15) & ~15;
++    chrp_nvram_finish_partition(part_header, end - 32);
+ 
+-    chrp_nvram_finish_partition(part_header, len);
++    /* The rest free */
++    part_header = (ChrpNvramPartHdr *)&data[end];
++    part_header->signature = CHRP_NVPART_FREE;
++    pstrcpy(part_header->name, sizeof(part_header->name), "wwwwwwwwwwww");
++    chrp_nvram_finish_partition(part_header, len - end);
+ 
+     /* Generation */
+     stl_be_p(&data[20], 2);
