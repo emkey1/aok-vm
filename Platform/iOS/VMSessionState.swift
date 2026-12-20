@@ -555,6 +555,9 @@ extension VMSessionState {
         #if !os(visionOS)
         logger.info("Entering background")
         isInBackground = true
+        if vmState == .started && shouldRunInBackground {
+            setGPUAllowed(false)
+        }
         /*
          * AOK VM: a saved state is restored with the disk as it was when it was saved (QEMU's snapshot holds
          * both), so a VM that ran on after the save would, restored, lose all it wrote since: upstream saved
@@ -626,6 +629,7 @@ extension VMSessionState {
         #if !os(visionOS)
         logger.info("Entering foreground!")
         isInBackground = false
+        setGPUAllowed(true)
         if isPausedForBackground {
             // (a save still going on resumes the VM itself when it ends)
             if vmState == .paused {
@@ -643,6 +647,25 @@ extension VMSessionState {
         }
         #endif
         #endif
+    }
+
+    /// AOK VM: MoltenVK's background gate (MVKAOKGPUGate.h in AOK VM's MoltenVK). iOS refuses GPU work from an app
+    /// in the background, and MoltenVK took the refusal for a lost GPU, so a Vulkan (venus) machine that ran on
+    /// there hung for good. Closed, the gate holds its submissions until the app is back. A paused machine submits
+    /// nothing, so only one that runs on closes it. Looked up at run time: the Vulkan loader opens MoltenVK only
+    /// once a machine uses it (and not into the global namespace), and an older MoltenVK has no gate.
+    private func setGPUAllowed(_ allowed: Bool) {
+        guard let path = Bundle.main.privateFrameworksPath.map({ $0 + "/MoltenVK.framework/MoltenVK" }),
+              let handle = dlopen(path, RTLD_NOLOAD | RTLD_LAZY) else {
+            return
+        }
+        defer { dlclose(handle) }
+        guard let sym = dlsym(handle, "mvkAOKSetGPUAllowed") else {
+            return
+        }
+        typealias SetGPUAllowed = @convention(c) (Int32) -> Void
+        unsafeBitCast(sym, to: SetGPUAllowed.self)(allowed ? 1 : 0)
+        logger.debug("MoltenVK's GPU gate \(allowed ? "open" : "closed")")
     }
 
     /// AOK VM: the VM paused for the background runs again, and the state saved then, which it now runs past,
