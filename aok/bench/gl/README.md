@@ -85,3 +85,21 @@ The light scenes sit at a flat 7.3 ms a frame whatever they draw, the shape the 
 (4.0 ms there), so the fence round trip, not the GPU, bounds them; refract and terrain (38 and 46 ms) are the
 A10X's GPU. On screen it prints "Failed to set crtc: -22" for every frame too.
 
+That reading was wrong. With the fence thread (the user: "Yes, install it"; the M4's app, gfx-m4/fix1, with
+the patched framework, installed on the A10X; a10x-gl2, then a10x-gl3 with the fence trace):
+
+| glmark2 (A10X) | 1 ms poll | fence thread |
+|---|---|---|
+| on screen, score | 134 | 142, 139 |
+| off screen, score | 100 | 109, 110 |
+| build / texture / shading / bump | 136 / 137 / 136 / 138 fps | 154 / 150 / 144 / 147 |
+| effect2d / pulsar / jellyfish | 78 / 133 / 107 | 90 / 147 / 118 |
+| refract / terrain | 27 / 22 | 29 / 24 |
+| fence latency p50 / p90 / p99 | | 4.02 / 6.07 / 44.54 ms |
+
+8-10%, not the M4's threefold. A light frame's fence now retires 4.0 ms after its submit (the M4: 0.89), and
+the frame is 6.5-7 ms: the host itself (ANGLE on the A10X's Metal) takes the 4 ms, and the guest's ~2.7 ms
+between frames is the A10X's slower CPU running the guest. The poll was costing only ~0.5 ms a frame here.
+(Fence latency: SUBMIT_3D fence_ctrl to fence_resp, from `-msg timestamp=on`; the same count gives the M4's
+0.89 / 1.29 / 10.73 from m4-gl6.)
+
