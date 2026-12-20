@@ -166,10 +166,39 @@ vkcube's stall looks like the fence waits below.
 | no_fence_feedback,no_semaphore_feedback | 386 | 0 of 59 |
 
 With feedback, Mesa learns that a fence has signalled from a value the host GPU writes into shared memory
-(a command appended to the submission); without it, it asks the host over the ring. On this host some of those
-writes are never seen by the guest: a wait spins to its timeout ("stuck in fence wait"), a few hundred passes
-apart. Without feedback there is no stall and each pass is faster. Not yet known why the writes go missing: the
-feedback buffer is host-visible memory that 5d26f605 imports into MoltenVK as host memory, shared with the
-guest's mapping. (An earlier run with feedback off hung; it was the first run of that job, with a fence wait in
+(a command appended to the submission); without it, it asks the host over the ring, and every ask also
+notifies the ring. (An earlier run with feedback off hung; it was the first run of that job, with a fence wait in
 vkloop's teardown that has no timeout, not seen again in three runs.)
+
+**Found and fixed (2026-12-20, virglrenderer-venus-ring-idle.patch, emkey1/virglrenderer aok-venus-objc
+c78e081c): no write is lost; the host's venus ring sleeps with the submit in it.** How it was found, each step a
+run on the A10X:
+
+- `vkdiag.sh` (vkloop's `VKDIAG=1`): after a 5 s timeout the fence stays unsignalled 3 s more on its own, and
+  signals 0-5 ms after one call that goes to the host and back (16 of 16). The work had not been done.
+- The ring thread, logged (temporary logging, not committed): asleep in its idle wait with 216 bytes
+  of commands past `cur`, IDLE set, no notify pending; the proxy's and venus' counts of guest commands frozen for
+  the whole stall. Nothing came from the guest.
+- QEMU's control queue, logged: drained during each stall (avail = last popped, nothing queued) while the guest's
+  other commands go on arriving. The guest never asked.
+- Mesa 25.0.7's `libvulkan_virtio.so`, disassembled: `stlr` tail, `ldar` status, and with IDLE seen it notifies
+  only if its last notify is more than 1 ms old, by the guest's clock. The ring's idle timeout, which the guest
+  sets, is also 1 ms (logged: `idle_timeout 1000000`). The two windows are equal, so a guest clock a little behind
+  the host's lets the ring go idle inside the guest's window; the guest skips the notify, the ring sleeps, and
+  nothing notifies until the next call, which a guest polling feedback never makes.
+
+The fix: the ring stays awake at least 4 ms whatever the guest asks, and while idle rechecks the tail after 1, 2,
+4 ... 64 ms before it blocks for good. a10x-vkfence-ringfix, with the app's own engines:
+
+| VN_PERF | passes a second | seconds with a 5 s timeout |
+|---|---|---|
+| (none: fence feedback on) | 292 | 0 of 59 |
+| no_fence_feedback | 386 | 0 of 56 |
+| no_fence_feedback,no_semaphore_feedback | 387 | 0 of 59 |
+
+The recheck caught one wakeup in a 30 s run (a10x-missed): the 4 ms floor does nearly all of it. What is left
+between 292 and 386 is feedback's own cost (an extra command buffer per submit), so VN_PERF=no_fence_feedback
+is still the faster setting here, but no longer needed to avoid stalls. Two QEMU changes tried along the way and
+not needed (a barrier after a translated `stlr`, Arm's store-release-then-load-acquire order; an `smp_mb()` after
+the virtqueue pop publishes its avail event): both are sound and neither was this; kept as a diff, not committed.
 

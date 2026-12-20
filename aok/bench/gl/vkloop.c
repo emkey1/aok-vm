@@ -48,6 +48,27 @@ static void down(struct gpu *g) {   /* after a lost device: let the objects go, 
     memset(g, 0, sizeof *g);
 }
 
+/* VKDIAG=1: after a fence wait times out, where is the work? Poll the fence alone for 3 s, then make one call that
+ * goes to the host and back (venus answers vkGetDeviceMemoryCommitment there, which wakes its ring thread), then
+ * poll 3 s more. */
+static double poll_fence(struct gpu *g, double secs) {
+    double t0 = now();
+    while (now() - t0 < secs) {
+        if (vkGetFenceStatus(g->dev, g->fence) == VK_SUCCESS) return now() - t0;
+        struct timespec t = { 0, 1000000 }; nanosleep(&t, 0);
+    }
+    return -1;
+}
+static void diag(struct gpu *g) {
+    double alone = poll_fence(g, 3), call = -1, after = -1;
+    if (alone < 0) {
+        VkDeviceSize c; double t0 = now();
+        vkGetDeviceMemoryCommitment(g->dev, g->mem, &c);
+        call = now() - t0; after = poll_fence(g, 3);
+    }
+    printf("VKDIAG %.2f alone %.3f call %.3f after %.3f\n", now(), alone, call, after); fflush(stdout);
+}
+
 static VkResult pass(struct gpu *g, uint32_t v) {
     VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, 0,
                                     VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
@@ -57,6 +78,7 @@ static VkResult pass(struct gpu *g, uint32_t v) {
     VkSubmitInfo si = { VK_STRUCTURE_TYPE_SUBMIT_INFO, 0, 0, 0, 0, 1, &g->cb };
     if ((r = vkQueueSubmit(g->q, 1, &si, g->fence))) return r;
     r = vkWaitForFences(g->dev, 1, &g->fence, VK_TRUE, 5000000000ull);
+    if (r == VK_TIMEOUT && getenv("VKDIAG")) diag(g);
     vkResetFences(g->dev, 1, &g->fence);
     return r;
 }
