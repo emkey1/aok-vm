@@ -50,8 +50,9 @@ running: `sudo dispctl set VirtioGPURefreshHz 30`.
 
 ## Building and installing
 
-It is built inside the guest with Xcode 2.5 (gcc 4.0, 10.4u SDK). The flags are those of
-Xcode 2.5's IOKit Driver template, put in a Makefile:
+It is built inside the guest with Xcode 2.5 on Tiger or Xcode 3.1.4 on Leopard (gcc 4.0,
+10.4u SDK either way; the two builds come out the same size, and one binary runs on both).
+The flags are those of Xcode 2.5's IOKit Driver template, put in a Makefile:
 
     cd VirtioGPU && make            # build/VirtioGPU.kext
     sudo cp -R build/VirtioGPU.kext /System/Library/Extensions/
@@ -74,6 +75,14 @@ kext, Mac OS X ignores the device. Safe boot (`-x`) skips the kext.
   `gboot.sh TAG` boots and waits for the driver. `shot.sh TAG NAME vgpu` takes a picture
   of the virtio console. `perf.sh TAG N` measures QEMU's CPU while the guest is idle and
   during a full-screen fill. `rot.sh TAG WxH...` resizes through VNC.
+- `lvm.sh TAG`: the Leopard 10.5.8 machine (build 9L31a). It is the user's iPad VM "Mac
+  OS X Leopard (Tiger upgrade)", copied off the iPad on 2026-12-20 into
+  `~/osx-vgpu/leopard-ipad/` (read-only, SHA-256 checked against the copy on the Air in
+  `~/vm-copies/leopard-ipad-20261220/`). It has two IDE disks, the system and a 64 GB
+  `Data` disk holding `/Developer` with Xcode 3.1.4 already installed, so `lvm.sh` makes
+  two overlays and attaches them as the app does (ide.0 units 0 and 1). ssh is on
+  127.0.0.1:2291 as `mke`, through `lgs.sh`. The other scripts take `OS=leo` to use it:
+  `OS=leo ./ginstall.sh`, `OS=leo ./gboot.sh TAG`, `OS=leo ./rot.sh ...`, `OS=leo ./perf.sh ...`.
 - Resizes: `vnc-build.sh` builds the same engine source with VNC
   (`~/osx-vgpu/build-vnc`), and `vncresize.py` sends RFB SetDesktopSize. QEMU passes that
   to the device as a UI size change, which is what the app's window or the iPad's
@@ -113,11 +122,30 @@ kext, Mac OS X ignores the device. Safe boot (`-x`) skips the kext.
   vCPUs. Damage tracking would remove it: the stage-4 accelerator's flush hooks, or a
   host-side compare in our QEMU's `transfer_to_host_2d` (not done).
 
-## Not done yet
+## What was checked on Leopard (10.5.8, m6, gfx engine)
 
-- **Leopard**: not yet tried. Our Leopard image is 10.5.0; the user chose 10.5.8, which
-  needs Apple's combo update. Building with Xcode 3.1.4 (10.4u and 10.5 SDKs) or loading
-  this 10.4-built kext on 10.5 is the next check.
+The same source, built with Xcode 3.1.4, unchanged:
+- The kext loads, and the WindowServer uses the virtio display, first as a second display
+  and then as the main one, with menu bar, Dock and Finder at 1280×800 and correct
+  colours.
+- Resizes from the host are followed: 1280×800 → 1536×2048 (portrait, as main display) →
+  2048×1536 → 1366×1024 (1360 wide) → 1280×800.
+- The hardware cursor works: QEMU's trace shows `MOVE_CURSOR` for every pointer move on
+  the virtio display.
+- Cost, one run each, std VGA alone against the virtio display as main:
+
+  | | VGA (NDRV), 1280×768 | virtio-gpu 60 Hz, 1280×800 |
+  |---|---|---|
+  | QEMU CPU, guest idle | 4.2% | 11.6% |
+  | full-screen fills, guest | 150/s (147 Mpixel/s) | 142/s (146 Mpixel/s) |
+
+  The same pattern as on Tiger. The virtio run used the build-vnc engine, the same
+  source with VNC compiled in.
+- The main-display choice is per display identity, and that changes when the device
+  order changes (`GPUFIRST=1`), so after such a change the display has to be made main
+  again.
+
+## Not done yet
 - **G2.2**: the app on the iPad, with the kext in the guest and `virtio-gpu-pci` added to
   the app's mac99 machine for Mac OS X.
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit

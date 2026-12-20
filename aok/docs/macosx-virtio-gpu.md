@@ -16,9 +16,10 @@ Marks used below:
 **Status, 2026-12-20 (later the same day).** The user approved stages 0–2 and settled
 the decisions in section 8. The stage 2 driver exists and runs on Tiger:
 `aok/macosx-virtio/README.md` covers the kext, its tests and the numbers. G0.2 and G1
-have passed. Most of G2.1 has passed: the virtio display runs as the main display,
-follows host resizes and rotation, and has a hardware cursor. Not yet done: Leopard
-10.5.8, G2.2 (the app on the iPad) and damage tracking.
+have passed on Tiger 10.4.11 and Leopard 10.5.8 (the user's iPad image, copied to m6),
+and so has G2.1 except sleep/wake: the virtio display runs as the main display, follows
+host resizes and rotation, and has a hardware cursor. Not yet done: G2.2 (the app on the
+iPad) and damage tracking.
 
 ## 1. Short answer
 
@@ -545,7 +546,7 @@ ends in a check that is a go/no-go.
   the guest's registry has the `IOPCIDevice` with that range as `IODeviceMemory`.
 - G0.2: a kext maps BAR4 and reads the virtio common config (device feature bits,
   including `VIRTIO_GPU_F_VIRGL` with `-device virtio-gpu-gl-pci`). Repeat G0.1 on
-  Leopard. **Passed on Tiger** (features `0x101:30000002`). Leopard: not yet.
+  Leopard. **Passed on Tiger and Leopard 10.5.8** (features `0x101:30000002`).
 
 **Stage 1: virtio transport + accelerator skeleton (2–3 weeks).**
 - A `VirtioPCI` helper (capabilities, feature negotiation, split virtqueues, INTx) and
@@ -553,7 +554,7 @@ ends in a check that is a go/no-go.
   guest-RAM backing, `SET_SCANOUT`, `TRANSFER_TO_HOST_2D`, `RESOURCE_FLUSH`.
 - G1: the kext draws a test pattern on the virtio scanout from inside running Mac OS X
   (visible in QEMU's second console) with correct colours on both 10.4 and 10.5.
-  **Passed on 10.4**, with the whole desktop rather than just a test pattern.
+  **Passed on 10.4 and 10.5.8**, with the whole desktop rather than just a test pattern.
 
 **Stage 2: a virtio-gpu framebuffer (3–4 weeks).** Useful on its own.
 - The `IOFramebuffer` subclass of 3.3: modes from the host (any size, follows rotation),
@@ -562,7 +563,7 @@ ends in a check that is a go/no-go.
   for the boot picture only.
 - G2.1: WindowServer runs on it, Displays lists the host's sizes, the cursor is the
   hardware one, and a full-screen redraw costs no more than the NDRV path (measure with
-  the existing bench). **Passed on 10.4**, except sleep/wake (not tried). Findings:
+  the existing bench). **Passed on 10.4 and 10.5.8**, except sleep/wake (not tried). Findings:
   offering a fixed mode list stops the desktop from following the host (the
   WindowServer goes back to the size it remembers whenever that size is offered), so
   by default only the host's size is offered; and the always-on 60 Hz copy costs about
@@ -620,8 +621,8 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
    Kernel Debug Kits for 10.4.11/10.5.x, if available, help stage 3 a lot.
 3. **Which Leopard:** our image is 10.5.0. The plugin ABI may differ by point release, so
    pick one (10.5.8 is the usual target) and stick to it. Same for Tiger (10.4.11).
-   **10.5.8.** Getting there needs Apple's combo update (759 MB) on our 10.5.0 image;
-   that download waits on the user's yes.
+   **10.5.8**, from the user's iPad VM, which already has the combo update and Xcode
+   3.1.4. The user supplied the combo update too; it was not needed.
 4. **Device layout:** std VGA + virtio-gpu-pci (no QEMU change), or virtio-vga
    (needs `imply VIRTIO_VGA` for mac99 and an NDRV ID change). **Two devices.**
    Arguments against, none decisive: the guest sees two displays until the virtio one
