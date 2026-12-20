@@ -146,7 +146,18 @@ The same source, built with Xcode 3.1.4, unchanged:
   again.
 
 ## Not done yet
-- **G2.2**: the app on the iPad, with the kext in the guest and `virtio-gpu-pci` added to
-  the app's mac99 machine for Mac OS X.
+- **G2.2**: the app on the iPad. Tried 2026-12-20 on the user's Leopard VM (M4 iPad): the
+  kext loads and Display 1 runs at the iPad's size (the app now gives `virtio-gpu-pci`
+  `xres`/`yres` as it does the VGA), and `dispctl main 1` makes it the main display. Two
+  things still block it:
+  - **The pointer.** spice-server allows its client (absolute) mouse with no agent only when
+    there is one display (`reds_update_mouse_mode`: `qxl_count == 1 && display_channel_count
+    == 1`). With the VGA beside the virtio display it stays in server (relative) mode, the
+    guest's cursor walks off onto the VGA screen, and taps on Display 1 land there.
+  - **Resizes.** Without an agent spice-server passes the client's monitors config to no one,
+    so rotating the iPad does not reach the device.
+  The VGA cannot go: with virtio-gpu alone OpenBIOS finds no screen ("Output device screen
+  not found") and the boot stops before BootX (m6, 2026-12-20). The plan is a stand-in agent
+  in QEMU, which takes the client's mouse and monitors config in the guest's place.
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.

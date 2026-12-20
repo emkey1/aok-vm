@@ -18,8 +18,9 @@ the decisions in section 8. The stage 2 driver exists and runs on Tiger:
 `aok/macosx-virtio/README.md` covers the kext, its tests and the numbers. G0.2 and G1
 have passed on Tiger 10.4.11 and Leopard 10.5.8 (the user's iPad image, copied to m6),
 and so has G2.1 except sleep/wake: the virtio display runs as the main display, follows
-host resizes and rotation, and has a hardware cursor. Not yet done: G2.2 (the app on the
-iPad) and damage tracking.
+host resizes and rotation, and has a hardware cursor. G2.2 (the app on the iPad) runs but
+is not done: with two displays and no agent spice-server keeps the mouse relative and passes
+no resizes on (the README's "Not done yet"). Damage tracking is not done either.
 
 ## 1. Short answer
 

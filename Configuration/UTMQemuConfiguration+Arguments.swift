@@ -282,7 +282,7 @@ import Virtualization // for getting network interfaces
                 if !shouldSkipDisplay(display) {
                     f("-device")
                     filterDisplayIfRemote(display.hardware)
-                    if let vgaRamSize = displays[0].vgaRamMib {
+                    if let vgaRamSize = displays[0].vgaRamMib, !isClassicMacVirtioGPU(display) {
                         "vgamem_mb=\(vgaRamSize)"
                     }
                     if display.hardware.rawValue.lowercased().contains("vga") && isClassicMacNewWorld {
@@ -291,6 +291,12 @@ import Virtualization // for getting network interfaces
                             "xres=\(screen.width)"
                             "yres=\(screen.height)"
                         }
+                    }
+                    if isClassicMacVirtioGPU(display), let screen = classicMacScreenSize {
+                        // AOK VM: Mac OS X's VirtioGPU driver (aok/macosx-virtio) starts at the size the device
+                        // reports, so the virtio display starts at the iPad's, like the VGA beside it
+                        "xres=\(screen.width)"
+                        "yres=\(screen.height)"
                     }
                     if isDisplayGLSupported(display) && isVulkanSupported {
                         "hostmem=8G"
@@ -381,6 +387,12 @@ import Virtualization // for getting network interfaces
 
     private var isClassicMacNewWorld: Bool {
         [.ppc, .ppc64].contains(system.architecture) && system.target.rawValue == QEMUTarget_ppc.mac99.rawValue
+    }
+
+    /// AOK VM: a virtio-gpu-pci display on a Power Mac (mac99), for Mac OS X's VirtioGPU driver. It takes no
+    /// vgamem_mb, which only VGA-class devices have.
+    private func isClassicMacVirtioGPU(_ display: UTMQemuConfigurationDisplay) -> Bool {
+        isClassicMacNewWorld && display.hardware.rawValue == QEMUDisplayDevice_ppc.virtio_gpu_pci.rawValue
     }
 
     /// AOK VM: a Power Mac with no ADB (via=pmu, the default here) gets a USB keyboard and mouse from its board
