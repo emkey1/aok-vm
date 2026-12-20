@@ -103,3 +103,34 @@ between frames is the A10X's slower CPU running the guest. The poll was costing 
 (Fence latency: SUBMIT_3D fence_ctrl to fence_resp, from `-msg timestamp=on`; the same count gives the M4's
 0.89 / 1.29 / 10.73 from m4-gl6.)
 
+## Vulkan in the background, and an exception from MoltenVK (2026-12-20)
+
+The user: "Yes, start them" (the two fixes from AOK-Workstation's GPU stack, TODO graphics item (6)).
+
+- `moltenvk-background-gate.patch` (UTM's MoltenVK 05604465 + iSH-AOK's 71755f3fd0; m6
+  ~/aok-vm-bench/mvk/MoltenVK.git, branch aok-vm-bg a34754d): iOS refuses a command buffer committed from the
+  background (NotPermitted), and MoltenVK took that for a lost device and a lost GPU. Now a gate
+  (mvkAOKSetGPUAllowed, exported; defined in MVKQueue.mm so the Xcode project needs no new file) holds every
+  commit while the app is away, and a refused one loses only its own work. The app (VMSessionState) closes the
+  gate when a running machine is to run on in the background, and opens it when the app comes back; it finds
+  the function with dlopen(RTLD_NOLOAD) on the app's MoltenVK, since the Vulkan loader opens it locally.
+- `virglrenderer-venus-objc.patch` (on the fence patch; m6 ~/aok-vm-bench/virgl/src, branch aok-venus-objc
+  3c6ca3d6): every venus command dispatch runs under an Objective-C @try, so an NSException from MoltenVK ends
+  that guest's Vulkan context (a lost device to it) instead of the app and every machine in it. Not exercised:
+  nothing here makes MoltenVK throw.
+
+The test (`vkrun.sh DEVICE LABEL BGAT BGFOR`, `vkjob.sh`, `vkloop.c`): "GL Test ARM64" with Run in Background
+on runs vkloop, offscreen Vulkan on venus (a 16 MB vkCmdFillBuffer per pass, a fence wait of 5 s at most, a
+lost device made again), and BGAT seconds after the launch the bench app takes the screen for BGFOR seconds.
+(vkmark and vkcube can't be the test: everything that presents dies at once on venus here, the host saying
+"failed to import resource: invalid res_id".) On the A10X, 150 s and 25 s:
+
+- The app as it was (a10x-vk1): the moment it went to the background MoltenVK logged "Lost VkDevice after
+  MTLCommandBuffer ... Insufficient Permission (to submit GPU work from background)"; the guest's driver was
+  "stuck in fence wait", then "aborting on ring fatal error": Vulkan gone, the program killed.
+- With both patches and the app's gate (a10x-vk2, gfx-m4/bg): no pass while away (145-175 s of uptime), then
+  ~245 passes a second again, to the end of the 240 s, with no error from MoltenVK.
+
+Both runs also show, in the foreground, a fence wait running out at 5 s every 6-7 seconds (VK_TIMEOUT; Mesa:
+"stuck in fence wait"), each time after a few hundred passes at ~245 a second. Not looked into.
+

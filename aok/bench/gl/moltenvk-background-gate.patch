@@ -1,0 +1,220 @@
+From a34754d44bf612c24d190292b1196633a6e85275 Mon Sep 17 00:00:00 2001
+From: Mike Miller <emkey1@oneopa.com>
+Date: Sun, 20 Dec 2026 09:42:35 +0000
+Subject: [PATCH] iOS: hold GPU commits in the background; a refusal there is
+ not a lost GPU
+
+iOS refuses command buffers committed while the app is in the
+background (MTLCommandBufferErrorNotPermitted), and MoltenVK marked the
+device and the physical device lost on it, so every later submission
+failed: AOK VM's venus machine set to run in the background lost its
+Vulkan device the moment the app left the screen, and the guest's
+driver aborted.
+
+- mvkAOKSetGPUAllowed() (MVKAOKGPUGate.h, defined in MVKQueue.mm so the
+  Xcode project needs no new source) closes a gate the app sets as it
+  enters the background; every commit waits at it until it opens. It
+  is exported, since the project hides symbols by default.
+- On iOS a NotPermitted command buffer loses only its own work.
+
+From iSH-AOK's MoltenVK (emkey1/MoltenVK 71755f3fd0), on UTM's fork.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../MoltenVK/Commands/MVKCommandBuffer.mm     |  2 +
+ MoltenVK/MoltenVK/GPUObjects/MVKAOKGPUGate.h  | 26 ++++++++++++
+ MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm     |  2 +
+ MoltenVK/MoltenVK/GPUObjects/MVKImage.mm      |  3 ++
+ MoltenVK/MoltenVK/GPUObjects/MVKQueue.mm      | 41 +++++++++++++++++++
+ 5 files changed, 74 insertions(+)
+ create mode 100644 MoltenVK/MoltenVK/GPUObjects/MVKAOKGPUGate.h
+
+diff --git a/MoltenVK/MoltenVK/Commands/MVKCommandBuffer.mm b/MoltenVK/MoltenVK/Commands/MVKCommandBuffer.mm
+index 7915564..b56dd2d 100644
+--- a/MoltenVK/MoltenVK/Commands/MVKCommandBuffer.mm
++++ b/MoltenVK/MoltenVK/Commands/MVKCommandBuffer.mm
+@@ -16,6 +16,7 @@
+  * limitations under the License.
+  */
+ 
++#include "../GPUObjects/MVKAOKGPUGate.h"
+ #include "MVKCommandBuffer.h"
+ #include "MVKFramebuffer.h"
+ #include "MVKCommandPool.h"
+@@ -359,6 +360,7 @@
+ 	// a prefilled Metal command buffer that the app did not intend to submit, potentially
+ 	// causing unexpected side effects. But unfortunately there is nothing else we can do.
+ 	if (_prefilledMTLCmdBuffer && _prefilledMTLCmdBuffer.status == MTLCommandBufferStatusNotEnqueued) {
++		mvkAOKWaitGPUAllowed();
+ 		[_prefilledMTLCmdBuffer commit];
+ 	}
+ 
+diff --git a/MoltenVK/MoltenVK/GPUObjects/MVKAOKGPUGate.h b/MoltenVK/MoltenVK/GPUObjects/MVKAOKGPUGate.h
+new file mode 100644
+index 0000000..81be985
+--- /dev/null
++++ b/MoltenVK/MoltenVK/GPUObjects/MVKAOKGPUGate.h
+@@ -0,0 +1,26 @@
++/*
++ * MVKAOKGPUGate.h -- AOK VM (from iSH-AOK's MoltenVK, 71755f3fd0)
++ *
++ * iOS refuses GPU work from an app in the background: a command buffer
++ * committed there fails with MTLCommandBufferErrorNotPermitted, and MoltenVK
++ * took that for a lost GPU, so a guest waiting on its fences hung for good.
++ * A machine that runs in the background submits whenever its guest does, so
++ * the app closes this gate as it enters the background and opens it again as
++ * it returns; until then every commit waits here. Defined in MVKQueue.mm.
++ */
++
++#pragma once
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++/** Whether command buffers may be committed. Any thread; the app looks it up with dlsym. */
++__attribute__((visibility("default"))) void mvkAOKSetGPUAllowed(int allowed);
++
++#ifdef __cplusplus
++}
++
++/** Waits while the gate is closed. Call just before committing. */
++void mvkAOKWaitGPUAllowed();
++#endif
+diff --git a/MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm b/MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm
+index e451619..936b80f 100644
+--- a/MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm
++++ b/MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm
+@@ -16,6 +16,7 @@
+  * limitations under the License.
+  */
+ 
++#include "MVKAOKGPUGate.h"
+ #include "MVKInstance.h"
+ #include "MVKDevice.h"
+ #include "MVKQueue.h"
+@@ -4768,6 +4769,7 @@ static uint32_t mvkGetEntryProperty(io_registry_entry_t entry, CFStringRef prope
+ 		}
+ 		if (mvkBlitEnc.mtlBlitEncoder) { [mvkBlitEnc.mtlBlitEncoder endEncoding]; }
+ 		if (mvkBlitEnc.mtlCmdBuffer) {
++			mvkAOKWaitGPUAllowed();
+ 			[mvkBlitEnc.mtlCmdBuffer commit];
+ 			[mvkBlitEnc.mtlCmdBuffer waitUntilCompleted];
+ 		}
+diff --git a/MoltenVK/MoltenVK/GPUObjects/MVKImage.mm b/MoltenVK/MoltenVK/GPUObjects/MVKImage.mm
+index 3063472..a815613 100644
+--- a/MoltenVK/MoltenVK/GPUObjects/MVKImage.mm
++++ b/MoltenVK/MoltenVK/GPUObjects/MVKImage.mm
+@@ -16,6 +16,7 @@
+  * limitations under the License.
+  */
+ 
++#include "MVKAOKGPUGate.h"
+ #include "MVKImage.h"
+ #include "MVKQueue.h"
+ #include "MVKSwapchain.h"
+@@ -793,6 +794,7 @@ static MTLRegion getMTLRegion(const ImgRgn& imgRgn) {
+ 			}
+ 
+ 			[mtlBlitEnc endEncoding];
++			mvkAOKWaitGPUAllowed();
+ 			[mtlCmdBuff commit];
+ 			[mtlCmdBuff waitUntilCompleted];
+ 		}
+@@ -1562,6 +1564,7 @@ static void signalAndUntrack(const MVKSwapchainSignaler& signaler) {
+ 			}
+ 			signal(signaler.semaphore, signaler.semaphoreSignalToken, mtlCmdBuff);
+ 			signal(signaler.fence);
++			mvkAOKWaitGPUAllowed();
+ 			[mtlCmdBuff commit];
+ 		}
+ 
+diff --git a/MoltenVK/MoltenVK/GPUObjects/MVKQueue.mm b/MoltenVK/MoltenVK/GPUObjects/MVKQueue.mm
+index 42e5646..a6cb594 100644
+--- a/MoltenVK/MoltenVK/GPUObjects/MVKQueue.mm
++++ b/MoltenVK/MoltenVK/GPUObjects/MVKQueue.mm
+@@ -16,6 +16,7 @@
+  * limitations under the License.
+  */
+ 
++#include "MVKAOKGPUGate.h"
+ #include "MVKInstance.h"
+ #include "MVKQueue.h"
+ #include "MVKSurface.h"
+@@ -157,6 +158,7 @@
+ 	}
+ 	@autoreleasepool {
+ 		auto* mtlCmdBuff = getMTLCommandBuffer(cmdUse);
++		mvkAOKWaitGPUAllowed();
+ 		[mtlCmdBuff commit];
+ 		[mtlCmdBuff waitUntilCompleted];
+ 	}
+@@ -228,8 +230,19 @@
+ 	bool markDeviceLoss = !getMVKConfig().resumeLostDevice;
+ 	bool markPhysicalDeviceLoss = false;
+ 	switch (mtlCmdBuff.error.code) {
++#if !MVK_MACOS
++		// AOK VM: refused because the app is in the background (MVKAOKGPUGate.h
++		// holds commits there, but one may slip past as the app goes). The
++		// device is fine; only this command buffer's work is lost.
++		case MTLCommandBufferErrorNotPermitted:
++			vkErr = VK_ERROR_DEVICE_LOST;
++			markDeviceLoss = false;
++			break;
++#endif
+ 		case MTLCommandBufferErrorBlacklisted:
++#if MVK_MACOS
+ 		case MTLCommandBufferErrorNotPermitted:	// May also be used for command buffers executed in the background without the right entitlement.
++#endif
+ #if MVK_MACOS && !MVK_MACCAT
+ 		case MTLCommandBufferErrorDeviceRemoved:
+ #endif
+@@ -553,6 +566,7 @@
+ 
+ 	// Retrieve the result before committing MTLCommandBuffer, because finish() will destroy this instance.
+ 	VkResult rslt = mtlCmdBuff ? getConfigurationResult() : VK_ERROR_OUT_OF_POOL_MEMORY;
++	mvkAOKWaitGPUAllowed();
+ 	[mtlCmdBuff commit];
+ 	[mtlCmdBuff release];		// retained
+ 
+@@ -744,6 +758,7 @@
+ 	VkResult rslt = getConfigurationResult();
+ 	if (mtlCmdBuff) {
+ 		[mtlCmdBuff addCompletedHandler: ^(id<MTLCommandBuffer> mtlCB) { this->finish(); }];
++		mvkAOKWaitGPUAllowed();
+ 		[mtlCmdBuff commit];
+ 	} else {
+ 		finish();
+@@ -851,3 +866,29 @@
+ 	}
+ }
+ 
++
++
++#pragma mark -
++#pragma mark AOK VM: the background gate (MVKAOKGPUGate.h)
++
++#include <atomic>
++#include <condition_variable>
++#include <mutex>
++
++static std::atomic<bool> mvkAOKGPUAllowed{true};
++static std::mutex mvkAOKGateMutex;
++static std::condition_variable mvkAOKGateOpened;
++
++void mvkAOKSetGPUAllowed(int allowed) {
++	{
++		std::lock_guard<std::mutex> lock(mvkAOKGateMutex);
++		mvkAOKGPUAllowed.store(allowed != 0);
++	}
++	if (allowed) { mvkAOKGateOpened.notify_all(); }
++}
++
++void mvkAOKWaitGPUAllowed() {
++	if (mvkAOKGPUAllowed.load(std::memory_order_acquire)) { return; }
++	std::unique_lock<std::mutex> lock(mvkAOKGateMutex);
++	mvkAOKGateOpened.wait(lock, [] { return mvkAOKGPUAllowed.load(); });
++}
+-- 
+2.54.0 (Apple Git-157)
+

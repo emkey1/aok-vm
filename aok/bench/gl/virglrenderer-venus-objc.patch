@@ -1,0 +1,189 @@
+From 3c6ca3d6df79e8e484df091ce5b18db350aa5dba Mon Sep 17 00:00:00 2001
+From: Mike Miller <emkey1@oneopa.com>
+Date: Sun, 20 Dec 2026 09:05:43 +0000
+Subject: [PATCH] venus: an Objective-C exception from MoltenVK ends the
+ context, not the app
+
+MoltenVK raises NSExceptions (an unrecognized selector, for one), and
+nothing caught them: QEMU runs the renderer in the app's process, so
+the app died with every machine in it. Each command dispatch now runs
+under vkr_objc_guard (vkr_objc_guard.m, an @try), and a caught
+exception is logged and marks that context fatal, which Venus reports
+to the guest as a lost device. Anything the throw unwound past does not
+clean up, so the context is not used again.
+
+From iSH-AOK's venus fork (emkey1/virglrenderer c97e677c), where the
+guard sat in a helper file this fork lacks.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/meson.build            |  5 +++++
+ src/venus/vkr_common.h     | 20 ++++++++++++++++++++
+ src/venus/vkr_context.c    | 10 +++++++++-
+ src/venus/vkr_objc_guard.m | 23 +++++++++++++++++++++++
+ src/venus/vkr_ring.c       | 10 +++++++++-
+ src/venus/vkr_transport.c  | 10 +++++++++-
+ 6 files changed, 75 insertions(+), 3 deletions(-)
+ create mode 100644 src/venus/vkr_objc_guard.m
+
+diff --git a/src/meson.build b/src/meson.build
+index 8b448a6b..8b4e7d54 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -246,6 +246,11 @@ if with_venus
+    virgl_sources += venus_sources
+    virgl_sources += venus_codegen
+    virgl_depends += [venus_dep]
++   if with_host_darwin
++      # vkr_objc_guard: Objective-C exceptions from MoltenVK end one context
++      virgl_sources += ['venus/vkr_objc_guard.m']
++      virgl_depends += [dependency('appleframeworks', modules : ['Foundation'])]
++   endif
+ endif
+ 
+ if with_neptune
+diff --git a/src/venus/vkr_common.h b/src/venus/vkr_common.h
+index 283794b1..21c25971 100644
+--- a/src/venus/vkr_common.h
++++ b/src/venus/vkr_common.h
+@@ -356,4 +356,24 @@ vkr_seqno_ge(uint32_t a, uint32_t b)
+    return (a - b) <= INT32_MAX;
+ }
+ 
++/* AOK VM: run fn(arg), catching an Objective-C exception from the host's
++ * Vulkan (MoltenVK raises them, e.g. for a selector a category failed to
++ * provide) so that it ends one guest context instead of the whole process.
++ * Returns false when one was caught; the caller marks the context fatal.
++ * Nothing unwound between the throw and the catch runs its cleanup, so a
++ * lock taken there stays taken: the context must not be used again, which
++ * being fatal ensures. (From iSH-AOK's venus fork, c97e677c.)
++ */
++#ifdef __APPLE__
++bool
++vkr_objc_guard(void (*fn)(void *), void *arg);
++#else
++static inline bool
++vkr_objc_guard(void (*fn)(void *), void *arg)
++{
++   fn(arg);
++   return true;
++}
++#endif
++
+ #endif /* VKR_COMMON_H */
+diff --git a/src/venus/vkr_context.c b/src/venus/vkr_context.c
+index 2ea58988..2a239546 100644
+--- a/src/venus/vkr_context.c
++++ b/src/venus/vkr_context.c
+@@ -35,6 +35,13 @@
+ #include "vkr_ring.h"
+ #include "vkr_transport.h"
+ 
++/* AOK VM: vn_dispatch_command as a plain function, for vkr_objc_guard. */
++static void
++vkr_dispatch_one_command(void *dispatch)
++{
++   vn_dispatch_command(dispatch);
++}
++
+ void
+ vkr_context_add_instance(struct vkr_context *ctx,
+                          struct vkr_instance *instance,
+@@ -172,7 +179,8 @@ vkr_context_submit_cmd(struct vkr_context *ctx, const void *buffer, size_t size)
+    vkr_cs_decoder_set_buffer_stream(&ctx->decoder, buffer, size);
+ 
+    while (vkr_cs_decoder_has_command(&ctx->decoder)) {
+-      vn_dispatch_command(&ctx->dispatch);
++      if (!vkr_objc_guard(vkr_dispatch_one_command, &ctx->dispatch))
++         vkr_context_set_fatal(ctx);
+       if (vkr_context_get_fatal(ctx)) {
+          vkr_log("submit_cmd: vn_dispatch_command failed");
+ 
+diff --git a/src/venus/vkr_objc_guard.m b/src/venus/vkr_objc_guard.m
+new file mode 100644
+index 00000000..c4482051
+--- /dev/null
++++ b/src/venus/vkr_objc_guard.m
+@@ -0,0 +1,23 @@
++/*
++ * SPDX-License-Identifier: MIT
++ *
++ * vkr_objc_guard (vkr_common.h): an Objective-C exception from the host's
++ * Vulkan ends one guest context, not the process. From iSH-AOK's venus fork.
++ */
++
++#import <Foundation/Foundation.h>
++
++#include "vkr_common.h"
++
++bool
++vkr_objc_guard(void (*fn)(void *), void *arg)
++{
++   @try {
++      fn(arg);
++   } @catch (NSException *e) {
++      vkr_log("host Vulkan raised %s: %s; the context is lost", e.name.UTF8String,
++              e.reason.UTF8String);
++      return false;
++   }
++   return true;
++}
+diff --git a/src/venus/vkr_ring.c b/src/venus/vkr_ring.c
+index dc6b5789..e0a7b1fb 100644
+--- a/src/venus/vkr_ring.c
++++ b/src/venus/vkr_ring.c
+@@ -11,6 +11,13 @@
+ 
+ #include "venus-protocol/vn_protocol_renderer_dispatches.h"
+ 
++/* AOK VM: vn_dispatch_command as a plain function, for vkr_objc_guard. */
++static void
++vkr_dispatch_one_command(void *dispatch)
++{
++   vn_dispatch_command(dispatch);
++}
++
+ #include "vkr_context.h"
+ 
+ static inline void *
+@@ -227,7 +234,8 @@ vkr_ring_submit_cmd(struct vkr_ring *ring,
+    vkr_cs_decoder_set_buffer_stream(dec, buffer, size);
+ 
+    while (vkr_cs_decoder_has_command(dec)) {
+-      vn_dispatch_command(&ring->dispatch);
++      if (!vkr_objc_guard(vkr_dispatch_one_command, &ring->dispatch))
++         vkr_cs_decoder_set_fatal(dec);
+       if (vkr_cs_decoder_get_fatal(dec)) {
+          vkr_log("ring_submit_cmd: vn_dispatch_command failed");
+ 
+diff --git a/src/venus/vkr_transport.c b/src/venus/vkr_transport.c
+index 85c02945..99415ea9 100644
+--- a/src/venus/vkr_transport.c
++++ b/src/venus/vkr_transport.c
+@@ -8,6 +8,13 @@
+ #include "venus-protocol/vn_protocol_renderer_dispatches.h"
+ #include "venus-protocol/vn_protocol_renderer_transport.h"
+ 
++/* AOK VM: vn_dispatch_command as a plain function, for vkr_objc_guard. */
++static void
++vkr_dispatch_one_command(void *dispatch)
++{
++   vn_dispatch_command(dispatch);
++}
++
+ #include "vkr_context.h"
+ #include "vkr_ring.h"
+ 
+@@ -80,7 +87,8 @@ vkr_dispatch_vkExecuteCommandStreamsMESA(
+       }
+ 
+       while (vkr_cs_decoder_has_command(dec)) {
+-         vn_dispatch_command(dispatch);
++         if (!vkr_objc_guard(vkr_dispatch_one_command, dispatch))
++            vkr_context_set_fatal(ctx);
+          if (vkr_context_get_fatal(ctx))
+             break;
+       }
+-- 
+2.54.0 (Apple Git-157)
+
