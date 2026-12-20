@@ -1,0 +1,169 @@
+# gld* entry points exported by Mac OS X GL renderer plugins (nm -arch ppc -gU), produced 2026-12-20
+# 10.4.11: identical in ATIRadeon, ATIRadeon8500, ATIRadeon9700, ATIRage128, GeForce2MX, GeForce3, GeForceFX GLDrivers,
+#          OpenGL.framework GLRendererFloat.bundle and GLDriver.bundle
+# 10.5.0:  identical in the PPC slices of ATIRadeon, ATIRadeon8500, ATIRadeon9700, ATIRadeonX1000, GeForce2MX, GeForce3,
+#          GeForceFX GLDrivers and GLRendererFloat (the GMA950, GMAX3100, X2000, GeForce8xxx bundles are Intel-only)
+
+## 10.4.11 (63)
+gldAllocVertexBuffer
+gldAttachDrawable
+gldChoosePixelFormat
+gldCompleteVertexBuffer
+gldCreateBuffer
+gldCreateContext
+gldCreateFence
+gldCreateFramebuffer
+gldCreatePipelineProgram
+gldCreateQuery
+gldCreateShared
+gldCreateTexture
+gldCreateTextureLevel
+gldCreateVertexArray
+gldDeleteTexture
+gldDeleteTextureLevel
+gldDestroyBuffer
+gldDestroyContext
+gldDestroyFence
+gldDestroyFramebuffer
+gldDestroyMemoryPluginData
+gldDestroyPipelineProgram
+gldDestroyPixelFormat
+gldDestroyQuery
+gldDestroyShared
+gldDestroyVertexArray
+gldFinish
+gldFinishMemoryPluginData
+gldFinishObject
+gldFlush
+gldFlushBuffer
+gldFlushVertexArray
+gldFreeVertexBuffer
+gldGetError
+gldGetInteger
+gldGetMemoryPluginData
+gldGetPipelineProgramInfo
+gldGetQueryInfo
+gldGetRendererInfo
+gldGetString
+gldGetTextureLevel
+gldGetTextureLevelInfo
+gldGetVersion
+gldInitDispatch
+gldInitializeLibrary
+gldIsTextureResident
+gldModifyPipelineProgram
+gldModifyTexture
+gldModifyTextureLevel
+gldModifyVertexArray
+gldPageoffBuffer
+gldReclaimBuffer
+gldReclaimContext
+gldReclaimFramebuffer
+gldReclaimTexture
+gldReclaimVertexArray
+gldRelatePipelineProgram
+gldSetInteger
+gldSetMemoryPluginData
+gldTerminateLibrary
+gldTestMemoryPluginData
+gldTestObject
+gldUpdateDispatch
+
+## 10.5.0 (66)
+gldAllocVertexBuffer
+gldAttachDrawable
+gldChoosePixelFormat
+gldCompleteVertexBuffer
+gldCreateBuffer
+gldCreateContext
+gldCreateFence
+gldCreateFramebuffer
+gldCreatePipelineProgram
+gldCreateProgram
+gldCreateQuery
+gldCreateShared
+gldCreateTexture
+gldCreateTextureLevel
+gldCreateVertexArray
+gldDeleteTexture
+gldDeleteTextureLevel
+gldDestroyBuffer
+gldDestroyContext
+gldDestroyFence
+gldDestroyFramebuffer
+gldDestroyMemoryPluginData
+gldDestroyPipelineProgram
+gldDestroyPixelFormat
+gldDestroyProgram
+gldDestroyQuery
+gldDestroyShared
+gldDestroyVertexArray
+gldFinish
+gldFinishMemoryPluginData
+gldFinishObject
+gldFlush
+gldFlushBuffer
+gldFlushVertexArray
+gldFreeVertexBuffer
+gldGetError
+gldGetInteger
+gldGetMemoryPluginData
+gldGetPipelineProgramInfo
+gldGetQueryInfo
+gldGetRendererInfo
+gldGetString
+gldGetTextureLevel
+gldGetTextureLevelInfo
+gldGetVersion
+gldInitDispatch
+gldInitializeLibrary
+gldIsTextureResident
+gldModifyPipelineProgram
+gldModifyTexture
+gldModifyTextureLevel
+gldModifyVertexArray
+gldObjectPurgeable
+gldObjectUnpurgeable
+gldPageoffBuffer
+gldReclaimBuffer
+gldReclaimContext
+gldReclaimFramebuffer
+gldReclaimTexture
+gldReclaimVertexArray
+gldSetInteger
+gldSetMemoryPluginData
+gldTerminateLibrary
+gldTestMemoryPluginData
+gldTestObject
+gldUpdateDispatch
+
+## diff 10.4.11 -> 10.5.0
+> gldCreateProgram
+> gldDestroyProgram
+> gldObjectPurgeable
+> gldObjectUnpurgeable
+< gldRelatePipelineProgram
+
+## GLEngine.bundle exports (gli*), 10.4.11 (10.5.0 identical: yes)
+gliAttachDrawable
+gliAttachDrawableWithOptions
+gliChoosePixelFormat
+gliCopyAttributes
+gliCreateContext
+gliDestroyContext
+gliDestroyPixelFormat
+gliDestroyRendererInfo
+gliGetAttribute
+gliGetInteger
+gliGetVersion
+gliInitializeLibrary
+gliQueryRendererInfo
+gliSetAttribute
+gliSetInteger
+gliSwapBuffers
+gliTerminateLibrary
+
+## gldGetVersion(int*,int*,int*,int*) stores (disassembled with ppcdis.py)
+GLRendererFloat 10.4.11 / 10.5.0: 2 4 11 1024, returns 1
+GLDriver 10.4.11:                 2 4 11 512,  returns 1
+ATIRadeon8500GLDriver 10.5.0:     2 4 11 5632, returns 1 (returns 0 early if a global is unset)
