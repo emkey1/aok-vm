@@ -90,6 +90,7 @@ extension VMWindowState {
             case .nonfatalError(_): return 4
             case .fatalError(_): return 5
             case .memoryWarning: return 6
+            case .memoryWarningPaused(_): return 7
             }
         }
         
@@ -102,6 +103,7 @@ extension VMWindowState {
         case nonfatalError(String)
         case fatalError(String)
         case memoryWarning
+        case memoryWarningPaused(saved: Bool)
     }
 }
 

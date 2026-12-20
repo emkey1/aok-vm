@@ -539,15 +539,34 @@ extension VMSessionState {
     }
     #endif
     
-    func didReceiveMemoryWarning() {
-        let shouldAutosave = UserDefaults.standard.bool(forKey: "AutosaveLowMemory")
-        
-        if shouldAutosave {
-            logger.info("Saving VM state on low memory warning.")
-            Task {
-                // ignore error
-                try? await vm.saveSnapshot(name: nil)
-            }
+    var shouldAutosaveLowMemory: Bool {
+        UserDefaults.standard.bool(forKey: "AutosaveLowMemory")
+    }
+
+    /// AOK VM: the save made on a low-memory warning pauses the VM first and leaves it paused. A saved state is
+    /// restored with the disk as it was when it was saved, and upstream saved and let the VM run on, so a VM that
+    /// iOS then ended came back as it was at the warning, its disk too, losing all it wrote since (the background
+    /// save had the same fault; see didEnterBackground). Paused, the save matches the disk until the VM runs
+    /// again, and resuming it deletes the save (requestVmResume). A paused VM also stops adding to the memory
+    /// pressure that brought the warning. Returns whether the VM was paused, and whether it was saved.
+    func pauseAndSaveForLowMemory() async -> (paused: Bool, saved: Bool) {
+        guard vmState == .started else {
+            return (false, false)
+        }
+        logger.info("Pausing and saving VM state on low memory warning.")
+        do {
+            try await vm.pause()
+        } catch {
+            logger.error("error pausing on low memory: \(error)")
+            return (false, false)
+        }
+        do {
+            try await vm.saveSnapshot(name: nil)
+            logger.info("Low memory save complete")
+            return (true, true)
+        } catch {
+            logger.error("error saving on low memory: \(error)")
+            return (true, false)
         }
     }
     

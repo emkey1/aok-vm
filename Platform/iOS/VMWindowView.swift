@@ -144,9 +144,14 @@ struct VMWindowView: View {
                     }
                 })
             case .memoryWarning:
-                return Alert(title: Text("Running low on memory! AOK VM might soon be killed by iOS. You can prevent this by decreasing the amount of memory and/or JIT cache assigned to this VM"), dismissButton: .cancel(Text("OK")) {
-                    session.didReceiveMemoryWarning()
-                })
+                return Alert(title: Text("Running low on memory! AOK VM might soon be killed by iOS. You can prevent this by decreasing the amount of memory and/or JIT cache assigned to this VM"), dismissButton: .cancel(Text("OK")))
+            case .memoryWarningPaused(let saved):
+                return Alert(title: Text(saved
+                                         ? "Running low on memory! AOK VM paused this VM and saved its state, so it can be restored if iOS ends AOK VM. Resuming deletes that saved state. You can prevent this by decreasing the amount of memory and/or JIT cache assigned to this VM"
+                                         : "Running low on memory! AOK VM paused this VM but could not save its state. You can prevent this by decreasing the amount of memory and/or JIT cache assigned to this VM"),
+                             primaryButton: .default(Text("Resume")) {
+                    session.vm.requestVmResume()
+                }, secondaryButton: .cancel(Text("Stay Paused")))
             }
         })
         .onChange(of: session.windowDeviceMap) { windowDeviceMap in
@@ -197,7 +202,15 @@ struct VMWindowView: View {
         .onReceive(didReceiveMemoryWarningNotification) { _ in
             if session.activeWindow == state.id && !session.hasShownMemoryWarning {
                 session.hasShownMemoryWarning = true
-                state.alert = .memoryWarning
+                if session.shouldAutosaveLowMemory && session.vmState == .started {
+                    // AOK VM: paused and saved at the warning, not after the alert is dismissed
+                    Task { @MainActor in
+                        let result = await session.pauseAndSaveForLowMemory()
+                        state.alert = result.paused ? .memoryWarningPaused(saved: result.saved) : .memoryWarning
+                    }
+                } else {
+                    state.alert = .memoryWarning
+                }
             }
         }
         .onChange(of: scenePhase) { newValue in
