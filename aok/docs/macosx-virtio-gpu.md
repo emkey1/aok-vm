@@ -13,6 +13,13 @@ Marks used below:
 - **[R]** read in a public source at the cited URL, not checked further.
 - **[I]** inferred. Treat as a hypothesis.
 
+**Status, 2026-12-20 (later the same day).** The user approved stages 0–2 and settled
+the decisions in section 8. The stage 2 driver exists and runs on Tiger:
+`aok/macosx-virtio/README.md` covers the kext, its tests and the numbers. G0.2 and G1
+have passed. Most of G2.1 has passed: the virtio display runs as the main display,
+follows host resizes and rotation, and has a hardware cursor. Not yet done: Leopard
+10.5.8, G2.2 (the app on the iPad) and damage tracking.
+
 ## 1. Short answer
 
 **Feasible, but only the first half is cheap.** In order of risk:
@@ -538,7 +545,7 @@ ends in a check that is a go/no-go.
   the guest's registry has the `IOPCIDevice` with that range as `IODeviceMemory`.
 - G0.2: a kext maps BAR4 and reads the virtio common config (device feature bits,
   including `VIRTIO_GPU_F_VIRGL` with `-device virtio-gpu-gl-pci`). Repeat G0.1 on
-  Leopard.
+  Leopard. **Passed on Tiger** (features `0x101:30000002`). Leopard: not yet.
 
 **Stage 1: virtio transport + accelerator skeleton (2–3 weeks).**
 - A `VirtioPCI` helper (capabilities, feature negotiation, split virtqueues, INTx) and
@@ -546,6 +553,7 @@ ends in a check that is a go/no-go.
   guest-RAM backing, `SET_SCANOUT`, `TRANSFER_TO_HOST_2D`, `RESOURCE_FLUSH`.
 - G1: the kext draws a test pattern on the virtio scanout from inside running Mac OS X
   (visible in QEMU's second console) with correct colours on both 10.4 and 10.5.
+  **Passed on 10.4**, with the whole desktop rather than just a test pattern.
 
 **Stage 2: a virtio-gpu framebuffer (3–4 weeks).** Useful on its own.
 - The `IOFramebuffer` subclass of 3.3: modes from the host (any size, follows rotation),
@@ -554,7 +562,11 @@ ends in a check that is a go/no-go.
   for the boot picture only.
 - G2.1: WindowServer runs on it, Displays lists the host's sizes, the cursor is the
   hardware one, and a full-screen redraw costs no more than the NDRV path (measure with
-  the existing bench).
+  the existing bench). **Passed on 10.4**, except sleep/wake (not tried). Findings:
+  offering a fixed mode list stops the desktop from following the host (the
+  WindowServer goes back to the size it remembers whenever that size is offered), so
+  by default only the host's size is offered; and the always-on 60 Hz copy costs about
+  6% of a host core more than VGA when idle, while a full-screen redraw costs the same.
 - G2.2: it works in AOK VM on the iPad (ANGLE/Metal virglrenderer, 2D only) as well as
   on macOS QEMU.
 
@@ -601,18 +613,35 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
 ## 8. Decisions and resources needed from the user
 
 1. **Go/no-go on stages 0–2** (about two months for a better display driver), and
-   whether stage 3's spike follows straight on.
+   whether stage 3's spike follows straight on. **Go on 0–2 (2026-12-20).**
 2. **Toolchain source:** Xcode 2.5 / 3.1.4 disk images are Apple downloads that need an
    Apple developer account. The user would fetch them; nothing here downloads them.
+   **The user has both.** Xcode 2.5 is installed in the Tiger test machine on m6.
    Kernel Debug Kits for 10.4.11/10.5.x, if available, help stage 3 a lot.
 3. **Which Leopard:** our image is 10.5.0. The plugin ABI may differ by point release, so
    pick one (10.5.8 is the usual target) and stick to it. Same for Tiger (10.4.11).
+   **10.5.8.** Getting there needs Apple's combo update (759 MB) on our 10.5.0 image;
+   that download waits on the user's yes.
 4. **Device layout:** std VGA + virtio-gpu-pci (no QEMU change), or virtio-vga
-   (needs `imply VIRTIO_VGA` for mac99 and an NDRV ID change).
+   (needs `imply VIRTIO_VGA` for mac99 and an NDRV ID change). **Two devices.**
+   Arguments against, none decisive: the guest sees two displays until the virtio one
+   is made main (Mac OS X remembers that per display, and the driver keeps it across
+   resizes); the app has to show the virtio console rather than console 0 once the
+   driver runs; the VGA's 16 MiB of VRAM stays allocated. For it: Open Firmware, the
+   boot picture and safe boot (`-x` skips our kext) keep working through the NDRV, and
+   no OpenBIOS or NDRV change is needed, which virtio-vga would need.
 5. **Endianness split:** byte-swap in the guest plugin (portable to stock QEMU) or a
    big-endian guest mode in our virglrenderer fork (faster, ours only).
+   **The host-side big-endian mode (2026-12-20).** It is the faster one, for the data
+   rather than the commands. Command dwords cost almost nothing to swap in the guest:
+   under TCG on a little-endian host, a byte-reversed store (`stwbrx`) is a plain host
+   store. Bulk data is where the guest pays: vertex arrays, 16-bit indices, float
+   constants and 16-bit pixel formats would each cost extra emulated loads and stores
+   per element, against one native pass on the host during the transfer. The host flag
+   also lets Mesa's virgl encoder be ported unchanged. Stages 0–2 need no swapping
+   beyond the virtio structs.
 6. **Machine time:** the RE spike needs long gdb sessions of Tiger/Leopard under TCG.
-   m6 is shared, so these runs have to avoid timing sessions there.
+   m6 is shared, so these runs have to avoid timing sessions there. **m6.**
 7. **Licensing:** our kexts and plugin are new code. Anything copied from VMsvga2 is
    MIT-style per its headers (the SourceForge page says Simple Public License 2.0, so
    check). Anything from Mesa is MIT. Apple's headers are APSL, compatible with
