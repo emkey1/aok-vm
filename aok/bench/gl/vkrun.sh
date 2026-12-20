@@ -32,7 +32,8 @@ while [ $(( $(date +%s) - t0 )) -lt 1200 ]; do
     sleep 30
     xcrun devicectl device copy from --device $D --domain-type appDataContainer --domain-identifier app.ish.aok.vm \
         --source "Documents/$N.utm/Data/out.img" --destination $W/$L.tar > /dev/null 2>&1
-    tar -tf $W/$L.tar 2>/dev/null | grep -q vk.log && break
+    # the job may save its log early; it is finished once the log's last line is VK ... done
+    tar -xOf $W/$L.tar vk.log 2>/dev/null | grep -qE '^VK [0-9.]+ done' && break
 done
 echo "VKRUN $L after $(( $(date +%s) - t0 )) s"
 xcrun devicectl device capture screenshot --device $D --destination $W/$L.png > /dev/null 2>&1

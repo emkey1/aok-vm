@@ -155,3 +155,21 @@ With every ICD offered (a10x-vksw), the programs pick llvmpipe instead (vkmark 2
 in a machine's environment would give its Vulkan programs the iPad's GPU on screen, by a CPU copy a frame.
 vkcube's stall looks like the fence waits below.
 
+## The 5-second fence waits: venus' fence feedback (2026-12-20)
+
+`vkfence.sh` on the A10X (a10x-vkfence2), vkloop for 60 s in each of Mesa's modes:
+
+| VN_PERF | passes a second | seconds with a 5 s timeout |
+|---|---|---|
+| (none: fence feedback on) | 116 | 8 of 23 |
+| no_fence_feedback | 379 | 0 of 56 |
+| no_fence_feedback,no_semaphore_feedback | 386 | 0 of 59 |
+
+With feedback, Mesa learns that a fence has signalled from a value the host GPU writes into shared memory
+(a command appended to the submission); without it, it asks the host over the ring. On this host some of those
+writes are never seen by the guest: a wait spins to its timeout ("stuck in fence wait"), a few hundred passes
+apart. Without feedback there is no stall and each pass is faster. Not yet known why the writes go missing: the
+feedback buffer is host-visible memory that 5d26f605 imports into MoltenVK as host memory, shared with the
+guest's mapping. (An earlier run with feedback off hung; it was the first run of that job, with a fence wait in
+vkloop's teardown that has no timeout, not seen again in three runs.)
+
