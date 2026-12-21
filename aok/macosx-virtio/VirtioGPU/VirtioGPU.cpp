@@ -31,6 +31,7 @@ static const UInt16 kFixedModes[][2] = {
 };
 static const UInt32 kFixedModeCount = sizeof(kFixedModes) / sizeof(kFixedModes[0]);
 static const IODisplayModeID kHostModeBase = 0x100;
+static const UInt32 kPowerOn = 2;       /* IOFramebuffer's highest power state */
 
 static UInt32 propNumber(IOService * s, const char * key, UInt32 dflt)
 {
@@ -59,6 +60,8 @@ bool VirtioGPU::start(IOService * provider)
     fFixedModes = propNumber(this, "VirtioGPUFixedModes", 0) != 0;
     fHostMode   = kHostModeBase;
     fCurMode    = kHostModeBase;
+    fPower      = kPowerOn;
+    fPMUp       = false;
     fStartupMode = kHostModeBase;
     fCurLock    = IOSimpleLockAlloc();
     if (!fCurLock)
@@ -855,7 +858,10 @@ IOReturn VirtioGPU::gatedEnable(OSObject * o, void *, void *, void *, void *)
 
 IOReturn VirtioGPU::enableController(void)
 {
-    return fGate->runAction(&VirtioGPU::gatedEnable);
+    IOReturn r = fGate->runAction(&VirtioGPU::gatedEnable);
+    if (r == kIOReturnSuccess)
+        initPower();
+    return r;
 }
 
 bool VirtioGPU::isConsoleDevice(void)
@@ -870,10 +876,66 @@ IODeviceMemory * VirtioGPU::getApertureRange(IOPixelAperture aperture)
     return IODeviceMemory::withRange(fFBPA, fFBSize);
 }
 
+/* IOGraphics holds every call from outside (the WindowServer's too) from the start of a sleep
+ * until the driver reports kIOFBNotifyDidPowerOn. The order is IONDRVFramebuffer's. The host
+ * keeps the device's state, so there is nothing else to do. */
+void VirtioGPU::setPower(UInt32 state)
+{
+    if (state > kPowerOn)
+        state = kPowerOn;
+    if (state == fPower)
+        return;
+    VLOG("power %lu -> %lu", fPower, state);
+    bool wasOn = (fPower == kPowerOn);
+    fPower = state;
+    if (wasOn) {
+        handleEvent(kIOFBNotifyWillPowerOff);
+        handleEvent(kIOFBNotifyDidPowerOff);
+    } else if (state == kPowerOn) {
+        handleEvent(kIOFBNotifyWillPowerOn);
+        handleEvent(kIOFBNotifyDidPowerOn);
+    }
+}
+
+/* A framebuffer driver registers itself for power changes: IOFramebuffer only joins the power
+ * tree. Unregistered, it is never told that a sleep is over (see setPower). The states and
+ * the calls are IONDRVFramebuffer's; kIOPMPreventSystemSleep is what that uses for a
+ * card that cannot really sleep, and makes the Mac doze instead. */
+void VirtioGPU::initPower(void)
+{
+    static IOPMPowerState states[kPowerOn + 1] = {
+        { 1, kIOPMPreventSystemSleep, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        { 1, kIOPMPreventSystemSleep, 0, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 },
+        { 1, kIOPMPreventSystemSleep | IOPMDeviceUsable, IOPMPowerOn, IOPMPowerOn, 0, 0, 0, 0, 0, 0, 0, 0 }
+    };
+    if (fPMUp)
+        return;
+    fPMUp = true;
+    registerPowerDriver(this, states, kPowerOn + 1);
+    makeUsable();
+    changePowerStateTo(1);
+}
+
+unsigned long VirtioGPU::maxCapabilityForDomainState(IOPMPowerFlags domain)
+{
+    return (domain & IOPMPowerOn) ? kPowerOn : 0;
+}
+
+unsigned long VirtioGPU::initialPowerStateForDomainState(IOPMPowerFlags domain)
+{
+    return (domain & IOPMPowerOn) ? kPowerOn : 0;
+}
+
+unsigned long VirtioGPU::powerStateForDomainState(IOPMPowerFlags domain)
+{
+    return (domain & IOPMPowerOn) ? fPower : 0;
+}
+
 IOReturn VirtioGPU::setAttribute(IOSelect attribute, UInt32 value)
 {
     switch (attribute) {
     case kIOPowerAttribute:
+        setPower(value);
         return kIOReturnSuccess;
     default:
         return super::setAttribute(attribute, value);

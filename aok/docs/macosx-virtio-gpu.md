@@ -675,8 +675,8 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   WindowServer's draws go to the host's GPU as virgl and its render target is the scanout.
   Window moves, Expose and Dashboard work with no draw left undone. The picture matches
   Float's except 106 pixels (71 are the clock). 200 window moves take 0.4 s of WindowServer CPU against
-  Float's 1.5 s. Resolution changes work too.
-  G4 is still open: sleep/wake freezes the screen, the Dashboard ripple does not appear, and the A10X
+  Float's 1.5 s. Resolution changes and sleep/wake work too.
+  G4 is still open: the Dashboard ripple does not appear, and the A10X
   iPad has not been tried.
   Details and open problems: `aok/macosx-virtio/README.md`.
 

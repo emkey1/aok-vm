@@ -318,6 +318,15 @@ Results, Tiger 10.4.11 in the app in the iPad simulator on m6, 1280x800:
 - Resolution changes work: 1280x800 to 1024x768 and back, and to 640x480 and back, with
   a new render target each time and a right picture (`VirtioGPUFixedModes` 1, `test/guest-modes.sh`).
 
+**Sleep/wake froze the screen: our driver's fault, fixed.** IOGraphics holds every call to a
+framebuffer from the start of a sleep until the driver reports `kIOFBNotifyDidPowerOn`. Our driver was
+never asked to power on: a framebuffer driver has to register for power changes itself
+(`IONDRVFramebuffer::initForPM` does; `IOFramebuffer` only joins the power tree). `initPower` and
+`setPower` in `VirtioGPU.cpp` now do what Apple's does. It hit the plain 2D driver too: the first test
+missed it, because the WindowServer hangs only when it next asks the framebuffer something, so
+`test/sleep.sh` asks for the mode list after waking. Checked: plain virtio as the second
+display, the GL device as the main one, and twice in a row in the app with the GPU drawing. Display sleep (`pmset displaysleep 1`) works there as well.
+
 **Restarting Tiger hung: a QEMU bug, fixed in `host/qemu-0001-*.patch`.** While the time base was
 frozen (Mac OS X sets the two CPUs' alike that way), QEMU kept its offset instead of its value.
 After a warm restart that gave a negative time base, and the kernel span in its timer code.
@@ -329,11 +338,6 @@ Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float dra
 has the guest scripts (`guest-*.sh`) and the comparison (`cmpraw.py`).
 
 Open:
-- **Sleep/wake freezes the screen.** After waking, the last picture stays and the WindowServer
-  is blocked in IOGraphics (`IOFBGetPixelInformation`, a call to the framebuffer that does
-  not return). Two controls on the macOS engine woke normally: plain `virtio-gpu-pci` as the
-  second display without the accelerator, and no virtio display. Not yet known: whether
-  it is the GL device, the accelerator, being the main display, or the app.
 - The Dashboard ripple did not appear when a widget was added (the widget was drawn, nothing left
   undone). Probably Tiger wants a GPU that runs Core Image for it, which is stage 5; not checked.
 - No pointer is drawn in the app's display, with Float as with the GPU: the open bug with the

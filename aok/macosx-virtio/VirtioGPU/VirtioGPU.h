@@ -69,6 +69,8 @@ private:
     bool                        fFixedModes;
     IODisplayModeID             fHostMode;
     IODisplayModeID             fCurMode;
+    UInt32                      fPower;
+    bool                        fPMUp;
     IODisplayModeID             fStartupMode;
     UInt32                      fHostW, fHostH;
 
@@ -126,6 +128,8 @@ private:
     void     cursorSubmit(UInt32 type, bool visible);
     void     cursorWork(void);
     void     checkDisplayChange(void);
+    void     setPower(UInt32 state);
+    void     initPower(void);
     bool     modeSize(IODisplayModeID mode, UInt32 * w, UInt32 * h);
     void     drawTestPattern(UInt32 w, UInt32 h);
 
@@ -171,6 +175,9 @@ public:
     virtual IOReturn getStartupDisplayMode(IODisplayModeID * mode, IOIndex * depth);
     virtual IOReturn getTimingInfoForDisplayMode(IODisplayModeID mode, IOTimingInformation * info);
 
+    virtual unsigned long maxCapabilityForDomainState(IOPMPowerFlags domain);
+    virtual unsigned long initialPowerStateForDomainState(IOPMPowerFlags domain);
+    virtual unsigned long powerStateForDomainState(IOPMPowerFlags domain);
     virtual IOReturn setAttribute(IOSelect attribute, UInt32 value);
     virtual IOReturn getAttribute(IOSelect attribute, UInt32 * value);
     virtual IOItemCount getConnectionCount(void);
