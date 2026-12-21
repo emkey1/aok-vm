@@ -100,13 +100,56 @@ bool VirtioGPU::start(IOService * provider)
         virtioStop();
         return false;
     }
+    if (propNumber(this, "VirtioGPUAccelerator", 0))
+        startAccelerator();
     VLOG("started: host %lux%lu, buffer %lux%lu, %lu modes, refresh %lu ms, cursor %s",
          fHostW, fHostH, fMaxW, fMaxH, (unsigned long) getDisplayModeCount(), fRefreshMS, fHWCursor ? "hardware" : "software");
     return true;
 }
 
+/* Stage 3: an IOAccelerator below us that names our GL plugin, found by Apple's GL stack
+ * through our IOAccelTypes and IOAccelIndex (VirtioGPUAccel.h). */
+void VirtioGPU::startAccelerator(void)
+{
+    OSString * name = OSDynamicCast(OSString, getProperty("VirtioGPUGLBundle"));
+    VirtioGPUAccel * a = new VirtioGPUAccel;
+    if (!a || !a->init()) {
+        if (a) a->release();
+        return;
+    }
+    if (name)
+        a->setProperty("IOGLBundleName", name);
+    /* WindowServer reads AccelCaps once, when its GL compositor starts, as the display's
+     * caps; the display's GL path needs (caps & 3) == 3, and with no AccelCaps the display
+     * is never composited with GL (Leopard CoreGraphics _CGXGLDisplayContextInitialize). */
+    a->setProperty("AccelCaps", (UInt64) propNumber(this, "VirtioGPUAccelCaps", 3), 32);
+    VLOG("accelerator: attach");
+    if (!a->attach(this)) {
+        a->release();
+        return;
+    }
+    VLOG("accelerator: register");
+    a->registerService();
+    VLOG("accelerator: path");
+    char path[512];
+    int len = sizeof(path);
+    if (a->getPath(path, &len, gIOServicePlane)) {
+        setProperty("IOAccelTypes", path);
+        setProperty("IOAccelIndex", (UInt64) 0, 32);
+    }
+    fAccel = a;
+    VLOG("accelerator %s, GL bundle %s", path, name ? name->getCStringNoCopy() : "(none)");
+}
+
 void VirtioGPU::stop(IOService * provider)
 {
+    if (fAccel) {
+        removeProperty("IOAccelTypes");
+        removeProperty("IOAccelIndex");
+        fAccel->terminate();
+        fAccel->release();
+        fAccel = 0;
+    }
     if (fTimer) fTimer->cancelTimeout();
     if (fIntr) fIntr->disable();
     virtioStop();
@@ -143,6 +186,12 @@ IOReturn VirtioGPU::setProperties(OSObject * properties)
         setProperty("VirtioGPURefreshHz", n);
         VLOG("refresh %lu ms", fRefreshMS);
         return kIOReturnSuccess;
+    }
+    n = OSDynamicCast(OSNumber, d->getObject("VirtioGPUAccelerator"));
+    if (n) {
+        if (n->unsigned32BitValue() && !fAccel)
+            startAccelerator();
+        return fAccel ? kIOReturnSuccess : kIOReturnError;
     }
     return super::setProperties(properties);
 }

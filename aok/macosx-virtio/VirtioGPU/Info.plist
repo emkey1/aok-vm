@@ -42,6 +42,12 @@
 			<integer>0</integer>
 			<key>VirtioGPUHardwareCursor</key>
 			<integer>1</integer>
+			<key>VirtioGPUAccelerator</key>
+			<integer>0</integer>
+			<key>VirtioGPUAccelCaps</key>
+			<integer>3</integer>
+			<key>VirtioGPUGLBundle</key>
+			<string>AOKVirtioGLDriver</string>
 			<key>VirtioGPUTestPattern</key>
 			<integer>0</integer>
 		</dict>

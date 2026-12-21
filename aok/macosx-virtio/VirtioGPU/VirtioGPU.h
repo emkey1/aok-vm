@@ -19,6 +19,7 @@
 #include <IOKit/IOFilterInterruptEventSource.h>
 #include <IOKit/IOInterruptEventSource.h>
 #include "VirtioPCI.h"
+#include "VirtioGPUAccel.h"
 
 #define VirtioGPU org_aokvm_VirtioGPU
 
@@ -30,6 +31,7 @@ class VirtioGPU : public IOFramebuffer
 
 private:
     IOPCIDevice *               fPCI;
+    VirtioGPUAccel *            fAccel;
     VirtioPCI                   fVirtio;
     VirtioQueue                 fCtrlQ;
     VirtioQueue                 fCursorQ;
@@ -111,6 +113,7 @@ private:
     IOReturn attachBacking(UInt32 id, UInt32 pa, UInt32 len);
     IOReturn setScanout(UInt32 resource, UInt32 w, UInt32 h);
     IOReturn transferAndFlush(UInt32 resource, UInt32 w, UInt32 h, bool flush);
+    void startAccelerator(void);
     void     cursorSubmit(UInt32 type, bool visible);
     void     cursorWork(void);
     void     checkDisplayChange(void);
