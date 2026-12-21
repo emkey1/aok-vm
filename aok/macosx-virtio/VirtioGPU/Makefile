@@ -13,12 +13,12 @@ KFLAGS   := -arch ppc -pipe -Os -Wall -Wno-unused-parameter -fmessage-length=0 \
             -force_cpusubtype_ALL -fno-exceptions -msoft-float -static -mlong-branch \
             -DKERNEL -DKERNEL_PRIVATE -DDRIVER_PRIVATE -DAPPLE -DNeXT
 CXXFLAGS := -x c++ -fapple-kext -fno-rtti -fcheck-new $(KFLAGS)
-OBJS     := build/VirtioPCI.o build/VirtioGPU.o build/VirtioGPUAccel.o build/VirtioGPUSurface.o
+OBJS     := build/VirtioPCI.o build/VirtioGPU.o build/VirtioGPUAccel.o build/VirtioGPUSurface.o build/VirtioGPU3D.o
 KEXT     := build/VirtioGPU.kext
 
 all: $(KEXT)
 
-build/%.o: %.cpp VirtioGPU.h VirtioGPUAccel.h VirtioGPUSurface.h VirtioPCI.h virtio_gpu_proto.h
+build/%.o: %.cpp VirtioGPU.h VirtioGPUAccel.h VirtioGPUSurface.h VirtioGPU3D.h VirtioPCI.h virtio_gpu_proto.h
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 

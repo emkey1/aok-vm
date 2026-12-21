@@ -471,8 +471,10 @@ opcodes.
   ("guest is big-endian") that byte-swaps command dwords and declared vertex/index
   buffers on the host, where the CPU is native ARM rather than emulated PPC [I]. Pixel
   data needs no swap if formats are chosen by memory order: Mac OS X's x,R,G,B bytes are
-  Gallium's `A8R8G8B8`/`X8R8G8B8` array-order formats [I; check that virglrenderer
-  accepts them on GLES/ANGLE].
+  Gallium's `A8R8G8B8`/`X8R8G8B8` array-order formats. **Settled (2026-12-21) [V]:** no
+  host flag is needed. The guest writes the stream little-endian itself (one `stwbrx` per dword),
+  and virglrenderer needed only those two formats on GLES, which it rejected
+  (`aok/macosx-virtio/host/`).
 - **Reusing Mesa's virgl driver.** Mesa's `src/gallium/drivers/virgl` plus a winsys is
   the encoder we need, and the `vtest` winsys shows a non-DRM transport (resource create,
   transfer, submit, fence wait) [R]. But it is a Gallium driver: it wants Mesa's
@@ -651,8 +653,8 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   (`gldRenderQuads`, `gldLoadTextureLevelBuffer`, ...), which made them readable in about
   a day. On Leopard only the first part is verified, because its WindowServer does not
   composite ordinary windows with GL. Stage 4 can start from Tiger. Its test bed exists: m6's macOS QEMU builds have no GL,
-  but the iOS Simulator PowerPC engine links virglrenderer and has `virtio-gpu-gl-pci`
-  (seen in the binary; Tiger has not been booted with it).
+  but the iOS Simulator PowerPC engine links virglrenderer and has `virtio-gpu-gl-pci`,
+  and Tiger boots on it.
 
 **Stage 4: Quartz Extreme through virgl (2–3 months).**
 - Kernel: `IOAccelerator` subclass, surface user client (public selectors), GL-context
@@ -662,6 +664,10 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   endianness split (guest swap or host flag).
 - Present: the compositor's drawable is the scanout resource; `SET_SCANOUT` it and
   `RESOURCE_FLUSH`.
+- *First step done (2026-12-21, Tiger on m6) [V]:* the kext's virgl context client, and
+  clears, uploads, GPU copies and readbacks that are exact to the pixel from the
+  big-endian guest. Next: the plugin's compositor subset as virgl draws, and the GL
+  device's display seen in the app. `aok/macosx-virtio/README.md` has the details.
 - G4: QE on, window moves, Exposé and Dashboard ripple on the GPU, no corruption after
   sleep/wake and resolution changes, measurably lower guest CPU while dragging windows
   than without QE, on m6 and on the A10X iPad.

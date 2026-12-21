@@ -36,6 +36,9 @@ private:
     VirtioQueue                 fCtrlQ;
     VirtioQueue                 fCursorQ;
     bool                        fVirtioUp;
+    bool                        fVirgl;         /* VIRTIO_GPU_F_VIRGL, negotiated */
+    UInt32                      fCapsets;
+    volatile SInt32             f3DID;          /* the last context, resource or fence number given out */
 
     IOWorkLoop *                fWL;
     IOCommandGate *             fGate;
@@ -106,6 +109,7 @@ private:
     bool     virtioStart(void);
     void     virtioStop(void);
     IOReturn ctrlSubmit(UInt32 n, const UInt32 * reqLen, const UInt32 * respLen, UInt32 * respType);
+    IOReturn ctrlWait(UInt32 n, UInt32 * respType);
     IOReturn ctrlCmd(UInt32 reqLen, UInt32 respLen, UInt32 * respType);
     IOReturn getDisplayInfo(UInt32 * w, UInt32 * h);
     void     fetchEDID(void);
@@ -114,6 +118,7 @@ private:
     IOReturn setScanout(UInt32 resource, UInt32 w, UInt32 h);
     IOReturn transferAndFlush(UInt32 resource, UInt32 w, UInt32 h, bool flush);
     void startAccelerator(void);
+    static IOReturn gatedCommand3D(OSObject * o, void * req, void *, void *, void *);
     void     cursorSubmit(UInt32 type, bool visible);
     void     cursorWork(void);
     void     checkDisplayChange(void);
@@ -130,6 +135,13 @@ public:
         *base = fFBVA; *stride = fStride;
         return true;
     }
+    /* virgl, for VirtioGPUContextClient. command3D sends one control command and waits for
+     * its answer: req (reqLen bytes), then dataLen bytes at physical address dataPA (0 for
+     * none), then respLen bytes of answer, copied to resp if it is not 0. */
+    bool has3D(void) { return fVirgl && fVirtioUp; }
+    UInt32 capsetCount(void) { return fCapsets; }
+    UInt32 new3DID(void) { return (UInt32) OSIncrementAtomic((SInt32 *) &f3DID) + 1; }
+    IOReturn command3D(const void * req, UInt32 reqLen, UInt32 dataPA, UInt32 dataLen, void * resp, UInt32 respLen);
     virtual IOService * probe(IOService * provider, SInt32 * score);
     virtual bool start(IOService * provider);
     virtual void stop(IOService * provider);

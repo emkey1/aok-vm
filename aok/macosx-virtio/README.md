@@ -257,6 +257,40 @@ flushes through the context's dispatch table, not `gldFlush`). Mappings are not 
 when the display mode changes. Leopard's WindowServer does not composite windows with
 GL in normal use, so there the compositing and own-draw parts are unverified.
 
+## Stage 4, first step: virgl from the guest (Tiger 10.4.11, m6, 2026-12-21)
+
+The kext has a virgl context client (`VirtioGPU3D.h`, type 0x200 on the accelerator): one
+virgl context per open, 3D resources with mapped guest backing, transfers both ways, a
+256 KB mapped command buffer, and submission with or without a fence. It exists only when
+the device offers virgl (`virtio-gpu-gl-pci`); on plain `virtio-gpu-pci` the open fails and
+the display works as before (checked).
+
+`gl/virgl3d.c` drives it with no GL library, and every pixel is read back. With the patched
+virglrenderer all of it passes: clears of A8R8G8B8, B8G8R8A8 and R8G8B8A8 targets, an
+A8R8G8B8 upload copied on the GPU to B8G8R8A8, and X8R8G8B8 up and back (0 of 24,000 pixels
+wrong each). A small unfenced submission took 0.15 ms.
+
+**Byte order.** Commands, vertices and constants are written little-endian by the guest.
+Pixels stay in Mac OS X's own order, which virgl calls A8R8G8B8/X8R8G8B8. On GLES
+virglrenderer did not know those two formats ("Unknown format is 4"), so with the GL device
+even the plain framebuffer was refused (`SET_SCANOUT` failed with 0x1203) and the virtio display
+stayed off. `host/` has the two virglrenderer patches (m6 `~/aok-vm-bench/virgl/src-be`,
+branch `aok-be-argb`, on c78e081c; not pushed to the fork, not in any app build):
+1. `egl`: the fence thread's context gets the current context's EGL config. ANGLE in the simulator
+   refuses one without a config; QEMU then never completes a fenced command, and the guest hangs.
+2. `vrend`: the two formats, stored as RGBA8 and reordered on the CPU as BGRA already is.
+
+The test bed is `test/simqemu.sh`: the simulator's PowerPC engine, run standalone with
+`simctl spawn` in the simulator "AOK vgpu". `VIRGL=` chooses the directory of another
+libvirglrenderer:
+
+    DISK=$PWD/tiger-build.qcow2 ENGINE=$PWD/simqemu.sh GPU=virtio-gpu-gl-pci,id=vgpu \
+      VIRGL=~/aok-vm-bench/virgl/out-be-ios_simulator-tci/lib bash tvm.sh g1
+
+Not checked: the picture on the GL device's display. `SET_SCANOUT` succeeds now, but QMP
+screendump cannot show it (it reads the console's software surface, which a GL scanout never
+updates), so it needs the app or a SPICE client. Also not checked: Leopard, and an iPad.
+
 ## Not done yet
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.

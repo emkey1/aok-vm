@@ -1,0 +1,48 @@
+From f3c007a284a477de7d1fdcd0faeaf4f6ac1173ef Mon Sep 17 00:00:00 2001
+From: Mike Miller <emkey1@oneopa.com>
+Date: Mon, 21 Dec 2026 16:21:15 +0000
+Subject: [PATCH 1/2] egl: use the current context's config on an external
+ display, so fences retire
+
+With a display from the client (virgl_egl_init_external) there is no config,
+and ANGLE in the iOS Simulator refuses a context without one (EGL_BAD_CONFIG).
+The sync thread then does not start; with VIRGL_RENDERER_ASYNC_FENCE_CB nothing
+polls instead, so a fenced command never completes and the guest hangs.
+
+Assisted-by: Claude:claude-opus-5-5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/vrend/vrend_winsys_egl.c | 14 +++++++++++++-
+ 1 file changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/src/vrend/vrend_winsys_egl.c b/src/vrend/vrend_winsys_egl.c
+index 184a5eea..77c074e8 100644
+--- a/src/vrend/vrend_winsys_egl.c
++++ b/src/vrend/vrend_winsys_egl.c
+@@ -715,10 +715,22 @@ virgl_renderer_gl_context virgl_egl_create_context(struct virgl_egl *egl, struct
+       ctx_att[5] = EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT;
+    }
+ 
++   /* A display from outside (virgl_egl_init_external) comes without a config, and
++    * not every EGL makes a context without one: use the current context's. */
++   EGLConfig conf = egl->egl_conf;
++   if (!conf && eglGetCurrentContext() != EGL_NO_CONTEXT) {
++      EGLint id_att[] = { EGL_CONFIG_ID, 0, EGL_NONE }, num = 0;
++      if (!eglQueryContext(egl->egl_display, eglGetCurrentContext(), EGL_CONFIG_ID, &id_att[1]) ||
++          !id_att[1] || !eglChooseConfig(egl->egl_display, id_att, &conf, 1, &num) || num < 1)
++         conf = egl->egl_conf;
++   }
++
+    egl_ctx = eglCreateContext(egl->egl_display,
+-                             egl->egl_conf,
++                             conf,
+                              vparams->shared ? eglGetCurrentContext() : EGL_NO_CONTEXT,
+                              ctx_att);
++   if (egl_ctx == EGL_NO_CONTEXT)
++      virgl_error("eglCreateContext %u.%u failed: 0x%x\n", vparams->major_ver, vparams->minor_ver, eglGetError());
+    return (virgl_renderer_gl_context)egl_ctx;
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+

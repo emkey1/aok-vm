@@ -14,6 +14,7 @@ OSDefineMetaClassAndStructors(org_aokvm_VirtioGPU, IOFramebuffer)
 enum {
     kResFB        = 1,
     kResCursor    = 2,
+    k3DFirstID    = 16,             /* contexts, resources and fences of the 3D clients follow */
     kCmdSlot      = 1024,
     kCmdRespOff   = 2048,
     kCurImgBytes  = kVGPUCursorSide * kVGPUCursorSide * 4,
@@ -235,7 +236,9 @@ bool VirtioGPU::virtioStart(void)
     }
     if (!(f0 & kVirtioGPUFEDID))
         fEDIDOn = false;
-    fVirtio.driverFeatures(0, fEDIDOn ? kVirtioGPUFEDID : 0);
+    fVirgl = (f0 & kVirtioGPUFVirgl) && propNumber(this, "VirtioGPUVirgl", 1);
+    f3DID = k3DFirstID;
+    fVirtio.driverFeatures(0, (fEDIDOn ? kVirtioGPUFEDID : 0) | (fVirgl ? kVirtioGPUFVirgl : 0));
     fVirtio.driverFeatures(1, kVirtioFVersion1Bit);
     fVirtio.setStatus(kVStatusFeaturesOK);
     if (!(fVirtio.status() & kVStatusFeaturesOK)) {
@@ -258,6 +261,8 @@ bool VirtioGPU::virtioStart(void)
     fVirtioUp = true;
 
     UInt32 nscan = fVirtio.cfgRead32(kVGPUCfgNumScanouts);
+    fCapsets = fVirgl ? fVirtio.cfgRead32(kVGPUCfgNumCapsets) : 0;
+    setProperty("VirtioGPUVirglContexts", fVirgl);
     UInt32 ev = fVirtio.cfgRead32(kVGPUCfgEventsRead);
     if (ev)
         fVirtio.cfgWrite32(kVGPUCfgEventsClear, ev);
@@ -363,6 +368,12 @@ IOReturn VirtioGPU::ctrlSubmit(UInt32 n, const UInt32 * reqLen, const UInt32 * r
         fCtrlQ.setDesc(2 * i + 1, resp, respLen[i], kVRingDescFWrite, 0);
         fCtrlQ.publish(2 * i);
     }
+    return ctrlWait(n, respType);
+}
+
+/* Kick n published commands and wait for all their answers. */
+IOReturn VirtioGPU::ctrlWait(UInt32 n, UInt32 * respType)
+{
     UInt16 want = fCtrlQ.usedSeen + n;
     fCtrlQ.kick();
 
@@ -395,6 +406,38 @@ IOReturn VirtioGPU::ctrlSubmit(UInt32 n, const UInt32 * reqLen, const UInt32 * r
 IOReturn VirtioGPU::ctrlCmd(UInt32 reqLen, UInt32 respLen, UInt32 * respType)
 {
     return ctrlSubmit(1, &reqLen, &respLen, respType);
+}
+
+struct Command3D { const void * req; UInt32 reqLen, dataPA, dataLen; void * resp; UInt32 respLen; };
+
+IOReturn VirtioGPU::gatedCommand3D(OSObject * o, void * arg, void *, void *, void *)
+{
+    VirtioGPU * me = (VirtioGPU *) o;
+    Command3D * c = (Command3D *) arg;
+    if (!me->fVirtioUp)
+        return kIOReturnNotReady;
+    bcopy(c->req, me->fCmdVA, c->reqLen);
+    bzero(me->fCmdVA + kCmdRespOff, c->respLen);
+    UInt16 d = 0;
+    me->fCtrlQ.setDesc(0, me->fCmdPA, c->reqLen, kVRingDescFNext, 1);
+    if (c->dataLen) {
+        d = 1;
+        me->fCtrlQ.setDesc(1, c->dataPA, c->dataLen, kVRingDescFNext, 2);
+    }
+    me->fCtrlQ.setDesc(d + 1, me->fCmdPA + kCmdRespOff, c->respLen, kVRingDescFWrite, 0);
+    me->fCtrlQ.publish(0);
+    IOReturn r = me->ctrlWait(1, 0);
+    if (c->resp)
+        bcopy(me->fCmdVA + kCmdRespOff, c->resp, c->respLen);
+    return r;
+}
+
+IOReturn VirtioGPU::command3D(const void * req, UInt32 reqLen, UInt32 dataPA, UInt32 dataLen, void * resp, UInt32 respLen)
+{
+    Command3D c = { req, reqLen, dataPA, dataLen, resp, respLen };
+    if (reqLen > kCmdSlot || respLen > PAGE_SIZE - kCmdRespOff)
+        return kIOReturnBadArgument;
+    return fGate->runAction(&VirtioGPU::gatedCommand3D, &c);
 }
 
 static void hdrInit(void * buf, UInt32 len, UInt32 type)

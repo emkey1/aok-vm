@@ -97,7 +97,18 @@ enum {
     VIRTIO_GPU_CMD_TRANSFER_TO_HOST_2D     = 0x0105,
     VIRTIO_GPU_CMD_RESOURCE_ATTACH_BACKING = 0x0106,
     VIRTIO_GPU_CMD_RESOURCE_DETACH_BACKING = 0x0107,
+    VIRTIO_GPU_CMD_GET_CAPSET_INFO         = 0x0108,
+    VIRTIO_GPU_CMD_GET_CAPSET              = 0x0109,
     VIRTIO_GPU_CMD_GET_EDID                = 0x010a,
+
+    VIRTIO_GPU_CMD_CTX_CREATE              = 0x0200,
+    VIRTIO_GPU_CMD_CTX_DESTROY             = 0x0201,
+    VIRTIO_GPU_CMD_CTX_ATTACH_RESOURCE     = 0x0202,
+    VIRTIO_GPU_CMD_CTX_DETACH_RESOURCE     = 0x0203,
+    VIRTIO_GPU_CMD_RESOURCE_CREATE_3D      = 0x0204,
+    VIRTIO_GPU_CMD_TRANSFER_TO_HOST_3D     = 0x0205,
+    VIRTIO_GPU_CMD_TRANSFER_FROM_HOST_3D   = 0x0206,
+    VIRTIO_GPU_CMD_SUBMIT_3D               = 0x0207,
 
     VIRTIO_GPU_CMD_UPDATE_CURSOR           = 0x0300,
     VIRTIO_GPU_CMD_MOVE_CURSOR             = 0x0301,
@@ -118,6 +129,7 @@ enum {
 };
 
 enum { kVGPUMaxScanouts = 16 };
+enum { VIRTIO_GPU_FLAG_FENCE = 1 };
 
 struct vgpu_ctrl_hdr {
     UInt32 type;
@@ -219,6 +231,47 @@ struct vgpu_resp_edid {
     UInt8  edid[1024];
 } __attribute__((packed));
 
+/* 3D (VIRTIO_GPU_F_VIRGL) */
+struct vgpu_resp_capset_info {
+    struct vgpu_ctrl_hdr hdr;
+    UInt32 capset_id;
+    UInt32 capset_max_version;
+    UInt32 capset_max_size;
+    UInt32 padding;
+} __attribute__((packed));
+
+struct vgpu_ctx_create {
+    struct vgpu_ctrl_hdr hdr;
+    UInt32 nlen;
+    UInt32 context_init;
+    char   debug_name[64];
+} __attribute__((packed));
+
+struct vgpu_ctx_resource {            /* also CTX_DESTROY's and GET_CAPSET_INFO's shape */
+    struct vgpu_ctrl_hdr hdr;
+    UInt32 resource_id;
+    UInt32 padding;
+} __attribute__((packed));
+
+struct vgpu_resource_create_3d {
+    struct vgpu_ctrl_hdr hdr;
+    UInt32 resource_id, target, format, bind, width, height, depth;
+    UInt32 array_size, last_level, nr_samples, flags, padding;
+} __attribute__((packed));
+
+struct vgpu_transfer_host_3d {
+    struct vgpu_ctrl_hdr hdr;
+    UInt32 x, y, z, w, h, d;
+    UInt64 offset;
+    UInt32 resource_id, level, stride, layer_stride;
+} __attribute__((packed));
+
+struct vgpu_cmd_submit {              /* followed by size bytes of commands */
+    struct vgpu_ctrl_hdr hdr;
+    UInt32 size;
+    UInt32 padding;
+} __attribute__((packed));
+
 /* Compile-time size checks against the specification's layouts. */
 #define VGPU_CHECK(name, t, n) typedef char name[(sizeof(t) == (n)) ? 1 : -1]
 VGPU_CHECK(vgpu_chk_desc, struct vring_desc, 16);
@@ -230,6 +283,12 @@ VGPU_CHECK(vgpu_chk_flush, struct vgpu_resource_flush, 48);
 VGPU_CHECK(vgpu_chk_t2d, struct vgpu_transfer_to_host_2d, 56);
 VGPU_CHECK(vgpu_chk_attach, struct vgpu_resource_attach_backing, 32 + 16);
 VGPU_CHECK(vgpu_chk_cursor, struct vgpu_update_cursor, 56);
+VGPU_CHECK(vgpu_chk_capinfo, struct vgpu_resp_capset_info, 40);
+VGPU_CHECK(vgpu_chk_ctx, struct vgpu_ctx_create, 96);
+VGPU_CHECK(vgpu_chk_ctxres, struct vgpu_ctx_resource, 32);
+VGPU_CHECK(vgpu_chk_create3d, struct vgpu_resource_create_3d, 72);
+VGPU_CHECK(vgpu_chk_t3d, struct vgpu_transfer_host_3d, 72);
+VGPU_CHECK(vgpu_chk_submit, struct vgpu_cmd_submit, 32);
 VGPU_CHECK(vgpu_chk_edid, struct vgpu_resp_edid, 32 + 1024);
 
 #endif

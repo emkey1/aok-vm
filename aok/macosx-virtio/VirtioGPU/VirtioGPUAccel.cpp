@@ -2,6 +2,7 @@
 #include "VirtioGPUAccel.h"
 #include "VirtioGPU.h"
 #include "VirtioGPUSurface.h"
+#include "VirtioGPU3D.h"
 
 #define super IOAccelerator
 OSDefineMetaClassAndStructors(org_aokvm_VirtioGPUAccel, IOAccelerator)
@@ -54,6 +55,8 @@ IOReturn VirtioGPUAccel::newUserClient(task_t owningTask, void * securityID, UIn
         c = new VirtioGPUSurface;
     else if (type == kVirtioGPUBufferClientType)
         c = new VirtioGPUBufferClient;
+    else if (type == kVirtioGPUContextClientType)
+        c = new VirtioGPUContextClient;
     else
         return kIOReturnUnsupported;
     if (!c || !c->initWithTask(owningTask, securityID, type) || !c->attach(this)) {

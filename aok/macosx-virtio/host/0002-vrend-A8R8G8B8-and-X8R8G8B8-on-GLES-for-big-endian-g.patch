@@ -1,0 +1,166 @@
+From f31f8d92db7585234a7958ac60acf8904844f890 Mon Sep 17 00:00:00 2001
+From: Mike Miller <emkey1@oneopa.com>
+Date: Mon, 21 Dec 2026 16:21:15 +0000
+Subject: [PATCH 2/2] vrend: A8R8G8B8 and X8R8G8B8 on GLES, for big-endian
+ guests
+
+They are the bytes A, R, G, B, Mac OS X's own 32-bit pixels on PowerPC. GLES
+has no upload format for them, so they were unknown formats. Store them as
+RGBA8 and reorder on the CPU at upload and readback, as BGRA already is.
+
+Checked with a Mac OS X 10.4 PowerPC guest: clear, upload, copy to B8G8R8A8 and
+readback are exact.
+
+Assisted-by: Claude:claude-opus-5-5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/vrend/vrend_formats.c  |  9 ++++++
+ src/vrend/vrend_renderer.c | 56 +++++++++++++++++++++++++++++++-------
+ 2 files changed, 55 insertions(+), 10 deletions(-)
+
+diff --git a/src/vrend/vrend_formats.c b/src/vrend/vrend_formats.c
+index 40ed4d55..aafe9fb1 100644
+--- a/src/vrend/vrend_formats.c
++++ b/src/vrend/vrend_formats.c
+@@ -364,6 +364,14 @@ static struct vrend_format_table gles_bgra_formats[] = {
+   { VIRGL_FORMAT_B8G8R8A8_SRGB,  GL_SRGB8_ALPHA8, GL_RGBA,     GL_UNSIGNED_BYTE, NO_SWIZZLE, view_class_32 },
+ };
+ 
++/* A big-endian guest's 32-bit pixels (Mac OS X on PowerPC): the bytes A, R, G, B.
++ * GLES has no upload format for them, so like BGRA they are stored as RGBA8 and
++ * reordered on the CPU (vrend_swizzle_data_argb). */
++static struct vrend_format_table gles_argb_formats[] = {
++  { VIRGL_FORMAT_X8R8G8B8_UNORM, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, RGB1_SWIZZLE, view_class_32 },
++  { VIRGL_FORMAT_A8R8G8B8_UNORM, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, NO_SWIZZLE, view_class_32 },
++};
++
+ static bool color_format_can_readback(struct vrend_format_table *virgl_format, int gles_ver)
+ {
+    GLint imp = 0;
+@@ -607,6 +615,7 @@ void vrend_build_format_list_gles(void)
+    * transfers to/from the host.
+    */
+   add_formats(gles_bgra_formats);
++  add_formats(gles_argb_formats);
+ 
+   /* The Z32 format is required, but OpenGL ES does not support
+    * using it as a depth buffer. We just fake support with Z24
+diff --git a/src/vrend/vrend_renderer.c b/src/vrend/vrend_renderer.c
+index ca2dc137..b25436ec 100644
+--- a/src/vrend/vrend_renderer.c
++++ b/src/vrend/vrend_renderer.c
+@@ -988,6 +988,32 @@ bool vrend_format_is_bgra(enum virgl_formats format) {
+            format == VIRGL_FORMAT_B8G8R8A8_SRGB);
+ }
+ 
++/* The bytes A, R, G, B in memory: a big-endian guest's native 32-bit pixels. */
++static bool vrend_format_is_argb(enum virgl_formats format) {
++   return (format == VIRGL_FORMAT_X8R8G8B8_UNORM ||
++           format == VIRGL_FORMAT_A8R8G8B8_UNORM);
++}
++
++/* GLES converts no formats in glTexSubImage and glReadPixels, so these are
++ * stored as RGBA8 and reordered on the CPU. */
++static bool vrend_format_needs_cpu_swizzle(enum virgl_formats format) {
++   return vrend_format_is_bgra(format) || vrend_format_is_argb(format);
++}
++
++static void vrend_swizzle_data_argb(uint64_t size, void *data, bool upload) {
++   uint8_t *p = data;
++   for (uint64_t i = 0; i + 4 <= size; i += 4) {
++      uint32_t v;
++      memcpy(&v, p + i, 4);
++#if UTIL_ARCH_BIG_ENDIAN
++      v = upload ? (v << 8) | (v >> 24) : (v >> 8) | (v << 24);
++#else
++      v = upload ? (v >> 8) | (v << 24) : (v << 8) | (v >> 24);
++#endif
++      memcpy(p + i, &v, 4);
++   }
++}
++
+ static GLuint vrend_resource_get_internal_format_override(const struct vrend_resource *res)
+ {
+    /* Some shared resources imported to guest mesa as EGL images occupy 24bpp instead of more common 32bpp.
+@@ -5011,6 +5037,8 @@ int vrend_clear_texture(struct vrend_context* ctx,
+       uint8_t temp = ((uint8_t*)data)[0];
+       ((uint8_t*)data)[0] = ((uint8_t*)data)[2];
+       ((uint8_t*)data)[2] = temp;
++   } else if (vrend_state.use_gles && vrend_format_is_argb(fmt)) {
++      vrend_swizzle_data_argb(4, (void *)data, true);
+    }
+ 
+    if (vrend_state.use_gles) {
+@@ -9453,6 +9481,14 @@ static void vrend_swizzle_data_bgra(uint64_t size, void *data) {
+    }
+ }
+ 
++/* Between the guest's byte order and the RGBA8 the texture has. */
++static void vrend_swizzle_data(enum virgl_formats format, uint64_t size, void *data, bool upload) {
++   if (vrend_format_is_argb(format))
++      vrend_swizzle_data_argb(size, data, upload);
++   else
++      vrend_swizzle_data_bgra(size, data);
++}
++
+ static void vrend_swizzle_and_collapse_data_bgrx(uint64_t size, void *data) {
+    const size_t in_bpp = 4;
+    const size_t out_bpp = 3;
+@@ -9590,7 +9626,7 @@ static int vrend_renderer_transfer_write_iov(struct vrend_context *ctx,
+ 
+       /* The bgra->rgba swizzle is done in place, so it needs a scratch copy of
+        * the guest data; a direct bgra upload sends the guest data untouched. */
+-      if (vrend_state.use_gles && vrend_format_is_bgra(res->base.format) &&
++      if (vrend_state.use_gles && vrend_format_needs_cpu_swizzle(res->base.format) &&
+           !vrend_resource_uploads_bgra_directly(res))
+          need_temp = true;
+ 
+@@ -9739,9 +9775,9 @@ static int vrend_renderer_transfer_write_iov(struct vrend_context *ctx,
+             } else if (vrend_resource_uploads_bgra_directly(res)) {
+                VREND_DEBUG(dbg_bgra, ctx, "uploading bgra directly since storage is externally backed\n");
+                glformat = GL_BGRA;
+-            } else if (vrend_format_is_bgra(res->base.format)) {
+-               VREND_DEBUG(dbg_bgra, ctx, "manually swizzling bgra->rgba on upload since gles+bgra\n");
+-               vrend_swizzle_data_bgra(send_size, data);
++            } else if (vrend_format_needs_cpu_swizzle(res->base.format)) {
++               VREND_DEBUG(dbg_bgra, ctx, "manually swizzling bgra/argb->rgba on upload since gles\n");
++               vrend_swizzle_data(res->base.format, send_size, data, true);
+             }
+          }
+ 
+@@ -10051,7 +10087,7 @@ static int vrend_transfer_send_readpixels(struct vrend_context *ctx,
+    if (num_iovs > 1 || separate_invert)
+       need_temp = 1;
+ 
+-   if (vrend_state.use_gles && vrend_format_is_bgra(res->base.format))
++   if (vrend_state.use_gles && vrend_format_needs_cpu_swizzle(res->base.format))
+       need_temp = true;
+ 
+    if (need_temp) {
+@@ -10143,9 +10179,9 @@ static int vrend_transfer_send_readpixels(struct vrend_context *ctx,
+     * on upload and need to do the same on readback.
+     * The notable exception is externally-stored (GBM/EGL) BGR* resources, for which BGR*
+     * byte-ordering is used instead to match external access patterns. */
+-   if (vrend_state.use_gles && vrend_format_is_bgra(res->base.format)) {
+-      VREND_DEBUG(dbg_bgra, ctx, "manually swizzling rgba->bgra on readback since gles+bgra\n");
+-      vrend_swizzle_data_bgra(send_size, data);
++   if (vrend_state.use_gles && vrend_format_needs_cpu_swizzle(res->base.format)) {
++      VREND_DEBUG(dbg_bgra, ctx, "manually swizzling rgba->bgra/argb on readback since gles\n");
++      vrend_swizzle_data(res->base.format, send_size, data, false);
+    }
+ 
+    if (res->base.format == VIRGL_FORMAT_Z24X8_UNORM) {
+@@ -10911,8 +10947,8 @@ static void vrend_resource_copy_fallback(struct vrend_resource *src_res,
+        */
+       if (vrend_resource_uploads_bgra_directly(dst_res))
+          glformat = GL_BGRA;
+-      else if (vrend_state.use_gles && vrend_format_is_bgra(dst_res->base.format))
+-         vrend_swizzle_data_bgra(total_size, tptr);
++      else if (vrend_state.use_gles && vrend_format_needs_cpu_swizzle(dst_res->base.format))
++         vrend_swizzle_data(dst_res->base.format, total_size, tptr, true);
+    } else {
+       uint32_t read_chunk_size;
+       switch (elsize) {
+-- 
+2.54.0 (Apple Git-157)
+
