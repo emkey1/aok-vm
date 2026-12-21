@@ -1,6 +1,7 @@
 /* VirtioGPUSurface.cpp -- see VirtioGPUSurface.h */
 #include "VirtioGPUSurface.h"
 #include "VirtioGPU.h"
+#include "VirtioGPUAccel.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/graphics/IOGraphicsTypes.h>
 
@@ -59,13 +60,35 @@ bool VirtioGPUSurface::start(IOService * provider)
 
 void VirtioGPUSurface::free(void)
 {
+    VirtioGPUAccel * a = OSDynamicCast(VirtioGPUAccel, fOwner);
+    if (a) a->removeSurface(this);
     dropPixels();
     if (fLock) IOLockFree(fLock);
     super::free();
 }
 
+bool VirtioGPUSurface::geometry(IOAccelBounds * b, UInt32 * rowBytes)
+{
+    IOLockLock(fLock);
+    *b = fBounds; *rowBytes = fRowBytes;
+    bool ok = fBacking != 0;
+    IOLockUnlock(fLock);
+    return ok;
+}
+
+IOMemoryDescriptor * VirtioGPUSurface::copyBacking(void)
+{
+    IOLockLock(fLock);
+    IOMemoryDescriptor * m = fBacking;
+    if (m) m->retain();
+    IOLockUnlock(fLock);
+    return m;
+}
+
 IOReturn VirtioGPUSurface::clientClose(void)
 {
+    VirtioGPUAccel * a = OSDynamicCast(VirtioGPUAccel, fOwner);
+    if (a) a->removeSurface(this);
     IOLog("VirtioGPUSurface: close id %lu, %lu locks, %lu flushes\n", (unsigned long) fID,
           (unsigned long) fLocks, (unsigned long) fFlushes);
     if (!isInactive())
@@ -112,8 +135,11 @@ IOReturn VirtioGPUSurface::setRegion(IOAccelDeviceRegion * rgn, IOByteCount size
 
 IOReturn VirtioGPUSurface::setIDMode(UInt32 wID, UInt32 mode)
 {
+    VirtioGPUAccel * a = OSDynamicCast(VirtioGPUAccel, fOwner);
+    if (a) a->removeSurface(this);
     fID = wID;
     fMode = mode;
+    if (a) a->addSurface(this);
     IOLog("VirtioGPUSurface: id %lu mode 0x%lx\n", (unsigned long) wID, (unsigned long) mode);
     return kIOReturnSuccess;
 }
@@ -273,8 +299,10 @@ IOReturn VirtioGPUSurface::flush(UInt32 fbMask, UInt32 options)
                   base + y * stride + x0 * 4, (x1 - x0) * 4);
     }
     fFlushes++;
-    SLOG("flush id %lu mask 0x%lx options 0x%lx, %lu rects", (unsigned long) fID, (unsigned long) fbMask,
-         (unsigned long) options, (unsigned long) n);
+    static UInt32 nlog;
+    if (nlog++ < 16)
+        IOLog("VirtioGPUSurface: flush id %lu bounds %d,%d %dx%d, %lu rects, first word %08lx\n", (unsigned long) fID,
+              fBounds.x, fBounds.y, fBounds.w, fBounds.h, (unsigned long) n, (unsigned long) *(UInt32 *) fPixels);
     IOLockUnlock(fLock);
     return kIOReturnSuccess;
 }

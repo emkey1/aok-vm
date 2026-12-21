@@ -53,6 +53,10 @@ private:
     IOReturn setRegion(IOAccelDeviceRegion * rgn, IOByteCount size);
 
 public:
+    UInt32 surfaceID(void) { return fID; }
+    /* for the GL plugin (VirtioGPUBufferClient): bounds, row bytes and our own backing */
+    bool geometry(IOAccelBounds * b, UInt32 * rowBytes);
+    IOMemoryDescriptor * copyBacking(void);
     virtual bool initWithTask(task_t owningTask, void * securityID, UInt32 type);
     virtual bool start(IOService * provider);
     virtual void free(void);

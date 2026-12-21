@@ -8,7 +8,7 @@ B=AOKVirtioGLDriver
 V=$(sw_vers -productVersion | cut -d. -f1,2)
 [ -f aokgld-$V.c ] || { echo "generate first, on any machine: python3 gen.py exports-$V.txt > aokgld-$V.c"; exit 1; }
 echo "building $B"
-cc -std=gnu99 -O1 -bundle -DAOK_DRIVER -o $B aokgld-$V.c
+cc -std=gnu99 -O1 -bundle -DAOK_DRIVER -o $B aokgld-$V.c -framework IOKit -framework CoreFoundation
 T=/tmp/$B.bundle; rm -rf $T; mkdir -p $T/Contents/MacOS $T/Contents/Resources
 cp $B $T/Contents/MacOS/
 # the software renderer it forwards to: a private copy, so its globals are not GLEngine's own copy's
