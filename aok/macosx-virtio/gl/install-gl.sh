@@ -1,13 +1,14 @@
 #!/bin/bash
-# install-gl.sh -- in a Mac OS X 10.5 PPC guest, from this directory: build AOKVirtioGLDriver
+# install-gl.sh -- in a Mac OS X 10.4 or 10.5 PPC guest, from this directory: build AOKVirtioGLDriver
 # (the pass-through GL plugin named by the VirtioGPU accelerator's IOGLBundleName) and install
 # it into /System/Library/Extensions. Needs sudo. No restart: GL loads plugins per process;
 # restart the WindowServer (log out, or sudo killall -KILL WindowServer) for the server side.
 set -e
 B=AOKVirtioGLDriver
-[ -f aokgld-10.5.c ] || { echo "generate first, on any machine: python3 gen.py exports-10.5.txt > aokgld-10.5.c"; exit 1; }
+V=$(sw_vers -productVersion | cut -d. -f1,2)
+[ -f aokgld-$V.c ] || { echo "generate first, on any machine: python3 gen.py exports-$V.txt > aokgld-$V.c"; exit 1; }
 echo "building $B"
-cc -std=gnu99 -O1 -bundle -DAOK_DRIVER -o $B aokgld-10.5.c
+cc -std=gnu99 -O1 -bundle -DAOK_DRIVER -o $B aokgld-$V.c
 T=/tmp/$B.bundle; rm -rf $T; mkdir -p $T/Contents/MacOS $T/Contents/Resources
 cp $B $T/Contents/MacOS/
 # the software renderer it forwards to: a private copy, so its globals are not GLEngine's own copy's
@@ -29,4 +30,15 @@ echo "installing /System/Library/Extensions/$B.bundle"
 sudo rm -rf /System/Library/Extensions/$B.bundle
 sudo cp -R $T /System/Library/Extensions/
 sudo chown -R root:wheel /System/Library/Extensions/$B.bundle
-echo "done; turn the accelerator on with: ./vgset VirtioGPUAccelerator 1"
+
+# the 2D blit engine (blit/): CoreGraphics composites a display with GL only once it has one
+G=AOKVirtioGA
+echo "building $G"
+cc -std=gnu99 -O2 -bundle -o $G blit/$G.c -framework IOKit -framework CoreFoundation
+T=/tmp/$G.plugin; rm -rf $T; mkdir -p $T/Contents/MacOS
+cp $G $T/Contents/MacOS/; cp blit/Info.plist $T/Contents/
+echo "installing /System/Library/Extensions/$G.plugin"
+sudo rm -rf /System/Library/Extensions/$G.plugin
+sudo cp -R $T /System/Library/Extensions/
+sudo chown -R root:wheel /System/Library/Extensions/$G.plugin
+echo "done; turn the accelerator on with: ./vgset VirtioGPUAccelerator 1, then restart the WindowServer"

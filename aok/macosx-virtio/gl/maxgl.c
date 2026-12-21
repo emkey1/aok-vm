@@ -1,7 +1,11 @@
 /* maxgl: ask WindowServer for each display's max OpenGL surface size (starts its GL compositor) */
 #include <ApplicationServices/ApplicationServices.h>
 #include <stdio.h>
+#ifdef NO_MAXSURF   /* 10.4 has no such call: report only */
+#define CGSGetDisplayMaxOpenGLSurfaceSize(d, w, h) (-1)
+#else
 extern CGError CGSGetDisplayMaxOpenGLSurfaceSize(CGDirectDisplayID, int *, int *);
+#endif
 int main(void) {
     CGDirectDisplayID d[8]; CGDisplayCount n = 0;
     CGGetActiveDisplayList(8, d, &n);

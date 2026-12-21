@@ -121,6 +121,8 @@ private:
     void     drawTestPattern(UInt32 w, UInt32 h);
 
 public:
+    /* the whole buffer the display shows a rectangle of (VirtioGPUBufferClient) */
+    IOMemoryDescriptor * buffer(void) { return fFBMem; }
     virtual IOService * probe(IOService * provider, SInt32 * score);
     virtual bool start(IOService * provider);
     virtual void stop(IOService * provider);

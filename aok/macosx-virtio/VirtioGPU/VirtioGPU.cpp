@@ -137,8 +137,22 @@ void VirtioGPU::startAccelerator(void)
         setProperty("IOAccelTypes", path);
         setProperty("IOAccelIndex", (UInt64) 0, 32);
     }
+    /* CoreGraphics composites a display with GL only once IOKit's IOPSAllocateBlitEngine has
+     * found a 2D blit engine for it (an IOGraphicsAccelerator CFPlugIn named here, display
+     * flags 0x8) and IOAccelRevision is above 1 (display flags 0x80): Tiger and Leopard
+     * __MPSetDisplayFlags. Ours blits in software into the buffer, so it needs the stride. */
+    OSString * ga = OSDynamicCast(OSString, getProperty("VirtioGPUBlitPlugin"));
+    OSDictionary * types = ga ? OSDictionary::withCapacity(1) : 0;
+    if (types) {
+        types->setObject("ACCF0000-0000-0000-0000-000A2789904E", ga);
+        setProperty("IOCFPlugInTypes", types);
+        types->release();
+        setProperty("IOAccelRevision", (UInt64) 2, 32);
+        setProperty("VirtioGPURowBytes", (UInt64) fStride, 32);
+    }
     fAccel = a;
-    VLOG("accelerator %s, GL bundle %s", path, name ? name->getCStringNoCopy() : "(none)");
+    VLOG("accelerator %s, GL bundle %s, blit plugin %s", path, name ? name->getCStringNoCopy() : "(none)",
+         ga ? ga->getCStringNoCopy() : "(none)");
 }
 
 void VirtioGPU::stop(IOService * provider)
@@ -146,6 +160,8 @@ void VirtioGPU::stop(IOService * provider)
     if (fAccel) {
         removeProperty("IOAccelTypes");
         removeProperty("IOAccelIndex");
+        removeProperty("IOCFPlugInTypes");
+        removeProperty("IOAccelRevision");
         fAccel->terminate();
         fAccel->release();
         fAccel = 0;

@@ -12,12 +12,32 @@
 #define _VIRTIOGPUACCEL_H
 
 #include <IOKit/graphics/IOAccelerator.h>
+#include <IOKit/IOUserClient.h>
 
 #define VirtioGPUAccel org_aokvm_VirtioGPUAccel
 
 class VirtioGPUAccel : public IOAccelerator
 {
     OSDeclareDefaultStructors(org_aokvm_VirtioGPUAccel)
+public:
+    virtual IOReturn newUserClient(task_t owningTask, void * securityID, UInt32 type, IOUserClient ** handler);
+};
+
+/* A private client type on the accelerator (type 0 is IOAccel's surface client) */
+enum { kVirtioGPUBufferClientType = 0x100 };
+
+/* Opened on the accelerator as kVirtioGPUBufferClientType: maps the framebuffer's whole buffer (memory type 0)
+ * for the 2D blit plugin, AOKVirtioGA, which blits in software inside the WindowServer.
+ * IOFramebuffer's own server connection is the WindowServer's alone, and its shared one
+ * maps no VRAM. */
+#define VirtioGPUBufferClient org_aokvm_VirtioGPUBufferClient
+
+class VirtioGPUBufferClient : public IOUserClient
+{
+    OSDeclareDefaultStructors(org_aokvm_VirtioGPUBufferClient)
+public:
+    virtual IOReturn clientClose(void);
+    virtual IOReturn clientMemoryForType(UInt32 type, IOOptionBits * options, IOMemoryDescriptor ** memory);
 };
 
 #endif

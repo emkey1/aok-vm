@@ -48,6 +48,8 @@
 			<integer>3</integer>
 			<key>VirtioGPUGLBundle</key>
 			<string>AOKVirtioGLDriver</string>
+			<key>VirtioGPUBlitPlugin</key>
+			<string>AOKVirtioGA.plugin</string>
 			<key>VirtioGPUTestPattern</key>
 			<integer>0</integer>
 		</dict>
