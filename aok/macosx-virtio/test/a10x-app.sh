@@ -1,9 +1,9 @@
 #!/bin/bash
-# a10x-app.sh DIR -- on the Mac the iPad is connected to: a copy of the last device build of AOK VM in DIR with
+# a10x-app.sh DIR -- on the Mac the iPad is connected to: a copy of the last device build of AOK VM (or SRC) in DIR with
 # the frameworks of a10x-wrap.sh (m6 ~/osx-vgpu/a10x-fw: the device PowerPC engine and the patched
 # virglrenderer), signed again with the build's identity and entitlements. The build itself is not changed.
 set -e
-D=${1:?DIR}; SRC="$HOME/aok-vm-work/dd/Build/Products/Release-iphoneos/AOK VM.app"
+D=${1:?DIR}; SRC=${SRC:-"$HOME/aok-vm-work/dd/Build/Products/Release-iphoneos/AOK VM.app"}
 ID=$(codesign -dvv "$SRC" 2>&1 | sed -n 's/^Authority=\(Apple Development: .*\)/\1/p' | head -1)
 mkdir -p "$D" && cd "$D" && rm -rf fw "AOK VM.app"
 scp -q -r m6:osx-vgpu/a10x-fw fw

@@ -395,10 +395,12 @@ import Virtualization // for getting network interfaces
         [.ppc, .ppc64].contains(system.architecture) && system.target.rawValue == QEMUTarget_ppc.mac99.rawValue
     }
 
-    /// AOK VM: a virtio-gpu-pci display on a Power Mac (mac99), for Mac OS X's VirtioGPU driver. It takes no
-    /// vgamem_mb, which only VGA-class devices have.
+    /// AOK VM: a virtio-gpu-pci display on a Power Mac (mac99), for Mac OS X's VirtioGPU driver, or its GL
+    /// form, virtio-gpu-gl-pci, which the same driver uses to draw on the host's GPU. It takes no vgamem_mb,
+    /// which only VGA-class devices have.
     private func isClassicMacVirtioGPU(_ display: UTMQemuConfigurationDisplay) -> Bool {
-        isClassicMacNewWorld && display.hardware.rawValue == QEMUDisplayDevice_ppc.virtio_gpu_pci.rawValue
+        isClassicMacNewWorld && [QEMUDisplayDevice_ppc.virtio_gpu_pci.rawValue,
+                                 QEMUDisplayDevice_ppc.virtio_gpu_gl_pci.rawValue].contains(display.hardware.rawValue)
     }
 
     /// AOK VM: a Power Mac with a virtio-gpu-pci display, which QEMU's SPICE agent stand-in serves.
