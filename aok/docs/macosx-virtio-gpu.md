@@ -442,7 +442,7 @@ VMsvga2's own conclusion was to impersonate a real GPU rather than write a GLD.
 | `GLDRendererInfo`, `GLDPixelFormat` layouts | **known** for 10.5 [V] (stage 3; `aok/macosx-virtio/gl/`) |
 | `gldInitDispatch`/`gldUpdateDispatch`: GLEngine's dispatch table layout, which entries a driver may override | layout **known**: public `gliDispatch.h` [V]; which entries a driver may override **to RE** |
 | The GLEngine context state the plugin reads (enables, bound objects, vertex arrays, matrices) | **partly known** for 10.4 [V]: renderer context word 0 = unit 0's bound texture record, word 8 = "none"; +0xd8 = GLEngine state, blend factors u16 at +0x2d68..+0x2d6e, unit 0 texture env mode u16 at +0x31d8 (+0x7c a unit). Vertex arrays and matrices are not needed: GLEngine transforms on the CPU |
-| Texture/buffer/vertex-array object structs GLEngine passes in | textures **known** for 10.4 [V]: `gldCreateTexture(share, &rec, obj)`; level n at obj+0xa0+24n = u16 width/height/depth +4/+6/+8, border byte +0xa, row length +0xc, format +0x10, type +0x12, data +0x14; internal format u16 at obj+0x54. Buffers and vertex arrays **to RE** |
+| Texture/buffer/vertex-array object structs GLEngine passes in | textures **known** for 10.4 [V]: `gldCreateTexture(share, &rec, obj)`; level n at obj+0xa0+24n = u16 width/height/depth +4/+6/+8, border byte +0xa, row length +0xc, format +0x10, type +0x12, data +0x14; internal format u16 at obj+0x54; wrap S/T/R u16 at obj+0x10/+0x12/+0x14, min and mag filter at +0x16/+0x18. Buffers and vertex arrays **to RE** |
 | How a drawable (CGS surface ID) reaches `gldAttachDrawable`, and swap via `gldFlush`/`gliSwapBuffers` | **known** for 10.4 [V]: `gldAttachDrawable(ctx, 0x50, {connection, window, surface ID})`; offscreen 0x35 is `{w, h, rowBytes, base}` and 4 bytes a pixel. The compositor re-attaches the display surface (ID 1) at each update's bounds; CoreGraphics flushes through the context's own dispatch table (`flush` at GLI context +0x16c), not `gldFlush` |
 | PP shader stream layout (`glpPPShaderLinearize` output) | **to RE**, only for GLSL/ARB programs (stage 5) |
 | QE enabling criteria in CoreGraphics | **known** for 10.5 and 10.4 [V], section 4.3; both also need a GA blit engine and a working `IOAccelCreateSurface` |
@@ -642,15 +642,17 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   GLRendererFloat; a switch that sends GL's output to scratch memory freezes the
   screen. Texture creation and the compositor's draw path are our own code: our texture
   objects are built from GLEngine's, and our rasterizer takes over Float's quad and
-  polygon procedures, with Float's output blinded. That gives the same screen as Float
-  (56 of 985,600 pixels differ). What Tiger needed first: a GA blit-engine CFPlugIn (a
+  polygon procedures, with Float's output blinded. That gives nearly the same screen as
+  Float (17 of 985,600 pixels differ, 13 of them the blinking text cursor). What Tiger needed first: a GA blit-engine CFPlugIn (a
   software one) and an IOAccel surface client, without which CoreGraphics clears QE; and
   window drawables attached without CoreGraphics client calls, which deadlock inside the
   WindowServer. Details are in `aok/macosx-virtio/README.md` and the layouts in section
   4.5. The structures were not opaque: GLRendererFloat keeps its local symbols
   (`gldRenderQuads`, `gldLoadTextureLevelBuffer`, ...), which made them readable in about
   a day. On Leopard only the first part is verified, because its WindowServer does not
-  composite ordinary windows with GL. Stage 4 can start from Tiger.
+  composite ordinary windows with GL. Stage 4 can start from Tiger. Its test bed exists: m6's macOS QEMU builds have no GL,
+  but the iOS Simulator PowerPC engine links virglrenderer and has `virtio-gpu-gl-pci`
+  (seen in the binary; Tiger has not been booted with it).
 
 **Stage 4: Quartz Extreme through virgl (2–3 months).**
 - Kernel: `IOAccelerator` subclass, surface user client (public selectors), GL-context

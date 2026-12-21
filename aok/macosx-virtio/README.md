@@ -240,8 +240,11 @@ What it took, in order:
   GLEngine's texture object. It draws those quads and polygons itself: textures, colour,
   `GL_COMBINE`/modulate/replace, and blending with ONE/ZERO/SRC_ALPHA/ONE_MINUS_SRC_ALPHA.
   Float's procedures are then not called. With Float also blinded, the screen is all our
-  drawing: 881 draws, 6.1 million pixels, nothing left to Float. It matches Float's own
-  rendering of the same screen to 56 of 985,600 pixels, the text cursor among them. The
+  drawing: 820 draws, 6.0 million pixels, nothing left to Float. Below the menu
+  bar, 17 of 985,600 pixels differ from Float's own rendering: 13 are the blinking text
+  cursor, 4 are at the front window's corners (by 11-12 levels, not explained). The
+  first version sampled nearest only, which also got the Dock's three
+  running-application triangles wrong; the texture object's filters are now honoured. The
   layouts are in `gen.py` and in `../docs/macosx-virtio-gpu.md` section 4.5.
 
 Test switches in the guest (files): `/tmp/aokgld-blind`, `/tmp/aokgld-owndraw`,

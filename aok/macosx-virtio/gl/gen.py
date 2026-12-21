@@ -143,7 +143,8 @@ static void surfaceFlush(uint32_t ctx)
  *    at obj+0xa0+24n: u16 width +4, height +6, depth +8, u8 border +0xa, u16 row length +0xc,
  *    u16 format +0x10, u16 type +0x12, data pointer +0x14 (the client's pixels: for the
  *    compositor a window's backing store, GL_BGRA / GL_UNSIGNED_INT_8_8_8_8_REV); u16 internal
- *    format at obj+0x54. Float's record (0xb2c bytes) keeps obj in word 0 and its own float RGBA
+ *    format at obj+0x54; u16 wrap modes S, T, R at obj+0x10, +0x12, +0x14,
+ *    min filter +0x16, mag filter +0x18. Float's record (0xb2c bytes) keeps obj in word 0 and its own float RGBA
  *    copy of level n at +0x120+0xd0n.
  *  - gldCreateTextureLevel(share, rec, ?, ?, level) and gldModifyTextureLevel(share, rec, ?, level)
  *    when a level's image is (re)specified.
@@ -177,7 +178,8 @@ static void otexLevel(uint32_t rec, uint32_t level)
     t->src = *(const uint32_t *const *)(l + 0x14);
     t->ifmt = *(const uint16_t *)((const uint8_t *)t->obj + 0x54);
     static int nl;
-    if (nl++ < 12) dwsay("texture %%x: %%ux%%u row %%u format %%x type %%x internal %%x data %%p\n", rec, t->w, t->h, t->rowlen, t->fmt, t->type, t->ifmt, t->src);
+    if (nl++ < 12) dwsay("texture %%x: %%ux%%u row %%u format %%x type %%x internal %%x data %%p wrap %%x %%x min %%x mag %%x\n", rec, t->w, t->h, t->rowlen, t->fmt, t->type, t->ifmt, t->src,
+                       *(const uint16_t *)(t->obj + 0x10), *(const uint16_t *)(t->obj + 0x12), *(const uint16_t *)(t->obj + 0x16), *(const uint16_t *)(t->obj + 0x18));
 }
 static int owndraw(void)
 {
@@ -190,6 +192,18 @@ static inline float bf(uint32_t f, float sa, int *ok)
 {
     switch (f) { case 0: return 0; case 1: return 1; case 0x302: return sa; case 0x303: return 1 - sa; }
     *ok = 0; return 0;
+}
+/* one texel, clamped to the edge; GL_ALPHA textures (window shadows) give alpha only */
+static inline void otexel(const struct otex *t, uint32_t rl, int si, int ti, float *c)
+{
+    if (si < 0) si = 0;
+    if (si >= (int)t->w) si = t->w - 1;
+    if (ti < 0) ti = 0;
+    if (ti >= (int)t->h) ti = t->h - 1;
+    if (t->fmt == 0x1906) { c[0] = c[1] = c[2] = 0; c[3] = ((const uint8_t *)t->src)[ti * rl + si] / 255.f; return; }
+    uint32_t x = t->src[ti * rl + si];
+    c[0] = ((x >> 16) & 255) / 255.f; c[1] = ((x >> 8) & 255) / 255.f; c[2] = (x & 255) / 255.f;
+    c[3] = (t->ifmt == 0x1907 || (t->ifmt >= 0x804f && t->ifmt <= 0x8054)) ? 1 : (x >> 24) / 255.f;
 }
 /* one triangle in window coordinates (pixel centres inside); 0 if it needs something we lack */
 static int ownTriangle(const float *v0, const float *v1, const float *v2, struct otex *t, uint32_t env,
@@ -207,6 +221,13 @@ static int ownTriangle(const float *v0, const float *v1, const float *v2, struct
     float sw = 1, sh = 1;
     if (t && norm) { sw = t->w; sh = t->h; }
     uint32_t rl = t ? (t->rowlen ? t->rowlen : t->w) : 0;
+    int linear = 0;
+    if (t) {
+        /* minified if the triangle covers more texels than pixels */
+        float ta = ((v1[32] - v0[32]) * (v2[33] - v0[33]) - (v2[32] - v0[32]) * (v1[33] - v0[33])) * sw * sh;
+        uint32_t f = *(const uint16_t *)(t->obj + (fabsf(ta) > fabsf(area) * 1.001f ? 0x16 : 0x18));
+        linear = f == 0x2601 || f == 0x2701 || f == 0x2703;
+    }
     for (int py = miny; py < maxy; py++) {
         uint32_t *row = (uint32_t *)(cur.base + (cur.h - 1 - py) * cur.rb);
         float cy = py + 0.5f;
@@ -225,22 +246,21 @@ static int ownTriangle(const float *v0, const float *v1, const float *v2, struct
                 if (q == 0) q = 1;
                 float s = (b0 * v0[32] + b1 * v1[32] + b2 * v2[32]) / q * sw;
                 float tt = (b0 * v0[33] + b1 * v1[33] + b2 * v2[33]) / q * sh;
-                int si = (int)floorf(s), ti = (int)floorf(tt);
-                if (si < 0) si = 0;
-                if (si >= (int)t->w) si = t->w - 1;
-                if (ti < 0) ti = 0;
-                if (ti >= (int)t->h) ti = t->h - 1;
-                if (t->fmt == 0x1906) {
-                    /* GL_ALPHA: the texture gives alpha only (window shadows) */
-                    float ta = ((const uint8_t *)t->src)[ti * rl + si] / 255.f;
-                    if (env == 0x1e01) a = ta; else a *= ta;
-                } else {
-                    uint32_t texel = t->src[ti * rl + si];
-                    float ta = (t->ifmt == 0x1907 || (t->ifmt >= 0x804f && t->ifmt <= 0x8054)) ? 1 : (texel >> 24) / 255.f;
-                    float tr = ((texel >> 16) & 255) / 255.f, tg = ((texel >> 8) & 255) / 255.f, tb = (texel & 255) / 255.f;
-                    if (env == 0x1e01) { r = tr; g = tg; b = tb; a = ta; }
-                    else { r *= tr; g *= tg; b *= tb; a *= ta; }
-                }
+                float c[4];
+                if (linear) {
+                    float fs = s - 0.5f, ft = tt - 0.5f, c1[4];
+                    int si = (int)floorf(fs), ti = (int)floorf(ft);
+                    fs -= si; ft -= ti;
+                    memset(c, 0, sizeof c);
+                    for (int k = 0; k < 4; k++) {
+                        float wt = ((k & 1) ? fs : 1 - fs) * ((k & 2) ? ft : 1 - ft);
+                        otexel(t, rl, si + (k & 1), ti + (k >> 1), c1);
+                        for (int m = 0; m < 4; m++) c[m] += wt * c1[m];
+                    }
+                } else otexel(t, rl, (int)floorf(s), (int)floorf(tt), c);
+                if (t->fmt == 0x1906) { if (env == 0x1e01) a = c[3]; else a *= c[3]; }
+                else if (env == 0x1e01) { r = c[0]; g = c[1]; b = c[2]; a = c[3]; }
+                else { r *= c[0]; g *= c[1]; b *= c[2]; a *= c[3]; }
             }
             uint32_t d = row[px];
             float dr = ((d >> 16) & 255) / 255.f, dg = ((d >> 8) & 255) / 255.f, db = (d & 255) / 255.f;
