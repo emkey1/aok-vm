@@ -40,6 +40,8 @@ static unsigned long seq;
 #define DEFAULT_REAL "/System/Library/Extensions/AOKVirtioGLDriver.bundle/Contents/Resources/GLRendererFloat"
 #include <IOKit/IOKitLib.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <math.h>
+#include <time.h>
 /* Window drawables, by our own code. GLRendererFloat reaches a window's surface through
  * CoreGraphics client calls (CGSGetSurfaceBounds, CGSNewWindow, CGSLockWindowBits...); inside
  * the WindowServer those wait on the WindowServer itself and it hangs. So in the WindowServer a
@@ -60,6 +62,7 @@ static void dwsay(const char *fmt, ...)
     va_list ap; va_start(ap, fmt); vfprintf(dwlog, fmt, ap); va_end(ap);
 }
 static struct { uint32_t ctx, sid, w, h, rb; vm_address_t base; vm_size_t size; uint32_t off[4]; } dw[8];
+static struct { uint8_t *base; uint32_t w, h, rb; } cur;
 static io_connect_t kext(void)
 {
     if (!kx) {
@@ -112,6 +115,7 @@ static int surfaceAttach(uint32_t *a)
     if (fb && (int)x >= 0 && (int)y >= 0 && (x + w) * 4 <= fbrb && (uint64_t)(y + h) * fbrb <= fbsize) {
         dw[i].ctx = a[0]; dw[i].sid = sid; dw[i].w = w; dw[i].h = h; dw[i].rb = fbrb;
         dw[i].off[0] = w; dw[i].off[1] = h; dw[i].off[2] = fbrb; dw[i].off[3] = fb + y * fbrb + x * 4;
+        cur.base = (uint8_t *)dw[i].off[3]; cur.w = w; cur.h = h; cur.rb = fbrb;
         static void *blind2;
         if (access("/tmp/aokgld-blind", 0) == 0 && (blind2 || (blind2 = calloc(fbsize, 1)))) dw[i].off[3] = (uint32_t)blind2 + y * fbrb + x * 4;
         a[1] = 0x35; a[2] = (uint32_t)dw[i].off; a[3] = 4;
@@ -134,6 +138,208 @@ static void surfaceFlush(uint32_t ctx)
     for (int i = 0; i < 8; i++)
         if (dw[i].ctx == ctx && dw[i].base) IOConnectMethodScalarIScalarO(kx, 1, 1, 0, dw[i].sid);
 }
+/* Our own textures and our own draw path (G3). GLEngine hands the renderer:
+ *  - gldCreateTexture(share, &rec, obj): obj is GLEngine's texture object. Its level n is 24 bytes
+ *    at obj+0xa0+24n: u16 width +4, height +6, depth +8, u8 border +0xa, u16 row length +0xc,
+ *    u16 format +0x10, u16 type +0x12, data pointer +0x14 (the client's pixels: for the
+ *    compositor a window's backing store, GL_BGRA / GL_UNSIGNED_INT_8_8_8_8_REV); u16 internal
+ *    format at obj+0x54. Float's record (0xb2c bytes) keeps obj in word 0 and its own float RGBA
+ *    copy of level n at +0x120+0xd0n.
+ *  - gldCreateTextureLevel(share, rec, ?, ?, level) and gldModifyTextureLevel(share, rec, ?, level)
+ *    when a level's image is (re)specified.
+ *  - primitives, already transformed, through the renderer procedures of gldInitDispatch's first
+ *    table: [14] gldRenderQuads(ctx, vertices, count, flags) and [18] gldRenderPolygonPtr(ctx,
+ *    vertex pointers, count, flags). A vertex is 256 bytes, 64 floats: [0..3] window x, y (up),
+ *    z, w; [4..7] normalized device coordinates; [8..11] object coordinates; [12..15] colour
+ *    RGBA; [32..35] texture coordinates s, t, r, q of unit 0.
+ *  - in the renderer context: word 0 the texture record bound to unit 0, word 8 the record that
+ *    means none; +0xd8 GLEngine's state, with the blend factors (u16) at +0x2d68..+0x2d6e and
+ *    unit 0's texture environment mode (u16) at +0x31d8.
+ * With /tmp/aokgld-owndraw present, the WindowServer's quads and polygons are drawn by the code
+ * below, from our own texture objects, and Float's procedures are not called for them. */
+struct otex { uint32_t rec, obj, w, h, rowlen, fmt, type, ifmt; const uint32_t *src; };
+static struct otex otx[1024];
+static uint32_t own_calls, own_bail, own_pix;
+static struct otex *otexFind(uint32_t rec, int make)
+{
+    struct otex *fr = 0;
+    for (int i = 0; i < 1024; i++) { if (otx[i].rec == rec) return &otx[i]; if (!fr && !otx[i].rec) fr = &otx[i]; }
+    if (make && fr) { memset(fr, 0, sizeof *fr); fr->rec = rec; }
+    return make ? fr : 0;
+}
+static void otexLevel(uint32_t rec, uint32_t level)
+{
+    struct otex *t = otexFind(rec, 0);
+    if (!t || level || !t->obj) return;
+    const uint8_t *l = (const uint8_t *)t->obj + 0xa0;
+    t->w = *(const uint16_t *)(l + 4); t->h = *(const uint16_t *)(l + 6);
+    t->rowlen = *(const uint16_t *)(l + 0xc); t->fmt = *(const uint16_t *)(l + 0x10); t->type = *(const uint16_t *)(l + 0x12);
+    t->src = *(const uint32_t *const *)(l + 0x14);
+    t->ifmt = *(const uint16_t *)((const uint8_t *)t->obj + 0x54);
+    static int nl;
+    if (nl++ < 12) dwsay("texture %%x: %%ux%%u row %%u format %%x type %%x internal %%x data %%p\n", rec, t->w, t->h, t->rowlen, t->fmt, t->type, t->ifmt, t->src);
+}
+static int owndraw(void)
+{
+    static time_t last; static int on;
+    time_t now = time(0);
+    if (now != last) { last = now; on = access("/tmp/aokgld-owndraw", 0) == 0; }
+    return on;
+}
+static inline float bf(uint32_t f, float sa, int *ok)
+{
+    switch (f) { case 0: return 0; case 1: return 1; case 0x302: return sa; case 0x303: return 1 - sa; }
+    *ok = 0; return 0;
+}
+/* one triangle in window coordinates (pixel centres inside); 0 if it needs something we lack */
+static int ownTriangle(const float *v0, const float *v1, const float *v2, struct otex *t, uint32_t env,
+                       uint32_t sf, uint32_t df, int blend, int norm)
+{
+    float x0 = v0[0], y0 = v0[1], x1 = v1[0], y1 = v1[1], x2 = v2[0], y2 = v2[1];
+    float area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (area == 0) return 1;
+    int minx = (int)floorf(fminf(x0, fminf(x1, x2))), maxx = (int)ceilf(fmaxf(x0, fmaxf(x1, x2)));
+    int miny = (int)floorf(fminf(y0, fminf(y1, y2))), maxy = (int)ceilf(fmaxf(y0, fmaxf(y1, y2)));
+    if (minx < 0) minx = 0;
+    if (miny < 0) miny = 0;
+    if (maxx > (int)cur.w) maxx = cur.w;
+    if (maxy > (int)cur.h) maxy = cur.h;
+    float sw = 1, sh = 1;
+    if (t && norm) { sw = t->w; sh = t->h; }
+    uint32_t rl = t ? (t->rowlen ? t->rowlen : t->w) : 0;
+    for (int py = miny; py < maxy; py++) {
+        uint32_t *row = (uint32_t *)(cur.base + (cur.h - 1 - py) * cur.rb);
+        float cy = py + 0.5f;
+        for (int px = minx; px < maxx; px++) {
+            float cx = px + 0.5f;
+            float b0 = ((x1 - cx) * (y2 - cy) - (x2 - cx) * (y1 - cy)) / area;
+            float b1 = ((x2 - cx) * (y0 - cy) - (x0 - cx) * (y2 - cy)) / area;
+            float b2 = 1 - b0 - b1;
+            if (b0 < 0 || b1 < 0 || b2 <= 0) continue;   /* the shared diagonal goes to one triangle */
+            float r = b0 * v0[12] + b1 * v1[12] + b2 * v2[12];
+            float g = b0 * v0[13] + b1 * v1[13] + b2 * v2[13];
+            float b = b0 * v0[14] + b1 * v1[14] + b2 * v2[14];
+            float a = b0 * v0[15] + b1 * v1[15] + b2 * v2[15];
+            if (t) {
+                float q = b0 * v0[35] + b1 * v1[35] + b2 * v2[35];
+                if (q == 0) q = 1;
+                float s = (b0 * v0[32] + b1 * v1[32] + b2 * v2[32]) / q * sw;
+                float tt = (b0 * v0[33] + b1 * v1[33] + b2 * v2[33]) / q * sh;
+                int si = (int)floorf(s), ti = (int)floorf(tt);
+                if (si < 0) si = 0;
+                if (si >= (int)t->w) si = t->w - 1;
+                if (ti < 0) ti = 0;
+                if (ti >= (int)t->h) ti = t->h - 1;
+                if (t->fmt == 0x1906) {
+                    /* GL_ALPHA: the texture gives alpha only (window shadows) */
+                    float ta = ((const uint8_t *)t->src)[ti * rl + si] / 255.f;
+                    if (env == 0x1e01) a = ta; else a *= ta;
+                } else {
+                    uint32_t texel = t->src[ti * rl + si];
+                    float ta = (t->ifmt == 0x1907 || (t->ifmt >= 0x804f && t->ifmt <= 0x8054)) ? 1 : (texel >> 24) / 255.f;
+                    float tr = ((texel >> 16) & 255) / 255.f, tg = ((texel >> 8) & 255) / 255.f, tb = (texel & 255) / 255.f;
+                    if (env == 0x1e01) { r = tr; g = tg; b = tb; a = ta; }
+                    else { r *= tr; g *= tg; b *= tb; a *= ta; }
+                }
+            }
+            uint32_t d = row[px];
+            float dr = ((d >> 16) & 255) / 255.f, dg = ((d >> 8) & 255) / 255.f, db = (d & 255) / 255.f;
+            if (blend) {
+                int ok = 1;
+                float fs = bf(sf, a, &ok), fd = bf(df, a, &ok);
+                if (!ok) { static int nf; if (nf++ < 4) dwsay("own: blend %%x %%x not done\n", sf, df); return 0; }
+                r = r * fs + dr * fd; g = g * fs + dg * fd; b = b * fs + db * fd;
+            }
+            if (r > 1) r = 1;
+            if (g > 1) g = 1;
+            if (b > 1) b = 1;
+            row[px] = 0xff000000u | (uint32_t)(r * 255 + 0.5f) << 16 | (uint32_t)(g * 255 + 0.5f) << 8 | (uint32_t)(b * 255 + 0.5f);
+            own_pix++;
+        }
+    }
+    return 1;
+}
+static int ownRender(uint32_t ctx, uint32_t verts, uint32_t count, int ptrs)
+{
+    if (!cur.base || !ctx) return 0;
+    const uint32_t *c = (const uint32_t *)ctx;
+    const uint8_t *st = (const uint8_t *)c[0xd8 / 4];
+    struct otex *t = 0;
+    if (c[0] && c[0] != c[8]) {
+        t = otexFind(c[0], 0);
+        if (!t || !t->src || !((t->fmt == 0x80e1 && t->type == 0x8367) || (t->fmt == 0x1906 && t->type == 0x1401)) || !t->w || !t->h) {
+            static int nb;
+            if (nb++ < 10) {
+                const uint8_t *l = (const uint8_t *)((const uint32_t *)c[0])[0] + 0xa0;
+                dwsay("own: fell back, tex %%x known %%d src %%p format %%x type %%x %%ux%%u; GLEngine level 0 %%ux%%u format %%x type %%x data %%p\n",
+                      c[0], t != 0, t ? t->src : 0, t ? t->fmt : 0, t ? t->type : 0, t ? t->w : 0, t ? t->h : 0,
+                      *(const uint16_t *)(l + 4), *(const uint16_t *)(l + 6), *(const uint16_t *)(l + 0x10), *(const uint16_t *)(l + 0x12), *(const void *const *)(l + 0x14));
+            }
+            own_bail++; return 0;
+        }
+    }
+    uint32_t sf = *(const uint16_t *)(st + 0x2d68), df = *(const uint16_t *)(st + 0x2d6a);
+    uint32_t env = *(const uint16_t *)(st + 0x31d8);
+    int blend = !(sf == 1 && df == 0);
+    static int nlog;
+    if (nlog++ < 8) dwsay("own: tex %%x blend %%x %%x %%x %%x env %%x enables %%08x %%08x %%08x\n", c[0], sf, df,
+                          *(const uint16_t *)(st + 0x2d6c), *(const uint16_t *)(st + 0x2d6e), env,
+                          *(const uint32_t *)(st + 0x2e30), *(const uint32_t *)(st + 0x2e40), *(const uint32_t *)(st + 0x2e44));
+    const float *v[64];
+    for (uint32_t i = 0; i < count && i < 64; i++)
+        v[i] = ptrs ? ((const float *const *)verts)[i] : (const float *)(verts + i * 256);
+    int norm = 0;
+    if (t) {
+        norm = 1;
+        for (uint32_t i = 0; i < count && i < 64; i++) if (fabsf(v[i][32]) > 1.001f || fabsf(v[i][33]) > 1.001f) norm = 0;
+    }
+    own_calls++;
+    if (t && t->fmt == 0x1906) { static int ns; if (ns++ < 3) dwsay("own: shadow tex %%x env %%x colour %%g %%g %%g %%g\n", c[0], env, v[0][12], v[0][13], v[0][14], v[0][15]); }
+    if (!ptrs) {
+        for (uint32_t q = 0; q + 3 < count && q + 3 < 64; q += 4) {
+            if (!ownTriangle(v[q], v[q + 1], v[q + 2], t, env, sf, df, blend, norm)) { own_bail++; return 0; }
+            if (!ownTriangle(v[q], v[q + 2], v[q + 3], t, env, sf, df, blend, norm)) { own_bail++; return 0; }
+        }
+    } else {
+        for (uint32_t i = 1; i + 1 < count && i + 1 < 64; i++)
+            if (!ownTriangle(v[0], v[i], v[i + 1], t, env, sf, df, blend, norm)) { own_bail++; return 0; }
+    }
+    return 1;
+}
+/* Renderer procedures: gldInitDispatch's first table (47 words; the renderer fills 0-32) is
+ * what GLEngine calls into the renderer for. Test switch /tmp/aokgld-countprocs wraps them with
+ * counters (integer arguments forwarded; floating-point registers are left alone). */
+typedef uint32_t (*procfn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
+static procfn porig[33];
+static volatile uint32_t pcount[33];
+static uint32_t pargs[33][8];
+#define PW(n) static uint32_t pw##n(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g, uint32_t h) \
+    { if (!pcount[n]++) { uint32_t t[8] = { a, b, c, d, e, f, g, h }; memcpy(pargs[n], t, sizeof t); } \
+      if ((n == 14 || n == 18) && owndraw() && ownRender(a, b, c, n == 18)) return 0; \
+      return porig[n](a, b, c, d, e, f, g, h); }
+PW(0) PW(1) PW(2) PW(3) PW(4) PW(5) PW(6) PW(7) PW(8) PW(9) PW(10) PW(11) PW(12) PW(13) PW(14) PW(15) PW(16)
+PW(17) PW(18) PW(19) PW(20) PW(21) PW(22) PW(23) PW(24) PW(25) PW(26) PW(27) PW(28) PW(29) PW(30) PW(31) PW(32)
+static procfn const pw[33] = { pw0, pw1, pw2, pw3, pw4, pw5, pw6, pw7, pw8, pw9, pw10, pw11, pw12, pw13, pw14, pw15, pw16,
+    pw17, pw18, pw19, pw20, pw21, pw22, pw23, pw24, pw25, pw26, pw27, pw28, pw29, pw30, pw31, pw32 };
+static void *pdump(void *x)
+{
+    for (;;) {
+        sleep(10);
+        for (int i = 0; i < 33; i++) if (pcount[i])
+            dwsay("proc %%d at %%p: %%u calls, first (%%08x %%08x %%08x %%08x %%08x %%08x)\n", i, porig[i], pcount[i],
+                  pargs[i][0], pargs[i][1], pargs[i][2], pargs[i][3], pargs[i][4], pargs[i][5]);
+        dwsay("-- own draws %%u, fell back %%u, pixels %%u\n", own_calls, own_bail, own_pix);
+    }
+    return x;
+}
+static void wrapProcs(uint32_t *t)
+{
+    static int started;
+    if (!t || (access("/tmp/aokgld-countprocs", 0) && access("/tmp/aokgld-owndraw", 0))) return;
+    for (int i = 0; i < 33; i++)
+        if (t[i] && t[i] != (uint32_t)pw[i]) { if (porig[i] && porig[i] != (procfn)t[i]) dwsay("proc %%d changed\n", i); porig[i] = (procfn)t[i]; t[i] = (uint32_t)pw[i]; }
+    if (!started++) { pthread_t th; pthread_create(&th, 0, pdump, 0); }
+}
 static void fixup(int e, uint32_t *a, uint32_t r)
 {
     if (!strcmp(names[e], "gldGetVersion") && a[3]) {
@@ -144,6 +350,23 @@ static void fixup(int e, uint32_t *a, uint32_t r)
         return;
     }
     if (!strcmp(names[e], "gldFlush") || !strcmp(names[e], "gldFinish")) { surfaceFlush(a[0]); return; }
+    if (inWindowServer() && !r && !strcmp(names[e], "gldCreateTexture") && a[1]) { struct otex *t = otexFind(*(uint32_t *)a[1], 1); if (t) t->obj = a[2]; }
+    if (inWindowServer() && !strcmp(names[e], "gldCreateTextureLevel")) otexLevel(a[1], a[4]);
+    if (inWindowServer() && !strcmp(names[e], "gldModifyTextureLevel")) otexLevel(a[1], a[3]);
+    if (inWindowServer() && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) t->rec = 0; }
+    if (inWindowServer() && (!strcmp(names[e], "gldInitDispatch") || !strcmp(names[e], "gldUpdateDispatch"))) wrapProcs((uint32_t *)a[1]);
+    if (!strcmp(names[e], "gldInitDispatch") && getenv("AOK_DUMPDISP") == 0 && access("/tmp/aokgld-dumpdisp", 0) == 0) {
+        static int done;
+        for (int t = 1; t <= 2 && !done; t++) {
+            uint32_t *tb = (uint32_t *)a[t];
+            for (int i = 0; tb && i < 686; i++) if (tb[i]) {
+                Dl_info di; const char *sn = "?", *fn = "?";
+                if (dladdr((void *)tb[i], &di)) { if (di.dli_sname) sn = di.dli_sname; if (di.dli_fname) fn = strrchr(di.dli_fname, '/') ? strrchr(di.dli_fname, '/') + 1 : di.dli_fname; }
+                dwsay("disp%%d %%d %%08x %%s %%s\n", t, i, tb[i], sn, fn);
+            }
+        }
+        done = 1;
+    }
     if (r) return;
     if (!strcmp(names[e], "gldGetRendererInfo") && a[0]) {
         uint32_t *ri = (uint32_t *)a[0];

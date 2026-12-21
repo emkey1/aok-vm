@@ -205,6 +205,55 @@ What was checked:
   fails with 1004. `../docs/macosx-virtio-gpu.md` section 4.3 has the details.
 - DTrace's pid provider works on the WindowServer, gdb breakpoints there do not.
 
+## Stage 3 on Tiger: GL compositing through our plugin, and our own draw path (10.4.11, m6, 2026-12-21)
+
+G3 passed on Tiger: QE is reported, the WindowServer composites with GL through our
+plugin, and texture creation and the compositor's draw path can be our own code.
+
+What it took, in order:
+- **A 2D blit engine** (`gl/blit/AOKVirtioGA.c`, `AOKVirtioGA.plugin`). CoreGraphics sets
+  the display's QE flag only if `IOPSAllocateBlitEngine` gets a GA CFPlugIn from the
+  framebuffer's `IOCFPlugInTypes` (UUID ACCF0000-...-000A2789904E) with a CopyRects
+  blitter and a solid-fill Rects blitter. Ours does both in software on the framebuffer,
+  which it maps through our accelerator's buffer client (type 0x100, memory 0). Personality
+  key `VirtioGPUBlitPlugin`; the framebuffer also gets `IOAccelRevision` 2.
+- **An IOAccel surface client** (`VirtioGPUSurface.cpp`, type 0). CoreGraphics clears the QE
+  flag again if `IOAccelCreateSurface` fails. All 18 selectors are implemented: lock and
+  unlock give the WindowServer kernel memory per surface, and flush copies the visible
+  rects to the framebuffer. With both of these, Tiger's WindowServer draws the
+  desktop through them, and it starts its GL compositor through our plugin.
+- **Window drawables without CoreGraphics client calls.** Float attaches a window drawable
+  (`gldAttachDrawable(ctx, 0x50, {connection, window, surface ID})`) with
+  `CGSGetSurfaceBounds`/`CGSLockWindowBits` and the like. Inside the WindowServer those
+  wait on the WindowServer itself, so it hung (seen with gdb). In the WindowServer our
+  plugin makes that attach an offscreen one (0x35, `{width, height, rowBytes, base}`). The
+  base is the framebuffer at the bounds of the update; the kext reports them through
+  buffer client method 0 (`surfaceInfo(id)`; the surface registry is in the accelerator).
+- **The compositor is GL.** `/tmp/aokgld-blind` makes GL draw into scratch memory, and
+  the screen then stops changing: what is on it was composited by GL through the plugin.
+- **Our own textures and draw path** (`/tmp/aokgld-owndraw`, WindowServer only). GLEngine
+  does transform and lighting and hands the renderer finished primitives through a table
+  of renderer procedures (`gldInitDispatch`'s first argument, not the GL dispatch table).
+  The compositor uses two of them: [14] `gldRenderQuads(ctx, vertices, count, flags)` and
+  [18] `gldRenderPolygonPtr(ctx, vertex pointers, count, flags)`. The plugin keeps its own
+  texture objects, built at `gldCreateTexture`/`gldCreate|ModifyTextureLevel` from
+  GLEngine's texture object. It draws those quads and polygons itself: textures, colour,
+  `GL_COMBINE`/modulate/replace, and blending with ONE/ZERO/SRC_ALPHA/ONE_MINUS_SRC_ALPHA.
+  Float's procedures are then not called. With Float also blinded, the screen is all our
+  drawing: 881 draws, 6.1 million pixels, nothing left to Float. It matches Float's own
+  rendering of the same screen to 56 of 985,600 pixels, the text cursor among them. The
+  layouts are in `gen.py` and in `../docs/macosx-virtio-gpu.md` section 4.5.
+
+Test switches in the guest (files): `/tmp/aokgld-blind`, `/tmp/aokgld-owndraw`,
+`/tmp/aokgld-countprocs` (counts renderer procedure calls into `/tmp/aokdw-PID.log`),
+`/tmp/aokgld-dumpdisp`. The accelerator still has to be turned on after boot, and the
+WindowServer restarted (`killall -KILL WindowServer`) to pick it up.
+
+Not done: a surface that is not on the framebuffer is not presented (CoreGraphics
+flushes through the context's dispatch table, not `gldFlush`). Mappings are not renewed
+when the display mode changes. Leopard's WindowServer does not composite windows with
+GL in normal use, so there the compositing and own-draw parts are unverified.
+
 ## Not done yet
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.
