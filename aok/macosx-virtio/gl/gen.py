@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """gen.py EXPORTS > aokgld.c -- a pass-through, logging gld* plugin for Mac OS X PPC.
 
+With /tmp/aokgld-trace present when a program loads it (always, without -DAOK_DRIVER), it logs.
 Every gld* entry takes 16 words (r3-r10 plus 8 stack words, which the PPC32 Darwin ABI
 puts at the same frame offsets in our call as in our caller's), saves f1-f13, logs, and
 forwards to the real plugin (AOKGLD_REAL, default GLRendererFloat). Each pointer-looking
@@ -27,7 +28,7 @@ typedef uint32_t (*gldfn)(%(P)s);
 #define N_ENTRIES %(n)d
 static const char *const names[N_ENTRIES] = { %(names)s };
 static gldfn real[N_ENTRIES];
-static int logfd = -1, dumping = 1;
+static int logfd = -1, dumping = 1, tracing = 1;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static pthread_mutex_t lk = PTHREAD_MUTEX_INITIALIZER;
 static unsigned long seq;
@@ -62,7 +63,9 @@ static void dwsay(const char *fmt, ...)
     va_list ap; va_start(ap, fmt); vfprintf(dwlog, fmt, ap); va_end(ap);
 }
 static struct { uint32_t ctx, sid, w, h, rb; vm_address_t base; vm_size_t size; uint32_t off[4]; } dw[8];
-static struct { uint8_t *base; uint32_t w, h, rb; } cur;
+static struct { uint8_t *base; uint32_t w, h, rb, x, y; } cur;
+static int owndraw(void);
+static void gpuAttach(const uint8_t *fb, uint32_t fbrb);
 static io_connect_t kext(void)
 {
     if (!kx) {
@@ -115,7 +118,8 @@ static int surfaceAttach(uint32_t *a)
     if (fb && (int)x >= 0 && (int)y >= 0 && (x + w) * 4 <= fbrb && (uint64_t)(y + h) * fbrb <= fbsize) {
         dw[i].ctx = a[0]; dw[i].sid = sid; dw[i].w = w; dw[i].h = h; dw[i].rb = fbrb;
         dw[i].off[0] = w; dw[i].off[1] = h; dw[i].off[2] = fbrb; dw[i].off[3] = fb + y * fbrb + x * 4;
-        cur.base = (uint8_t *)dw[i].off[3]; cur.w = w; cur.h = h; cur.rb = fbrb;
+        cur.base = (uint8_t *)dw[i].off[3]; cur.w = w; cur.h = h; cur.rb = fbrb; cur.x = x; cur.y = y;
+        if (owndraw() == 2) gpuAttach((const uint8_t *)fb, fbrb);
         static void *blind2;
         if (access("/tmp/aokgld-blind", 0) == 0 && (blind2 || (blind2 = calloc(fbsize, 1)))) dw[i].off[3] = (uint32_t)blind2 + y * fbrb + x * 4;
         a[1] = 0x35; a[2] = (uint32_t)dw[i].off; a[3] = 4;
@@ -156,9 +160,12 @@ static void surfaceFlush(uint32_t ctx)
  *  - in the renderer context: word 0 the texture record bound to unit 0, word 8 the record that
  *    means none; +0xd8 GLEngine's state, with the blend factors (u16) at +0x2d68..+0x2d6e and
  *    unit 0's texture environment mode (u16) at +0x31d8.
- * With /tmp/aokgld-owndraw present, the WindowServer's quads and polygons are drawn by the code
- * below, from our own texture objects, and Float's procedures are not called for them. */
-struct otex { uint32_t rec, obj, w, h, rowlen, fmt, type, ifmt; const uint32_t *src; };
+ * The WindowServer's quads and polygons are drawn from our own texture objects, and Float's
+ * procedures are not called for them: by the host's GPU (aokgpu.h) when the device has virgl,
+ * or by the code below with /tmp/aokgld-owndraw present (a test: slower than Float). Float
+ * draws them when there is no virgl or with /tmp/aokgld-novirgl present. */
+struct otex { uint32_t rec, obj, w, h, rowlen, fmt, type, ifmt; const uint32_t *src; uint32_t gres, gview, gkind, dirty; };
+#include "aokgpu.h"
 static struct otex otx[1024];
 static uint32_t own_calls, own_bail, own_pix;
 static struct otex *otexFind(uint32_t rec, int make)
@@ -177,6 +184,7 @@ static void otexLevel(uint32_t rec, uint32_t level)
     t->rowlen = *(const uint16_t *)(l + 0xc); t->fmt = *(const uint16_t *)(l + 0x10); t->type = *(const uint16_t *)(l + 0x12);
     t->src = *(const uint32_t *const *)(l + 0x14);
     t->ifmt = *(const uint16_t *)((const uint8_t *)t->obj + 0x54);
+    t->dirty = 1;
     static int nl;
     if (nl++ < 12) dwsay("texture %%x: %%ux%%u row %%u format %%x type %%x internal %%x data %%p wrap %%x %%x min %%x mag %%x\n", rec, t->w, t->h, t->rowlen, t->fmt, t->type, t->ifmt, t->src,
                        *(const uint16_t *)(t->obj + 0x10), *(const uint16_t *)(t->obj + 0x12), *(const uint16_t *)(t->obj + 0x16), *(const uint16_t *)(t->obj + 0x18));
@@ -185,8 +193,8 @@ static int owndraw(void)
 {
     static time_t last; static int on;
     time_t now = time(0);
-    if (now != last) { last = now; on = access("/tmp/aokgld-owndraw", 0) == 0; }
-    return on;
+    if (now != last) { last = now; on = access("/tmp/aokgld-owndraw", 0) == 0 ? 1 : access("/tmp/aokgld-novirgl", 0) == 0 ? 0 : 2; }
+    return on == 2 && G.failed ? 0 : on;
 }
 static inline float bf(uint32_t f, float sa, int *ok)
 {
@@ -314,6 +322,10 @@ static int ownRender(uint32_t ctx, uint32_t verts, uint32_t count, int ptrs)
         for (uint32_t i = 0; i < count && i < 64; i++) if (fabsf(v[i][32]) > 1.001f || fabsf(v[i][33]) > 1.001f) norm = 0;
     }
     own_calls++;
+    if (owndraw() == 2) {
+        if (gpuRender(verts, count, ptrs, t, env, sf, df, norm)) return 1;
+        G.bails++;
+    }
     if (t && t->fmt == 0x1906) { static int ns; if (ns++ < 3) dwsay("own: shadow tex %%x env %%x colour %%g %%g %%g %%g\n", c[0], env, v[0][12], v[0][13], v[0][14], v[0][15]); }
     if (!ptrs) {
         for (uint32_t q = 0; q + 3 < count && q + 3 < 64; q += 4) {
@@ -336,6 +348,7 @@ static uint32_t pargs[33][8];
 #define PW(n) static uint32_t pw##n(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g, uint32_t h) \
     { if (!pcount[n]++) { uint32_t t[8] = { a, b, c, d, e, f, g, h }; memcpy(pargs[n], t, sizeof t); } \
       if ((n == 14 || n == 18) && owndraw() && ownRender(a, b, c, n == 18)) return 0; \
+      if (n == 23 && owndraw() == 2) gpuFrame(); \
       return porig[n](a, b, c, d, e, f, g, h); }
 PW(0) PW(1) PW(2) PW(3) PW(4) PW(5) PW(6) PW(7) PW(8) PW(9) PW(10) PW(11) PW(12) PW(13) PW(14) PW(15) PW(16)
 PW(17) PW(18) PW(19) PW(20) PW(21) PW(22) PW(23) PW(24) PW(25) PW(26) PW(27) PW(28) PW(29) PW(30) PW(31) PW(32)
@@ -349,13 +362,14 @@ static void *pdump(void *x)
             dwsay("proc %%d at %%p: %%u calls, first (%%08x %%08x %%08x %%08x %%08x %%08x)\n", i, porig[i], pcount[i],
                   pargs[i][0], pargs[i][1], pargs[i][2], pargs[i][3], pargs[i][4], pargs[i][5]);
         dwsay("-- own draws %%u, fell back %%u, pixels %%u\n", own_calls, own_bail, own_pix);
+        if (gx) dwsay("-- gpu draws %%u, not done %%u, frames %%u, submits %%u, uploads %%u of %%u KB\n", G.draws, G.bails, G.frames, G.submits, G.uploads, G.upbytes >> 10);
     }
     return x;
 }
 static void wrapProcs(uint32_t *t)
 {
     static int started;
-    if (!t || (access("/tmp/aokgld-countprocs", 0) && access("/tmp/aokgld-owndraw", 0))) return;
+    if (!t) return;
     for (int i = 0; i < 33; i++)
         if (t[i] && t[i] != (uint32_t)pw[i]) { if (porig[i] && porig[i] != (procfn)t[i]) dwsay("proc %%d changed\n", i); porig[i] = (procfn)t[i]; t[i] = (uint32_t)pw[i]; }
     if (!started++) { pthread_t th; pthread_create(&th, 0, pdump, 0); }
@@ -373,7 +387,7 @@ static void fixup(int e, uint32_t *a, uint32_t r)
     if (inWindowServer() && !r && !strcmp(names[e], "gldCreateTexture") && a[1]) { struct otex *t = otexFind(*(uint32_t *)a[1], 1); if (t) t->obj = a[2]; }
     if (inWindowServer() && !strcmp(names[e], "gldCreateTextureLevel")) otexLevel(a[1], a[4]);
     if (inWindowServer() && !strcmp(names[e], "gldModifyTextureLevel")) otexLevel(a[1], a[3]);
-    if (inWindowServer() && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) t->rec = 0; }
+    if (inWindowServer() && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) { gpuForget(t); t->rec = 0; } }
     if (inWindowServer() && (!strcmp(names[e], "gldInitDispatch") || !strcmp(names[e], "gldUpdateDispatch"))) wrapProcs((uint32_t *)a[1]);
     if (!strcmp(names[e], "gldInitDispatch") && getenv("AOK_DUMPDISP") == 0 && access("/tmp/aokgld-dumpdisp", 0) == 0) {
         static int done;
@@ -443,6 +457,15 @@ static void fixup(int e, uint32_t *a, uint32_t r) { }
 static void prefix(int e, uint32_t *a, uint32_t *buf, int nbuf) { }
 #endif
 
+/* the entries prefix() and fixup() do something for; the rest are only forwarded */
+static uint8_t special[N_ENTRIES];
+static int isSpecial(const char *n)
+{
+    static const char *const l[] = { "gldGetVersion", "gldFlush", "gldFinish", "gldCreateTexture", "gldCreateTextureLevel", "gldModifyTextureLevel",
+        "gldDeleteTexture", "gldInitDispatch", "gldUpdateDispatch", "gldGetRendererInfo", "gldChoosePixelFormat", "gldAttachDrawable" };
+    for (unsigned i = 0; i < sizeof l / sizeof *l; i++) if (!strcmp(n, l[i])) return 1;
+    return 0;
+}
 static void setup(void)
 {
     const char *path = getenv("AOKGLD_REAL");
@@ -451,13 +474,17 @@ static void setup(void)
     char lp[256];
     const char *pn = getprogname ? getprogname() : "x";
     snprintf(lp, sizeof lp, "/tmp/aokgld-%%s-%%d.log", pn, getpid());
-    logfd = open(lp, O_WRONLY | O_CREAT | O_APPEND, 0666);
+#ifdef AOK_DRIVER
+    tracing = access("/tmp/aokgld-trace", 0) == 0;
+#endif
+    if (tracing) logfd = open(lp, O_WRONLY | O_CREAT | O_APPEND, 0666);
     if (getenv("AOKGLD_NODUMP")) dumping = 0;
     char b[512];
     int n = snprintf(b, sizeof b, "aokgld: %%s real %%s handle %%p\n", pn, path, h);
     if (logfd >= 0) write(logfd, b, n);
     for (int i = 0; i < N_ENTRIES; i++) {
         real[i] = h ? (gldfn)dlsym(h, names[i]) : 0;
+        special[i] = isSpecial(names[i]);
         if (!real[i] && logfd >= 0) { n = snprintf(b, sizeof b, "aokgld: no %%s\n", names[i]); write(logfd, b, n); }
     }
 }
@@ -485,10 +512,12 @@ static uint32_t call(int e, uint32_t *a)
                      "stfd f11,80(%%0)\n stfd f12,88(%%0)\n stfd f13,96(%%0)" :: "b"(f) : "memory");
     pthread_once(&once, setup);
     static char b[8192];
-    uint32_t pre[8][16]; int ok[8];
+    uint32_t pre[8][16]; int ok[8], n;
+    unsigned long s = 0;
+    if (tracing) {
     pthread_mutex_lock(&lk);
-    unsigned long s = ++seq;
-    int n = snprintf(b, sizeof b, "%%lu %%s(%%08x %%08x %%08x %%08x %%08x %%08x %%08x %%08x | %%08x %%08x %%08x %%08x) thr %%p\n",
+    s = ++seq;
+    n = snprintf(b, sizeof b, "%%lu %%s(%%08x %%08x %%08x %%08x %%08x %%08x %%08x %%08x | %%08x %%08x %%08x %%08x) thr %%p\n",
                      s, names[e], a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11],
                      (void *)pthread_self());
     for (int i = 0; i < 8; i++) {
@@ -497,16 +526,18 @@ static uint32_t call(int e, uint32_t *a)
     }
     if (logfd >= 0) write(logfd, b, n);
     pthread_mutex_unlock(&lk);
+    }
     uint32_t r = (uint32_t)-1;
     uint32_t attrs[64];
-    prefix(e, a, attrs, 64);
+    if (special[e]) prefix(e, a, attrs, 64);
     if (real[e]) {
         __asm__ volatile("lfd f1,0(%%0)\n lfd f2,8(%%0)\n lfd f3,16(%%0)\n lfd f4,24(%%0)\n lfd f5,32(%%0)\n"
                          "lfd f6,40(%%0)\n lfd f7,48(%%0)\n lfd f8,56(%%0)\n lfd f9,64(%%0)\n lfd f10,72(%%0)\n"
                          "lfd f11,80(%%0)\n lfd f12,88(%%0)\n lfd f13,96(%%0)" :: "b"(f) : "memory");
         r = real[e](a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15]);
     }
-    fixup(e, a, r);
+    if (special[e]) fixup(e, a, r);
+    if (!tracing) return r;
     pthread_mutex_lock(&lk);
     n = snprintf(b, sizeof b, "%%lu %%s = %%08x\n", s, names[e], r);
     for (int i = 0; i < 8; i++) {

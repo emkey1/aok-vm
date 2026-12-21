@@ -77,6 +77,7 @@ bool VirtioGPUContextClient::start(IOService * provider)
         { (IOMethod) &VirtioGPUContextClient::destroy,  kIOUCScalarIScalarO, 1, 0 },
         { (IOMethod) &VirtioGPUContextClient::transfer, kIOUCScalarIStructI, 0, sizeof(VGPU3DTransfer) },
         { (IOMethod) &VirtioGPUContextClient::submit,   kIOUCScalarIScalarO, 2, 0 },
+        { (IOMethod) &VirtioGPUContextClient::present,  kIOUCScalarIScalarO, 1, 0 },
     };
     for (int i = 0; i < kVGPU3DMethods; i++) {
         fMethods[i].object = this;
@@ -97,6 +98,7 @@ void VirtioGPUContextClient::destroySlot(UInt32 slot)
     IOBufferMemoryDescriptor * mem = fRes[slot].mem;
     if (!id)
         return;
+    fGPU->hide3D(id);
     simple(VIRTIO_GPU_CMD_CTX_DETACH_RESOURCE, fContext, id);
     IOReturn r = simple(VIRTIO_GPU_CMD_RESOURCE_UNREF, 0, id);
     if (mem) {
@@ -175,6 +177,10 @@ IOReturn VirtioGPUContextClient::info(void * out, IOByteCount * outSize)
 {
     if (*outSize < sizeof(fInfo))
         return kIOReturnBadArgument;
+    UInt8 * base;
+    UInt32 stride;
+    if (!fGPU->displayGeometry(&base, &stride, &fInfo.displayWidth, &fInfo.displayHeight))
+        fInfo.displayWidth = fInfo.displayHeight = 0;
     bcopy(&fInfo, out, sizeof(fInfo));
     *outSize = sizeof(fInfo);
     return kIOReturnSuccess;
@@ -315,6 +321,18 @@ IOReturn VirtioGPUContextClient::transfer(void * in, IOByteCount inSize)
         r = fGPU->command3D(&c, sizeof(c), 0, 0, 0, sizeof(struct vgpu_ctrl_hdr));
         break;
     }
+    IOLockUnlock(fLock);
+    return r;
+}
+
+/* Show a resource made by this client instead of the framebuffer, or its new contents. It is
+ * hidden again when it is destroyed, when the client closes and on a mode change. */
+IOReturn VirtioGPUContextClient::present(UInt32 id)
+{
+    IOReturn r = kIOReturnNotFound;
+    IOLockLock(fLock);
+    for (UInt32 i = 0; fContext && id && i < kVGPU3DMaxResources; i++)
+        if (fRes[i].id == id) { r = fGPU->present3D(id); break; }
     IOLockUnlock(fLock);
     return r;
 }

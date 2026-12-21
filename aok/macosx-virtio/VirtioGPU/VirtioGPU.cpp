@@ -518,7 +518,40 @@ IOReturn VirtioGPU::setScanout(UInt32 resource, UInt32 w, UInt32 h)
     c->r.height = VLE32(h);
     c->scanout_id  = 0;
     c->resource_id = VLE32(resource);
-    return ctrlCmd(sizeof(*c), sizeof(struct vgpu_ctrl_hdr), 0);
+    IOReturn r = ctrlCmd(sizeof(*c), sizeof(struct vgpu_ctrl_hdr), 0);
+    if (resource == kResFB || r == kIOReturnSuccess)
+        fShown = resource == kResFB ? 0 : resource;
+    return r;
+}
+
+IOReturn VirtioGPU::flushResource(UInt32 resource, UInt32 w, UInt32 h)
+{
+    struct vgpu_resource_flush * f = (struct vgpu_resource_flush *) fCmdVA;
+    hdrInit(f, sizeof(*f), VIRTIO_GPU_CMD_RESOURCE_FLUSH);
+    f->r.width  = VLE32(w);
+    f->r.height = VLE32(h);
+    f->resource_id = VLE32(resource);
+    return ctrlCmd(sizeof(*f), sizeof(struct vgpu_ctrl_hdr), 0);
+}
+
+/* show: put resource id on the display, or mark its new frame for the next refresh.
+ * Otherwise: go back to the framebuffer if id is the one shown. */
+IOReturn VirtioGPU::gatedPresent3D(OSObject * o, void * idp, void * show, void *, void *)
+{
+    VirtioGPU * me = (VirtioGPU *) o;
+    UInt32 id = (UInt32) idp, w, h;
+    if (!me->fVirtioUp || !me->fScanoutOn || !me->modeSize(me->fCurMode, &w, &h))
+        return kIOReturnNotReady;
+    if (!show)
+        return id == me->fShown ? me->setScanout(kResFB, w, h) : kIOReturnSuccess;
+    if (id != me->fShown) {
+        IOReturn r = me->setScanout(id, w, h);
+        if (r != kIOReturnSuccess)
+            return r;
+        VLOG("showing resource %lu", (unsigned long) id);
+    }
+    me->fShownNew = true;
+    return kIOReturnSuccess;
 }
 
 IOReturn VirtioGPU::transferAndFlush(UInt32 resource, UInt32 w, UInt32 h, bool flush)
@@ -551,7 +584,15 @@ void VirtioGPU::timerFired(OSObject * o, IOTimerEventSource * t)
     UInt32 w, h;
 
     if (me->fScanoutOn && me->modeSize(me->fCurMode, &w, &h)) {
-        if (me->transferAndFlush(kResFB, w, h, true) == kIOReturnSuccess)
+        /* a GPU picture is on the host already: only new frames need telling */
+        IOReturn r = kIOReturnSuccess;
+        if (!me->fShown)
+            r = me->transferAndFlush(kResFB, w, h, true);
+        else if (me->fShownNew) {
+            me->fShownNew = false;
+            r = me->flushResource(me->fShown, w, h);
+        }
+        if (r == kIOReturnSuccess)
             me->fFlushes++;
     }
     if (!me->fIntr || me->fISRPending) {

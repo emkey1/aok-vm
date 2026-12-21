@@ -38,6 +38,8 @@ private:
     bool                        fVirtioUp;
     bool                        fVirgl;         /* VIRTIO_GPU_F_VIRGL, negotiated */
     UInt32                      fCapsets;
+    UInt32                      fShown;         /* a 3D resource on the scanout, or 0 for the framebuffer */
+    bool                        fShownNew;      /* it has a frame the host has not been told of */
     volatile SInt32             f3DID;          /* the last context, resource or fence number given out */
 
     IOWorkLoop *                fWL;
@@ -119,6 +121,8 @@ private:
     IOReturn transferAndFlush(UInt32 resource, UInt32 w, UInt32 h, bool flush);
     void startAccelerator(void);
     static IOReturn gatedCommand3D(OSObject * o, void * req, void *, void *, void *);
+    static IOReturn gatedPresent3D(OSObject * o, void * id, void * show, void *, void *);
+    IOReturn flushResource(UInt32 resource, UInt32 w, UInt32 h);
     void     cursorSubmit(UInt32 type, bool visible);
     void     cursorWork(void);
     void     checkDisplayChange(void);
@@ -142,6 +146,8 @@ public:
     UInt32 capsetCount(void) { return fCapsets; }
     UInt32 new3DID(void) { return (UInt32) OSIncrementAtomic((SInt32 *) &f3DID) + 1; }
     IOReturn command3D(const void * req, UInt32 reqLen, UInt32 dataPA, UInt32 dataLen, void * resp, UInt32 respLen);
+    IOReturn present3D(UInt32 id) { return fGate->runAction(&gatedPresent3D, (void *) id, (void *) 1); }
+    void hide3D(UInt32 id) { fGate->runAction(&gatedPresent3D, (void *) id, 0); }
     virtual IOService * probe(IOService * provider, SInt32 * score);
     virtual bool start(IOService * provider);
     virtual void stop(IOService * provider);

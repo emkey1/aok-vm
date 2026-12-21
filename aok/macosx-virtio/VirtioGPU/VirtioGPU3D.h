@@ -26,16 +26,18 @@ enum {                              /* external methods */
     kVGPU3DDestroy  = 2,            /* scalar in: resource ID */
     kVGPU3DTransfer = 3,            /* struct in: VGPU3DTransfer */
     kVGPU3DSubmit   = 4,            /* scalars in: bytes of the command buffer, wait for the GPU */
-    kVGPU3DMethods  = 5
+    kVGPU3DPresent  = 5,            /* scalar in: resource ID to show on the display, 0 = the framebuffer */
+    kVGPU3DMethods  = 6
 };
 
-enum { kVGPU3DCommandBytes = 256 * 1024, kVGPU3DMaxResources = 512 };
+enum { kVGPU3DCommandBytes = 256 * 1024, kVGPU3DMaxResources = 2048 };
 
 struct VGPU3DInfo {
     UInt32 context;                 /* the virgl context ID */
     UInt32 capset, capsetVersion;   /* what the host offers (2 = virgl2), 0 = none */
     UInt32 capsetBytes;
     UInt32 commandBytes;            /* size of memory type 0 */
+    UInt32 displayWidth, displayHeight; /* the display mode now */
 };
 
 struct VGPU3DCreate {               /* as RESOURCE_CREATE_3D */
@@ -81,6 +83,7 @@ public:
     IOReturn destroy(UInt32 id);
     IOReturn transfer(void * in, IOByteCount inSize);
     IOReturn submit(UInt32 bytes, UInt32 wait);
+    IOReturn present(UInt32 id);
 };
 #endif /* KERNEL */
 #endif

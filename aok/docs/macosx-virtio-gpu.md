@@ -671,6 +671,12 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
 - G4: QE on, window moves, Exposé and Dashboard ripple on the GPU, no corruption after
   sleep/wake and resolution changes, measurably lower guest CPU while dragging windows
   than without QE, on m6 and on the A10X iPad.
+- *Stage 4 so far (2026-12-21, Tiger 10.4.11, app in the iPad simulator on m6) [V]:* the
+  WindowServer's draws go to the host's GPU as virgl and its render target is the scanout.
+  Window moves, Expose and Dashboard work with no draw left undone. The picture matches
+  Float's except 106 pixels (71 are the clock). 200 window moves take 0.4 s of WindowServer CPU against
+  Float's 1.5 s. Still to do for G4: the ripple, resolution changes, sleep/wake, the A10X iPad.
+  Details and open problems: `aok/macosx-virtio/README.md`.
 
 **Stage 5: OpenGL for applications (6–12 months, separate decision).**
 - Fixed-function rasterisation first (GLEngine keeps T&L on the CPU), then vertex and

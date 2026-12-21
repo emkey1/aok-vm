@@ -287,9 +287,47 @@ libvirglrenderer:
     DISK=$PWD/tiger-build.qcow2 ENGINE=$PWD/simqemu.sh GPU=virtio-gpu-gl-pci,id=vgpu \
       VIRGL=~/aok-vm-bench/virgl/out-be-ios_simulator-tci/lib bash tvm.sh g1
 
-Not checked: the picture on the GL device's display. `SET_SCANOUT` succeeds now, but QMP
-screendump cannot show it (it reads the console's software surface, which a GL scanout never
-updates), so it needs the app or a SPICE client. Also not checked: Leopard, and an iPad.
+The GL device's picture in the app is right: `test/appgl.sh` runs Tiger in AOK VM in the
+simulator, with `virtio-gpu-gl-pci` as the first display and the patched virglrenderer in the app.
+
+## Stage 4, second step: Tiger's compositor on the host's GPU
+
+`gl/aokgpu.h`, included by the plugin, turns the WindowServer's quads and polygons into virgl
+commands. It is used when the device has virgl; otherwise Float draws as before.
+- One render target of the display's size, starting with what was on the screen. The kext
+  shows it instead of the framebuffer (`kVGPU3DPresent`), so a frame needs only a flush and
+  no copy. Destroying it, closing the client or a mode change brings the framebuffer back.
+- Each window tile is a host texture, uploaded only when the client changed it, through one
+  2 MB staging buffer and `COPY_TRANSFER3D`, in order with the draws.
+- Channels are chosen in the shaders. With the sampler view's swizzle, shadows (alpha kept in
+  R8) came out as black boxes in the simulator.
+
+Results, Tiger 10.4.11 in the app in the iPad simulator on m6, 1280x800:
+
+| 200 scripted Finder window moves (3 runs) | WindowServer CPU | elapsed | host app CPU |
+|---|---|---|---|
+| Float | 1.49-1.55 s | 2.05-2.13 s | 4.1-4.3 s |
+| GPU | 0.38-0.45 s | 1.00-1.07 s | 2.0-2.3 s |
+
+- Pixels, GPU against Float: 106 of 1,024,000 differ: 71 at the menu bar clock, 32 at the
+  Dock's running-application triangles, 3 not explained.
+- Expose and Dashboard work on the GPU: 3,200 draws, none left undone.
+- Most of the plugin's earlier cost was its own call tracer. It now runs only with
+  `/tmp/aokgld-trace` present.
+
+Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
+`/tmp/aokgld-owndraw` (our CPU path), `/tmp/aokgld-grab` (every frame to a file). `test/`
+has the guest scripts (`guest-*.sh`) and the comparison (`cmpraw.py`).
+
+Open:
+- Twice, Tiger hung after a warm restart (`reboot`, QMP `system_reset`) of the same QEMU in the
+  app: spinning in the kernel's timer code, or not finishing its boot. The same disk starts
+  normally from cold. It may not be the driver's doing; not compared with the old kext or
+  with plain virtio-gpu.
+- Not tested: the Dashboard ripple, resolution changes, sleep/wake, Leopard with this kext, an iPad.
+- A draw the GPU path cannot do would go to the hidden framebuffer and be missing on the
+  screen. None has been seen (the plugin's log counts them as "not done").
+- The accelerator still has to be turned on by hand after each boot.
 
 ## Not done yet
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit

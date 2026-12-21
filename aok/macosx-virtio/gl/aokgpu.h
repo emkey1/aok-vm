@@ -1,0 +1,294 @@
+/*
+ * aokgpu.h -- the compositor's quads and polygons on the host's GPU, as virgl commands
+ * (stage 4). Included by the plugin gen.py writes; uses its struct otex, cur and dwsay.
+ *
+ * The WindowServer draws into one render target of the display's size, which the kext shows
+ * instead of the framebuffer (kVGPU3DPresent). Texel row 0 is the top of the screen. Commands
+ * are little-endian; pixels stay in Mac OS X's order (A8R8G8B8). Texture uploads go through
+ * one staging buffer in the command stream (COPY_TRANSFER3D), so they are in order with the
+ * draws and a window's tiles need no guest memory of their own. The kext returns from a
+ * submission when the host has read it, so the staging buffer is free again then; the vertex
+ * buffer is written unsynchronised, so it is reused only after waiting for the GPU.
+ */
+#include <libkern/OSByteOrder.h>
+typedef struct VGPU3DInfo VGPU3DInfo; typedef struct VGPU3DCreate VGPU3DCreate;
+typedef struct VGPU3DResource VGPU3DResource; typedef struct VGPU3DTransfer VGPU3DTransfer;
+#include "VirtioGPU3D.h"
+
+enum { V_CREATE = 1, V_BIND = 2, V_DESTROY = 3, V_VIEWPORT = 4, V_FRAMEBUFFER = 5, V_VERTEXBUFS = 6,
+       V_DRAW = 8, V_INLINE = 9, V_VIEWS = 10, V_SCISSOR = 15, V_SAMPLERS = 18, V_BINDSHADER = 31, V_COPYXFER = 45 };
+enum { VO_BLEND = 1, VO_RS = 2, VO_DSA = 3, VO_SHADER = 4, VO_VE = 5, VO_VIEW = 6, VO_SAMPLER = 7, VO_SURFACE = 8 };
+enum { VF_ARGB = 3, VF_RGBA32F = 31, VF_R8 = 64 };
+enum { H_VS = 1, H_FS_COLOUR, H_FS_TEX, H_RS = H_FS_TEX + 5, H_DSA, H_VE, H_FIRST };
+enum { G_STAGE = 2 << 20, G_VB = 1 << 20, G_DWORDS = kVGPU3DCommandBytes / 4 };
+
+static io_connect_t gx;
+static uint32_t *gcmd, gn, ghandle = H_FIRST;
+static struct {
+    int failed;
+    uint32_t w, h, target, surface, *backing;       /* the render target */
+    uint32_t vb, vboff, stage, stageoff; uint8_t *stagep;
+    uint32_t blend, fs, view, sampler, sx, sy, sw, sh;  /* what is bound */
+    uint32_t draws, bails, submits, uploads, upbytes, frames;
+} G;
+static struct { uint32_t sf, df, h; } gblend[16];
+static struct { uint32_t key, h; } gsamp[16];
+
+static inline void gp(uint32_t v) { OSWriteLittleInt32(gcmd, gn * 4, v); gn++; }
+static inline void gpf(float f) { union { float f; uint32_t u; } v; v.f = f; gp(v.u); }
+static inline void gh(uint32_t op, uint32_t obj, uint32_t len) { gp(op | obj << 8 | len << 16); }
+static int gsubmit(int wait)
+{
+    if (!gn && !wait) return 1;
+    if (!gn) gp(0);                         /* NOP: something to put the fence on */
+    kern_return_t r = IOConnectMethodScalarIScalarO(gx, kVGPU3DSubmit, 2, 0, gn * 4, wait);
+    gn = 0; G.stageoff = 0; G.submits++;
+    if (r) {
+        /* back to Float and the framebuffer: destroying the target takes it off the display */
+        dwsay("gpu: submit failed 0x%x\n", r); G.failed = 1;
+        if (G.target) IOConnectMethodScalarIScalarO(gx, kVGPU3DDestroy, 1, 0, G.target);
+    }
+    return !r;
+}
+static inline void groom(uint32_t dwords) { if (gn + dwords > G_DWORDS) gsubmit(0); }
+
+static uint32_t gcreate(uint32_t target, uint32_t fmt, uint32_t bind, uint32_t w, uint32_t h, uint32_t bytes, void **mem)
+{
+    VGPU3DCreate a = { target, fmt, bind, w, h, 1, 1, 0, 0, 0, bytes };
+    VGPU3DResource o = { 0, 0 };
+    IOByteCount len = sizeof o;
+    kern_return_t r = IOConnectMethodStructureIStructureO(gx, kVGPU3DCreate, sizeof a, &len, &a, &o);
+    if (!r && mem) {
+        vm_address_t at = 0; vm_size_t size = 0;
+        r = IOConnectMapMemory(gx, o.id, mach_task_self(), &at, &size, kIOMapAnywhere);
+        *mem = (void *)at;
+    }
+    if (r) { dwsay("gpu: resource %ux%u format %u: 0x%x\n", w, h, fmt, r); return 0; }
+    return o.id;
+}
+static void gdestroy(uint32_t id) { if (id) IOConnectMethodScalarIScalarO(gx, kVGPU3DDestroy, 1, 0, id); }
+
+static void gshader(uint32_t h, uint32_t type, const char *text)
+{
+    uint32_t len = strlen(text) + 1, dw = (len + 3) / 4;
+    groom(dw + 6);
+    gh(V_CREATE, VO_SHADER, 5 + dw); gp(h); gp(type); gp(len); gp(300); gp(0);
+    memset(gcmd + gn, 0, dw * 4); memcpy(gcmd + gn, text, len);     /* bytes, not numbers: no swap */
+    gn += dw;
+}
+static void gbind(uint32_t obj, uint32_t h) { gh(V_BIND, obj, 1); gp(h); }
+
+static int gpuOpen(void)
+{
+    io_service_t s = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("org_aokvm_VirtioGPUAccel"));
+    if (!s) return 0;
+    kern_return_t r = IOServiceOpen(s, mach_task_self(), kVirtioGPUContextClientType, &gx);
+    IOObjectRelease(s);
+    if (r) { dwsay("gpu: no virgl context (0x%x); drawing with the CPU\n", r); return 0; }
+    vm_address_t at = 0; vm_size_t size = 0;
+    if (IOConnectMapMemory(gx, 0, mach_task_self(), &at, &size, kIOMapAnywhere)) return 0;
+    gcmd = (uint32_t *)at;
+    G.vb = gcreate(0, VF_R8, 1 << 4, G_VB, 1, 0, 0);
+    G.stage = gcreate(0, VF_R8, 1 << 19, G_STAGE, 1, G_STAGE, (void **)&G.stagep);
+    if (!G.vb || !G.stage) return 0;
+    gshader(H_VS, 0, "VERT\nDCL IN[0]\nDCL IN[1]\nDCL IN[2]\nDCL OUT[0], POSITION\nDCL OUT[1], COLOR\nDCL OUT[2], GENERIC[0]\n"
+            "  0: MOV OUT[0], IN[0]\n  1: MOV OUT[1], IN[1]\n  2: MOV OUT[2], IN[2]\n  3: END\n");
+#define FSHEAD "FRAG\nPROPERTY FS_COLOR0_WRITES_ALL_CBUFS 1\nDCL IN[0], COLOR, LINEAR\nDCL IN[1], GENERIC[0], LINEAR\nDCL OUT[0], COLOR\n"
+#define FSTEX FSHEAD "DCL SAMP[0]\nDCL SVIEW[0], 2D, FLOAT\nDCL TEMP[0]\nIMM[0] FLT32 { 1.0, 0.0, 0.0, 0.0}\n  0: TXP TEMP[0], IN[1], SAMP[0], 2D\n"
+    /* The texture's channels are chosen here, not with the view's swizzle, which the simulator's
+     * ANGLE ignores: 0 = as it is, 1 = no alpha, 2 = an alpha texture kept in R8. Then + 3 = replace. */
+    gshader(H_FS_TEX + 0, 1, FSTEX "  1: MUL OUT[0], TEMP[0], IN[0]\n  2: END\n");
+    gshader(H_FS_TEX + 1, 1, FSTEX "  1: MOV TEMP[0].w, IMM[0].xxxx\n  2: MUL OUT[0], TEMP[0], IN[0]\n  3: END\n");
+    gshader(H_FS_TEX + 2, 1, FSTEX "  1: MOV TEMP[0].w, TEMP[0].xxxx\n  2: MOV TEMP[0].xyz, IMM[0].xxxx\n  3: MUL OUT[0], TEMP[0], IN[0]\n  4: END\n");
+    gshader(H_FS_TEX + 3, 1, FSTEX "  1: MOV OUT[0], TEMP[0]\n  2: END\n");
+    gshader(H_FS_TEX + 4, 1, FSTEX "  1: MOV TEMP[0].w, IMM[0].xxxx\n  2: MOV OUT[0], TEMP[0]\n  3: END\n");
+    gshader(H_FS_COLOUR, 1, FSHEAD "  0: MOV OUT[0], IN[0]\n  1: END\n");
+    gh(V_CREATE, VO_RS, 9); gp(H_RS); gp(1 << 1 | 1 << 14 | 1 << 29); gpf(1); gp(0); gp(0); gpf(1); gpf(0); gpf(0); gpf(0);
+    gh(V_CREATE, VO_DSA, 5); gp(H_DSA); gp(0); gp(0); gp(0); gpf(0);
+    gh(V_CREATE, VO_VE, 13); gp(H_VE);
+    for (int i = 0; i < 3; i++) { gp(i * 16); gp(0); gp(0); gp(VF_RGBA32F); }
+    gbind(VO_RS, H_RS); gbind(VO_DSA, H_DSA); gbind(VO_VE, H_VE);
+    gh(V_BINDSHADER, 0, 2); gp(H_VS); gp(0);
+    gh(V_VERTEXBUFS, 0, 3); gp(48); gp(0); gp(G.vb);
+    return 1;
+}
+
+/* The render target, made at the display's size and started with what is on the screen now. */
+static int gpuTarget(const uint8_t *fb, uint32_t fbrb)
+{
+    VGPU3DInfo info; IOByteCount len = sizeof info;
+    if (IOConnectMethodScalarIStructureO(gx, kVGPU3DInfo, 0, &len, &info) || !info.displayWidth) return 0;
+    if (G.target && info.displayWidth == G.w && info.displayHeight == G.h) return 1;
+    if (!gsubmit(0)) return 0;
+    if (G.target) {
+        IOConnectUnmapMemory(gx, G.target, mach_task_self(), (vm_address_t)G.backing);
+        gh(V_DESTROY, VO_SURFACE, 1); gp(G.surface); gsubmit(1);
+        gdestroy(G.target);
+    }
+    G.w = info.displayWidth; G.h = info.displayHeight;
+    G.target = gcreate(2, VF_ARGB, 1 << 1 | 1 << 3 | 1 << 18, G.w, G.h, G.w * G.h * 4, (void **)&G.backing);
+    if (!G.target) return 0;
+    for (uint32_t y = 0; y < G.h; y++) {
+        const uint32_t *s = (const uint32_t *)(fb + y * fbrb); uint32_t *d = G.backing + y * G.w;
+        for (uint32_t x = 0; x < G.w; x++) d[x] = s[x] | 0xff000000u;
+    }
+    VGPU3DTransfer t = { G.target, 0, 0, 0, 0, 0, G.w, G.h, 1, 0, G.w * 4, 0 };
+    IOConnectMethodScalarIStructureI(gx, kVGPU3DTransfer, 0, sizeof t, &t);
+    G.surface = ghandle++;
+    gh(V_CREATE, VO_SURFACE, 5); gp(G.surface); gp(G.target); gp(VF_ARGB); gp(0); gp(0);
+    gh(V_FRAMEBUFFER, 0, 3); gp(1); gp(0); gp(G.surface);
+    gh(V_VIEWPORT, 0, 7); gp(0); gpf(G.w / 2.f); gpf(G.h / 2.f); gpf(0.5f); gpf(G.w / 2.f); gpf(G.h / 2.f); gpf(0.5f);
+    G.sw = 0;
+    dwsay("gpu: target %u, %ux%u\n", G.target, G.w, G.h);
+    return 1;
+}
+
+/* A drawable was attached: the framebuffer at fb, the update's bounds in cur. */
+static void gpuAttach(const uint8_t *fb, uint32_t fbrb)
+{
+    if (G.failed) return;
+    if (!gx && !gpuOpen()) { G.failed = 1; return; }
+    if (!gpuTarget(fb, fbrb)) { dwsay("gpu: no target\n"); G.failed = 1; return; }
+    if (gn > G_DWORDS / 2) gsubmit(0);
+}
+
+static uint32_t gfactor(uint32_t f)
+{
+    switch (f) { case 0: return 0x11; case 1: return 1; case 0x300: return 2; case 0x301: return 0x12;
+                 case 0x302: return 3; case 0x303: return 0x13; case 0x304: return 4; case 0x305: return 0x14;
+                 case 0x306: return 5; case 0x307: return 0x15; }
+    return 0;
+}
+static int gsetBlend(uint32_t sf, uint32_t df)
+{
+    int i;
+    for (i = 0; i < 16 && gblend[i].h; i++) if (gblend[i].sf == sf && gblend[i].df == df) break;
+    if (i == 16) return 0;
+    if (!gblend[i].h) {
+        uint32_t s = gfactor(sf), d = gfactor(df);
+        if (!s || !d) return 0;
+        gblend[i].sf = sf; gblend[i].df = df; gblend[i].h = ghandle++;
+        gh(V_CREATE, VO_BLEND, 11); gp(gblend[i].h); gp(0); gp(0);
+        /* colour only: the screen's alpha stays 1 */
+        gp((sf == 1 && df == 0 ? 0 : 1) | s << 4 | d << 9 | s << 17 | d << 22 | 7 << 27);
+        for (int k = 1; k < 8; k++) gp(0);
+    }
+    if (G.blend != gblend[i].h) gbind(VO_BLEND, G.blend = gblend[i].h);
+    return 1;
+}
+static uint32_t gwrap(uint32_t w) { return w == 0x2901 ? 0 : w == 0x812d ? 3 : w == 0x8370 ? 4 : 2; }
+static int gsetSampler(const struct otex *t)
+{
+    uint32_t mn = *(const uint16_t *)(t->obj + 0x16), mg = *(const uint16_t *)(t->obj + 0x18);
+    uint32_t ln = mn == 0x2601 || mn == 0x2701 || mn == 0x2703, lg = mg == 0x2601;
+    uint32_t key = gwrap(*(const uint16_t *)(t->obj + 0x10)) | gwrap(*(const uint16_t *)(t->obj + 0x12)) << 3 | 2 << 6 | ln << 9 | 2 << 11 | lg << 13;
+    int i;
+    for (i = 0; i < 16 && gsamp[i].h; i++) if (gsamp[i].key == key) break;
+    if (i == 16) return 0;
+    if (!gsamp[i].h) {
+        gsamp[i].key = key; gsamp[i].h = ghandle++;
+        gh(V_CREATE, VO_SAMPLER, 9); gp(gsamp[i].h); gp(key); for (int k = 0; k < 7; k++) gp(0);
+    }
+    if (G.sampler != gsamp[i].h) { gh(V_SAMPLERS, 0, 3); gp(1); gp(0); gp(G.sampler = gsamp[i].h); }
+    return 1;
+}
+static void gpuForget(struct otex *t)
+{
+    if (!t->gres || G.failed) { t->gres = 0; return; }
+    if (G.view == t->gview) G.view = 0;
+    groom(2);
+    gh(V_DESTROY, VO_VIEW, 1); gp(t->gview);
+    gsubmit(0);
+    gdestroy(t->gres);
+    t->gres = 0;
+}
+/* t's pixels in a host texture, uploaded if the client changed them */
+static int gsetTexture(struct otex *t)
+{
+    int alpha = t->fmt == 0x1906, bpp = alpha ? 1 : 4;
+    uint32_t rb = t->w * bpp, bytes = (rb * t->h + 15) & ~15u, rl = (t->rowlen ? t->rowlen : t->w) * bpp;
+    if (bytes > G_STAGE) return 0;
+    int opaque = !alpha && (t->ifmt == 0x1907 || (t->ifmt >= 0x804f && t->ifmt <= 0x8054));
+    uint32_t kind = t->w | t->h << 13 | alpha << 26 | opaque << 27;
+    if (t->gres && t->gkind != kind) gpuForget(t);
+    if (!t->gres) {
+        t->gres = gcreate(2, alpha ? VF_R8 : VF_ARGB, 1 << 3, t->w, t->h, 0, 0);
+        if (!t->gres) return 0;
+        t->gkind = kind; t->gview = ghandle++; t->dirty = 1;
+        groom(8);
+        gh(V_CREATE, VO_VIEW, 6); gp(t->gview); gp(t->gres); gp((alpha ? VF_R8 : VF_ARGB) | 2 << 24); gp(0); gp(0);
+        gp(0 | 1 << 3 | 2 << 6 | 3 << 9);
+    }
+    if (t->dirty) {
+        if (G.stageoff + bytes > G_STAGE) gsubmit(0);
+        groom(16);
+        uint8_t *d = G.stagep + G.stageoff; const uint8_t *s = (const uint8_t *)t->src;
+        if (rl == rb) memcpy(d, s, rb * t->h);
+        else for (uint32_t y = 0; y < t->h; y++) memcpy(d + y * rb, s + y * rl, rb);
+        gh(V_COPYXFER, 0, 14); gp(t->gres); gp(0); gp(0); gp(rb); gp(0);
+        gp(0); gp(0); gp(0); gp(t->w); gp(t->h); gp(1); gp(G.stage); gp(G.stageoff); gp(1);
+        G.stageoff += bytes; G.uploads++; G.upbytes += bytes;
+        t->dirty = 0;
+    }
+    if (G.view != t->gview) { groom(4); gh(V_VIEWS, 0, 3); gp(1); gp(0); gp(G.view = t->gview); }
+    return 1;
+}
+static inline void gvertex(const float *v, float su, float sv, float alpha)
+{
+    gpf((cur.x + v[0]) / (G.w * 0.5f) - 1); gpf((cur.y + cur.h - v[1]) / (G.h * 0.5f) - 1); gpf(0); gpf(1);
+    gpf(v[12]); gpf(v[13]); gpf(v[14]); gpf(alpha < 0 ? v[15] : alpha);
+    float q = v[35] == 0 ? 1 : v[35];
+    gpf(v[32] * su); gpf(v[33] * sv); gpf(0); gpf(q);
+}
+/* count vertices: quads 256 bytes apart at verts, or a polygon of vertex pointers. 1 = done */
+static int gpuRender(uint32_t verts, uint32_t count, int ptrs, struct otex *t, uint32_t env, uint32_t sf, uint32_t df, int norm)
+{
+    if (G.failed || !G.target) return 0;
+#define GV(i) (ptrs ? ((const float *const *)verts)[i] : (const float *)(verts + (i) * 256))
+    uint32_t step = ptrs ? count : 32;          /* so many vertices to a draw */
+    if (count > 128 && ptrs) return 0;
+    if (t && !gsetTexture(t)) return 0;
+    groom(128);                                 /* all the state below */
+    if (!gsetBlend(sf, df) || (t && !gsetSampler(t))) return 0;
+    uint32_t chan = t ? t->gkind >> 26 : 0;     /* gsetTexture: 1 = alpha, 2 = no alpha */
+    uint32_t fs = !t ? H_FS_COLOUR : H_FS_TEX + (chan == 1 ? 2 : (chan == 2) + (env == 0x1e01 ? 3 : 0));
+    if (G.fs != fs) { gh(V_BINDSHADER, 0, 2); gp(G.fs = fs); gp(1); }
+    if (G.sx != cur.x || G.sy != cur.y || G.sw != cur.w || G.sh != cur.h) {
+        G.sx = cur.x; G.sy = cur.y; G.sw = cur.w; G.sh = cur.h;
+        gh(V_SCISSOR, 0, 3); gp(0); gp(G.sx | G.sy << 16); gp((G.sx + G.sw) | (G.sy + G.sh) << 16);
+    }
+    float su = t && !norm ? 1.f / t->w : 1, sv = t && !norm ? 1.f / t->h : 1, alpha = t && env == 0x1e01 && t->fmt == 0x1906 ? 1 : -1;
+    for (uint32_t at = 0; at < count; at += step) {
+        uint32_t c = count - at < step ? count - at : step, nv = ptrs ? (c < 3 ? 0 : (c - 2) * 3) : c / 4 * 6;
+        if (!nv) break;
+        if (G.vboff + nv * 48 > G_VB) { gsubmit(1); G.vboff = 0; }
+        groom(12 + nv * 12 + 13);
+        gh(V_INLINE, 0, 11 + nv * 12); gp(G.vb); gp(0); gp(0); gp(0); gp(0); gp(G.vboff); gp(0); gp(0); gp(nv * 48); gp(1); gp(1);
+        if (ptrs) for (uint32_t i = 1; i + 1 < c; i++) { gvertex(GV(0), su, sv, alpha); gvertex(GV(i), su, sv, alpha); gvertex(GV(i + 1), su, sv, alpha); }
+        else for (uint32_t q = at; q + 3 < at + c; q += 4) {
+            gvertex(GV(q), su, sv, alpha); gvertex(GV(q + 1), su, sv, alpha); gvertex(GV(q + 2), su, sv, alpha);
+            gvertex(GV(q), su, sv, alpha); gvertex(GV(q + 2), su, sv, alpha); gvertex(GV(q + 3), su, sv, alpha);
+        }
+        gh(V_DRAW, 0, 12); gp(G.vboff / 48); gp(nv); gp(4); gp(0); gp(1); gp(0); gp(0); gp(0); gp(0); gp(0); gp(0xffffffff); gp(0);
+        G.vboff += nv * 48;
+    }
+    G.draws++;
+    return 1;
+}
+/* The compositor finished a frame. Test switch: while /tmp/aokgld-grab
+ * exists, every frame's pixels go to /tmp/aokgld-grab.raw (width, height, then rows of native ARGB). */
+static void gpuFrame(void)
+{
+    if (G.failed || !G.target) return;
+    if (!gsubmit(0)) return;
+    G.frames++;
+    IOConnectMethodScalarIScalarO(gx, kVGPU3DPresent, 1, 0, G.target);
+    static time_t last; static int grab; time_t now = time(0);
+    if (now != last) { last = now; grab = access("/tmp/aokgld-grab", 0) == 0; }
+    if (grab) {
+        VGPU3DTransfer t = { G.target, 1, 0, 0, 0, 0, G.w, G.h, 1, 0, G.w * 4, 0 };
+        IOConnectMethodScalarIStructureI(gx, kVGPU3DTransfer, 0, sizeof t, &t);
+        FILE *f = fopen("/tmp/aokgld-grab.tmp", "w");
+        if (f) { fwrite(&G.w, 4, 2, f); fwrite(G.backing, 4, G.w * G.h, f); fclose(f); rename("/tmp/aokgld-grab.tmp", "/tmp/aokgld-grab.raw"); }
+    }
+}
