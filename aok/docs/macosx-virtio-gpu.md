@@ -677,7 +677,9 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   Float's except 106 pixels (71 are the clock). 200 window moves take 0.4 s of WindowServer CPU against
   Float's 1.5 s. Resolution changes and sleep/wake work too.
   G4 is still open: the Dashboard ripple does not appear, and the A10X
-  iPad has not been tried.
+  iPad has not been tried. A test app for it is ready (2026-12-21): the device PowerPC engine
+  from emkey1/qemu 4a00fb471a, which already has the restart fix, and virglrenderer with the
+  two `host/` patches.
   Details and open problems: `aok/macosx-virtio/README.md`.
 
 **Stage 5: OpenGL for applications (6–12 months, separate decision).**

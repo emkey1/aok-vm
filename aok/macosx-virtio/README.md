@@ -336,11 +336,13 @@ missed it, because the WindowServer hangs only when it next asks the framebuffer
 `test/sleep.sh` asks for the mode list after waking. Checked: plain virtio as the second
 display, the GL device as the main one, and twice in a row in the app with the GPU drawing. Display sleep (`pmset displaysleep 1`) works there as well.
 
-**Restarting Tiger hung: a QEMU bug, fixed in `host/qemu-0001-*.patch`.** While the time base was
+**Restarting Tiger hung: a QEMU bug, already fixed in the engine.** While the time base was
 frozen (Mac OS X sets the two CPUs' alike that way), QEMU kept its offset instead of its value.
 After a warm restart that gave a negative time base, and the kernel span in its timer code.
 `test/warm.sh` on one disk, `-smp 2`: without the patch the first restart hangs; with it
-Tiger is back in 28 s. It hangs without any virtio display too. Not in any app build yet.
+Tiger is back in 28 s. It hangs without any virtio display too. emkey1/qemu 983b65c0fb
+(2026-12-20, in `aok/ENGINE`) makes the same change; the host QEMU of these tests was built from
+an older copy (m6 `src-doze`), which `host/qemu-0001-*.patch` fixes. No engine patch is needed.
 
 Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
 `/tmp/aokgld-owndraw` (our CPU path), `/tmp/aokgld-grab` (every frame to a file). `test/`
