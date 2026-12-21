@@ -51,8 +51,26 @@ static void fixup(int e, uint32_t *a, uint32_t r)
         uint32_t *ri = (uint32_t *)a[0];
         ri[1] = RID; ri[2] |= 0x1000 | 0x100;   /* Quartz Extreme, Accelerated */ ri[12] = 64 << 20; ri[13] = 64 << 20;
     } else if (!strcmp(names[e], "gldChoosePixelFormat") && a[0]) {
-        for (uint32_t *pf = *(uint32_t **)a[0]; pf; pf = (uint32_t *)pf[0])
+        /* depth 0 and stencil 0 asked for mean none (mode 1), and no aux buffers asked for means
+         * none: Tiger's GLRendererFloat answers with 32-bit depth, 8-bit stencil and 4 aux
+         * buffers, and Tiger's compositor takes only a format without any of them (CoreGraphics
+         * CGXGLDisplayContextInitialize: +0x18 depth 1, +0x1c stencil 1, +0x22 aux 0) */
+        int nodepth = 0, nostencil = 0, aux = 0;
+        const uint32_t *at = (const uint32_t *)a[1];
+        for (int i = 0; at && at[i] && i < 60; i++) {
+            uint32_t k = at[i];
+            int v = (k >= 7 && k <= 14) || (k >= 0x14 && k <= 0x1a) || k == 0x37 || k == 0x38 || k == 0x46 || k == 0x54;
+            if (k == 0x0c && !at[i + 1]) nodepth = 1;
+            if (k == 0x0d && !at[i + 1]) nostencil = 1;
+            if (k == 7 && at[i + 1]) aux = 1;
+            i += v;
+        }
+        for (uint32_t *pf = *(uint32_t **)a[0]; pf; pf = (uint32_t *)pf[0]) {
             pf[1] = (pf[1] & 0xffff0000) | RID;
+            if (nodepth) pf[6] = 1;
+            if (nostencil) pf[7] = 1;
+            if (!aux) ((uint16_t *)pf)[0x22 / 2] = 0;
+        }
     }
 }
 /* Before the call. Our renderer has no colour-index mode, so a pixel-format request without

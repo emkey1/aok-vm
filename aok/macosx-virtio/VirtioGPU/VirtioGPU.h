@@ -123,6 +123,13 @@ private:
 public:
     /* the whole buffer the display shows a rectangle of (VirtioGPUBufferClient) */
     IOMemoryDescriptor * buffer(void) { return fFBMem; }
+    /* where the current mode's pixels are, for surface flushes (VirtioGPUSurface) */
+    bool displayGeometry(UInt8 ** base, UInt32 * stride, UInt32 * w, UInt32 * h)
+    {
+        if (!fFBVA || !modeSize(fCurMode, w, h)) return false;
+        *base = fFBVA; *stride = fStride;
+        return true;
+    }
     virtual IOService * probe(IOService * provider, SInt32 * score);
     virtual bool start(IOService * provider);
     virtual void stop(IOService * provider);

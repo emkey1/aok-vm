@@ -1,15 +1,20 @@
 /* VirtioGPUAccel.cpp -- see VirtioGPUAccel.h */
 #include "VirtioGPUAccel.h"
 #include "VirtioGPU.h"
+#include "VirtioGPUSurface.h"
 
 #define super IOAccelerator
 OSDefineMetaClassAndStructors(org_aokvm_VirtioGPUAccel, IOAccelerator)
 
 IOReturn VirtioGPUAccel::newUserClient(task_t owningTask, void * securityID, UInt32 type, IOUserClient ** handler)
 {
-    if (type != kVirtioGPUBufferClientType)
+    IOUserClient * c;
+    if (type == kIOAccelSurfaceClientType)
+        c = new VirtioGPUSurface;
+    else if (type == kVirtioGPUBufferClientType)
+        c = new VirtioGPUBufferClient;
+    else
         return kIOReturnUnsupported;
-    VirtioGPUBufferClient * c = new VirtioGPUBufferClient;
     if (!c || !c->initWithTask(owningTask, securityID, type) || !c->attach(this)) {
         if (c) c->release();
         return kIOReturnNoMemory;
