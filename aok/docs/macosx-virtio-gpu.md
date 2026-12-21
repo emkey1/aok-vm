@@ -18,9 +18,10 @@ the decisions in section 8. The stage 2 driver exists and runs on Tiger:
 `aok/macosx-virtio/README.md` covers the kext, its tests and the numbers. G0.2 and G1
 have passed on Tiger 10.4.11 and Leopard 10.5.8 (the user's iPad image, copied to m6),
 and so has G2.1 except sleep/wake: the virtio display runs as the main display, follows
-host resizes and rotation, and has a hardware cursor. G2.2 (the app on the iPad) runs but
-is not done: with two displays and no agent spice-server keeps the mouse relative and passes
-no resizes on (the README's "Not done yet"). Damage tracking is not done either.
+host resizes and rotation, and has a hardware cursor. G2.2 (the app on the iPad) passed
+on 2026-12-21: with two displays and no agent spice-server kept the mouse relative and passed
+no resizes on, so QEMU now stands in for the agent (the README's "G2.2"). Damage tracking is
+not done.
 
 ## 1. Short answer
 
@@ -570,7 +571,9 @@ ends in a check that is a go/no-go.
   by default only the host's size is offered; and the always-on 60 Hz copy costs about
   6% of a host core more than VGA when idle, while a full-screen redraw costs the same.
 - G2.2: it works in AOK VM on the iPad (ANGLE/Metal virglrenderer, 2D only) as well as
-  on macOS QEMU.
+  on macOS QEMU. **Passed on the iPad (Leopard 10.5.8), 2026-12-21**: pointer and
+  rotation work on the virtio display through a SPICE agent stand-in in QEMU; the VGA has
+  to stay as OpenBIOS's boot screen.
 
 Stage 2 alone fixes display problems aok/ndrv worked around (fixed mode lists, EDID
 detail timings) and gets a hardware cursor. If the GL stages fail, it still ships.

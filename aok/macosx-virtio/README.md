@@ -145,19 +145,28 @@ The same source, built with Xcode 3.1.4, unchanged:
   order changes (`GPUFIRST=1`), so after such a change the display has to be made main
   again.
 
+## G2.2: the app on the iPad
+Passed 2026-12-21 on the user's Leopard 10.5.8 VM (M4 iPad):
+- Display 1 starts at the iPad's size: the app gives `virtio-gpu-pci` `xres`/`yres` as it
+  does the VGA. `dispctl main 1` makes it Leopard's main display, once (see above).
+- **The pointer works on it**, from touch and from a Mac's trackpad (Universal Control).
+  spice-server allows its client (absolute) mouse with no agent only when there is one
+  display (`reds_update_mouse_mode`: `qxl_count == 1 && display_channel_count == 1`), and
+  without an agent it passes the client's monitors config to no one. Mac OS X has no SPICE
+  agent, so our QEMU stands in for one: `-spice agent-standin=on`
+  (`ui/spice-agent-standin.c`, emkey1/qemu branch `aok-vm`), which the app sets whenever a
+  Mac OS X VM has a virtio-gpu display. It turns the client's mouse into absolute input on
+  the display the client names and its monitors config into `ui_info` for that console.
+  QMP tablet positions 0/16384/32767 land at 0,0 / 604,417 / 1207,833.
+- **Rotation resizes it**: with "Resize display automatically" on for Display 1, rotating
+  the iPad turns Leopard to 832x1210 and back, and the pointer covers the new shape
+  (0,0 / 416,605 / 831,1209). This needed an app fix: a window that switched displays kept
+  the settings of the display it opened on (the VGA, which has resizing off).
+- **The VGA stays**, as the boot screen: with virtio-gpu alone OpenBIOS finds no screen
+  ("Output device screen not found") and the boot stops before BootX (m6, 2026-12-20).
+  Leopard maps the tablet onto its main display only, so once Display 1 is main the
+  pointer cannot reach the VGA screen; use Display 1 after boot.
+
 ## Not done yet
-- **G2.2**: the app on the iPad. Tried 2026-12-20 on the user's Leopard VM (M4 iPad): the
-  kext loads and Display 1 runs at the iPad's size (the app now gives `virtio-gpu-pci`
-  `xres`/`yres` as it does the VGA), and `dispctl main 1` makes it the main display. Two
-  things still block it:
-  - **The pointer.** spice-server allows its client (absolute) mouse with no agent only when
-    there is one display (`reds_update_mouse_mode`: `qxl_count == 1 && display_channel_count
-    == 1`). With the VGA beside the virtio display it stays in server (relative) mode, the
-    guest's cursor walks off onto the VGA screen, and taps on Display 1 land there.
-  - **Resizes.** Without an agent spice-server passes the client's monitors config to no one,
-    so rotating the iPad does not reach the device.
-  The VGA cannot go: with virtio-gpu alone OpenBIOS finds no screen ("Output device screen
-  not found") and the boot stops before BootX (m6, 2026-12-20). The plan is a stand-in agent
-  in QEMU, which takes the client's mouse and monitors config in the guest's place.
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.
