@@ -96,7 +96,8 @@ private:
     UInt32                      fCurW, fCurH;
     SInt32                      fCurX, fCurY;
     bool                        fCurVisible;
-    bool                        fCurImgPending, fCurMovePending, fCurImgLoaded;
+    bool                        fCurImgPending, fCurMovePending, fCurImgLoaded, fCurImgUnsent;
+    UInt32                      fCurHotX, fCurHotY;
     IOBufferMemoryDescriptor *  fCurMem;        /* 64x64 B8G8R8A8 backing + cursorq slots */
     UInt8 *                     fCurVA;
     UInt32                      fCurPA;
@@ -125,7 +126,7 @@ private:
     static IOReturn gatedCommand3D(OSObject * o, void * req, void *, void *, void *);
     static IOReturn gatedPresent3D(OSObject * o, void * id, void * show, void *, void *);
     IOReturn flushResource(UInt32 resource, UInt32 w, UInt32 h);
-    void     cursorSubmit(UInt32 type, bool visible);
+    bool     cursorSubmit(UInt32 type, bool visible);
     void     cursorWork(void);
     void     checkDisplayChange(void);
     void     setPower(UInt32 state);

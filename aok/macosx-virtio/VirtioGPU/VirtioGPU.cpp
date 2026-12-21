@@ -4,6 +4,7 @@
 #include "VirtioGPU.h"
 #include <IOKit/IOLib.h>
 #include <IOKit/IODeviceMemory.h>
+#include <IOKit/graphics/IOFramebufferShared.h>
 
 #define VLOG(fmt, args...) IOLog("VirtioGPU: " fmt "\n", ## args)
 
@@ -604,6 +605,8 @@ void VirtioGPU::timerFired(OSObject * o, IOTimerEventSource * t)
             (void) me->fVirtio.readISR();
         me->checkDisplayChange();
     }
+    if (me->fCurMovePending)
+        me->cursorWork();
     if (me->fVBLOn && me->fVBLProc)
         (*me->fVBLProc)(me->fVBLTarget, me->fVBLRef);
     if (me->fVirtioUp)
@@ -1105,26 +1108,27 @@ void VirtioGPU::kickFired(OSObject * o, IOInterruptEventSource *, int)
     ((VirtioGPU *) o)->cursorWork();
 }
 
-void VirtioGPU::cursorSubmit(UInt32 type, bool visible)
+bool VirtioGPU::cursorSubmit(UInt32 type, bool visible)
 {
-    /* Async on the cursor queue: reclaim what the device has used; drop if full. */
+    /* Async on the cursor queue: reclaim what the device has used; the caller retries if full. */
     UInt16 used = fCursorQ.usedIdx();
     if ((UInt16) (fCursorQ.availIdx - used) >= fCursorQ.size)
-        return;
+        return false;
     fCursorQ.usedSeen = used;
     UInt16 slot = fCurSlot++ % fCursorQ.size;
     UInt8 * va = fCurVA + kCurImgBytes + slot * kCurSlotBytes;
     struct vgpu_update_cursor * c = (struct vgpu_update_cursor *) va;
     hdrInit(c, sizeof(*c), type);
     c->pos.scanout_id = 0;
-    c->pos.x = VLE32((UInt32) fCurX);
+    c->pos.x = VLE32((UInt32) fCurX);           /* the image's corner; QEMU adds the hot spot */
     c->pos.y = VLE32((UInt32) fCurY);
     c->resource_id = VLE32(visible && fCurImgLoaded ? kResCursor : 0);
-    c->hot_x = 0;
-    c->hot_y = 0;
+    c->hot_x = VLE32(fCurHotX);
+    c->hot_y = VLE32(fCurHotY);
     fCursorQ.setDesc(slot, fCurPA + kCurImgBytes + slot * kCurSlotBytes, sizeof(*c), 0, 0);
     fCursorQ.publish(slot);
     fCursorQ.kick();
+    return true;
 }
 
 void VirtioGPU::cursorWork(void)
@@ -1156,9 +1160,32 @@ void VirtioGPU::cursorWork(void)
             if (!fCurImgLoaded)
                 VLOG("cursor image %lux%lu at phys 0x%08lx", fCurW, fCurH, (unsigned long) fCurPA);
             fCurImgLoaded = true;
-            cursorSubmit(VIRTIO_GPU_CMD_UPDATE_CURSOR, visible);
+            fCurImgUnsent = true;
         }
-    } else if (move) {
-        cursorSubmit(VIRTIO_GPU_CMD_MOVE_CURSOR, visible);
+        move = true;
     }
+    if (!move)
+        return;
+    /* QEMU reads the image only in an UPDATE that names the resource, so one sent while the
+     * pointer is hidden (resource 0) loses it, and the MOVE that shows the pointer brings back the old
+     * image, or none. Mac OS X often sets the image while hidden: keep it for the show. */
+    bool update = visible && fCurImgUnsent;
+    if (update) {
+        /* The hot spot is for hosts that place the pointer themselves (a touch, a trackpad): they
+         * put this point under the finger. Worked out from the pointer's place, as the image can have
+         * a wider margin than the WindowServer's own (hotSpot says 1,1 for Tiger's arrow, 4,4 here). */
+        SInt32 hx = 0, hy = 0;
+        if (priv) {
+            hx = priv->cursorLoc.x - priv->screenBounds.minx - fCurX;
+            hy = priv->cursorLoc.y - priv->screenBounds.miny - fCurY;
+        }
+        bool ok = hx >= 0 && hy >= 0 && hx < (SInt32) fCurW && hy < (SInt32) fCurH;
+        fCurHotX = ok ? hx : 0;
+        fCurHotY = ok ? hy : 0;
+    }
+    if (cursorSubmit(update ? VIRTIO_GPU_CMD_UPDATE_CURSOR : VIRTIO_GPU_CMD_MOVE_CURSOR, visible)) {
+        if (update)
+            fCurImgUnsent = false;
+    } else
+        fCurMovePending = true;     /* the refresh timer tries again */
 }

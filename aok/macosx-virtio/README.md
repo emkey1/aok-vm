@@ -318,6 +318,15 @@ Results, Tiger 10.4.11 in the app in the iPad simulator on m6, 1280x800:
 - Resolution changes work: 1280x800 to 1024x768 and back, and to 640x480 and back, with
   a new render target each time and a right picture (`VirtioGPUFixedModes` 1, `test/guest-modes.sh`).
 
+**The pointer vanished: our driver's fault, fixed.** Mac OS X often sets the pointer's image while it is
+hidden. We sent that as `UPDATE_CURSOR` with resource 0, for which QEMU does not read the image, and showed
+the pointer with `MOVE_CURSOR`, which brought back the old image, or an empty one after a start. The driver now
+keeps a new image until the pointer is shown, and sends a command again if the queue was full. It
+also sends the hot spot (it was 0,0), so that a host that places the pointer itself (a touch, a
+trackpad) puts the arrow's tip under the finger and not 4 pixels away. Checked in the app with the GPU
+drawing and the relative mouse: arrow, text cursor, to the other display and back, after a sleep.
+Not checked: a touch or trackpad (the tablet), Leopard.
+
 **Sleep/wake froze the screen: our driver's fault, fixed.** IOGraphics holds every call to a
 framebuffer from the start of a sleep until the driver reports `kIOFBNotifyDidPowerOn`. Our driver was
 never asked to power on: a framebuffer driver has to register for power changes itself
@@ -340,9 +349,6 @@ has the guest scripts (`guest-*.sh`) and the comparison (`cmpraw.py`).
 Open:
 - The Dashboard ripple did not appear when a widget was added (the widget was drawn, nothing left
   undone). Probably Tiger wants a GPU that runs Core Image for it, which is stage 5; not checked.
-- No pointer is drawn in the app's display, with Float as with the GPU: the open bug with the
-  hardware cursor in `aok/TODO.md`. Its workaround (`VirtioGPUHardwareCursor` 0) should not help here: a
-  software cursor goes into the framebuffer, which the GPU's picture hides.
 - Not tested: Leopard with this kext, an iPad.
 - A draw the GPU path cannot do would go to the hidden framebuffer and be missing on the
   screen. None has been seen (the plugin's log counts them as "not done").
