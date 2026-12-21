@@ -29,7 +29,8 @@ extension UTMQemuConfiguration {
 struct VMDisplayHostedView: UIViewControllerRepresentable {
     internal class Coordinator: VMDisplayViewControllerDelegate {
         let vm: any UTMSpiceVirtualMachine
-        let device: VMWindowState.Device
+        // AOK VM: follows the window when it switches displays, so each display's own settings apply
+        var device: VMWindowState.Device
         @Binding var state: VMWindowState
         var vmStateCancellable: AnyCancellable?
         
@@ -186,6 +187,7 @@ struct VMDisplayHostedView: UIViewControllerRepresentable {
     }
     
     func updateUIViewController(_ uiViewController: VMDisplayViewController, context: Context) {
+        context.coordinator.device = device
         if let vc = uiViewController as? VMDisplayMetalViewController {
             vc.vmInput = session.primaryInput
         }

@@ -231,6 +231,10 @@ static const NSInteger kResizeTimeoutSecs = 5;
         [_vmDisplay removeRenderer:self.renderer];
         _vmDisplay = display;
         [display addRenderer:self.renderer];
+        // AOK VM: the window now shows another display, which may resize with it
+        if (self.delegate.qemuDisplayIsDynamicResolution && self.isDynamicResolutionSupported) {
+            [self requestResolutionChangeToSize:self.view.bounds.size];
+        }
     }
 }
 
