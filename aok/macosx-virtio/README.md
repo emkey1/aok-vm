@@ -356,6 +356,24 @@ Open:
   screen. None has been seen (the plugin's log counts them as "not done").
 - The accelerator still has to be turned on by hand after each boot.
 
+## A demo: `demo/QEDemo.m` (10.4 and 10.5, 2026-12-21)
+
+One Cocoa app, built on Tiger against the 10.4 SDK (`demo/build.sh` in a guest with Xcode), that
+runs on both. Translucent, shadowed windows drift, fade and grow (the WindowServer's compositing:
+the host's GPU with Quartz Extreme on), and an `NSOpenGLView` spins a lit, textured cube (the
+application's own OpenGL: today our plugin hands it to Apple's CPU renderer; stage 5 would
+change that). A status window shows whether Quartz Extreme is on, the cube's renderer and both
+frame rates; space pauses, + and - change the number of windows. `-seconds N -windows M` runs
+it for N seconds and prints the averages. `QEDemo.iso` (made with `hdiutil makehybrid -hfs
+-iso`) carries it to a machine without a network.
+
+On m6, both with the plain 2D virtio display (no GL device), so Quartz Extreme off:
+
+| | cube renderer | 8-10 windows | cube |
+|---|---|---|---|
+| Tiger 10.4.11 | Generic (0x20248) | 11-16 frames/s | 11-16 frames/s |
+| Leopard 10.5.8 | Apple Software Renderer (0x20400) | 10-12 frames/s | 10-12 frames/s |
+
 ## Not done yet
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.
