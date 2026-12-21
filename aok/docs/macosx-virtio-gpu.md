@@ -381,8 +381,38 @@ a Tiger/Leopard `IOFramebuffer` must implement are in IOGraphics'
   first two [R: https://developer.apple.com/library/archive/qa/qa1536/_index.html] and
   Core Image needs ARB fragment programs [R: QA1416]. Plain QE does not [I: QE ran on
   the R100 and GeForce2MX, which have neither].
-- Exact criteria are unread. Disassembling the CoreGraphics function that prints the
-  GLCompositor line gives them in a day [I].
+- The criteria, read from Leopard 10.5.8's CoreGraphics (stage 3) [V]:
+  - The compositor tile size comes from `GLCompositorConfiguration` (tileWidth/tileHeight
+    256 in CoreGraphics' Configuration.plist). With no tile size there is no compositor.
+  - `_CGXGLDisplayContextInitialize` runs once per WindowServer, lazily: the first
+    `_CGXGLDisplayContextForDisplayDevice` call starts it. Plain window updates never make
+    that call. The first caller is usually a client's `CGSGetDisplayMaxOpenGLSurfaceSize`
+    (QuartzCore's `CAViewUpdate`). Transitions and display surfaces also lead there.
+  - It needs `CGSCPUSupportsOpenGL` (a vector unit). For each display with an accelerator
+    (`IOAccelFindAccelerator` through the framebuffer's `IOAccelTypes`/`IOAccelIndex`),
+    it reads the accelerator's `AccelCaps` property into the display's caps word. The
+    display GL paths need `(caps & 3) == 3`. If no display has nonzero caps, an AGP
+    "ATY,Rage128" disables QE.
+  - It calls `cglsChoosePixelFormat({0x50 Window, 0x14 8, 0x15 8, 0x16 8, 0x0c 0, 0x0d 0})`.
+    That list has no RGBA attribute (4). Hardware drivers take RGBA as the default;
+    GLRendererFloat looks for a colour-index format instead and finds none.
+  - The display's first renderer must have VRAM ≥ `GLCompositorMinimumVRAM` (16 MB).
+    Renderer flag 0x1000 sets caps bit 0, which is required. Then it needs a pixel format
+    with flags & (Window|Accelerated), colour 0x8000 or 0x4000, no depth, no stencil and
+    no aux buffers, and display depth ≥ `GLCompositorMinimumDisplayDepth`. Finally
+    `cglsCreateContext`.
+  - With all of that, `CGDisplayUsesOpenGLAcceleration` reports 1.
+- What QE does on 10.5 [V]: ordinary window updates are composited in software
+  (`CGLayerComposite`). `CGXAcquireDisplayDeviceSurface` routes a display through GL in
+  two cases. One is a virtual framebuffer. The other needs the display's flags word to
+  have 0x80 and 0x8 and the Quartz Debug option 0x2000 (`_CGSDebugOptionFlags_`) to be
+  set. The flags word comes from `__MPSetDisplayFlags`. It has 0x8 only if
+  `IOPSAllocateBlitEngine` found a 2D blit engine, which is an IOGraphicsAccelerator
+  CFPlugIn (type `ACCF0000-0000-0000-0000-000A2789904E`, through the framebuffer's
+  `IOCFPlugInTypes`). It has 0x80 only if the framebuffer's `IOAccelRevision` > 1.
+  Transitions (`CGSNewTransition`) capture the screen into GL textures. Without the
+  blit-engine flags the capture gets no texture, and `CGXMarkTransitionStart` fails
+  with 1004.
 
 ### 4.4 Prior art, and what it got
 
@@ -403,19 +433,19 @@ VMsvga2's own conclusion was to impersonate a real GPU rather than write a GLD.
 | --- | --- |
 | How GLEngine finds the plugin (`IOGLBundleName`, path, dlsym of `_gld*`) | **known** [V] |
 | The 63/66 entry-point names per OS version | **known** [V] |
-| `gldGetVersion` values | **known** [V], meaning guessed |
+| `gldGetVersion` values | **known** [V]; output 4 is the plugin's renderer ID, which every pixel format must carry |
 | IOAccelerator, surface user client, selectors, IOAccel* user library | **known** (public headers and source) [R] |
 | GA plugin interface | **known** (public header) [R] |
 | Registry properties: `IOGLBundleName`, `IOMatchCategory`, `IOCFPlugInTypes`, `IOVABundleName`, `VRAM,totalMB`, `PerformanceStatistics` | **known** [V, R] |
 | Kernel protocol between our plugin and our kext | **ours to define** |
 | Signatures of the 63 `gld*` functions | **guessed** from names; VMsvga2 GLDTypes.h and the Panther notes give a start; RE from GLRendererFloat, GLDriver and the ATI plugins |
-| `GLDRendererInfo`, `GLDPixelFormat` layouts | **to RE** (small; correlate with CGL queries) |
-| `gldInitDispatch`/`gldUpdateDispatch`: GLEngine's dispatch table layout, which entries a driver may override | **to RE** (large, critical) |
+| `GLDRendererInfo`, `GLDPixelFormat` layouts | **known** for 10.5 [V] (stage 3; `aok/macosx-virtio/gl/`) |
+| `gldInitDispatch`/`gldUpdateDispatch`: GLEngine's dispatch table layout, which entries a driver may override | layout **known**: public `gliDispatch.h` [V]; which entries a driver may override **to RE** |
 | The GLEngine context state the plugin reads (enables, bound objects, vertex arrays, matrices) | **to RE** (largest, version-specific) |
 | Texture/buffer/vertex-array object structs GLEngine passes in | **to RE** |
 | How a drawable (CGS surface ID) reaches `gldAttachDrawable`, and swap via `gldFlush`/`gliSwapBuffers` | **to RE**, partly in Panther notes |
 | PP shader stream layout (`glpPPShaderLinearize` output) | **to RE**, only for GLSL/ARB programs (stage 5) |
-| QE enabling criteria in CoreGraphics | **to RE** (small) |
+| QE enabling criteria in CoreGraphics | **known** for 10.5 [V], section 4.3 |
 
 The method: run Tiger on m6 with QEMU's gdbstub, put breakpoints on every `gld*` entry
 in GLRendererFloat while a compositor and a GL test run, log arguments and the memory
@@ -593,6 +623,19 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   draw path are our own code, with the arguments understood. If after three weeks the
   context/state structures are still opaque, stop: ship stage 2, and reconsider Route 1
   only if Mac OS 9 or MorphOS acceleration becomes a goal.
+- *Stage 3 so far (2026-12-21, Leopard 10.5.8 on m6) [V]:* The kext's accelerator
+  (`VirtioGPUAccelerator`, off at boot, `vgset VirtioGPUAccelerator 1` turns it on)
+  publishes `IOGLBundleName` and `AccelCaps`. The logging pass-through plugin
+  (`aok/macosx-virtio/gl/`) is then the only renderer for apps and for the WindowServer.
+  It runs under its own renderer ID with the QE flag and 64 MB. After the first
+  `CGSGetDisplayMaxOpenGLSurfaceSize`, CoreGraphics reports QE on both displays. The
+  WindowServer then makes its GL context, textures, pipeline programs and drawable
+  through the plugin. Section 4.3 has the criteria.
+  The WindowServer does not draw through that context in normal use. On 10.5 window
+  compositing is software, and its GL effects need a 2D blit-engine CFPlugIn first. So
+  "the WindowServer composites through our plugin" needs either that blit plugin (a
+  software one would do) or Tiger, where QE composites every window with GL [I].
+  Open: the hang at boot with the accelerator on; our own texture creation and draw path.
 
 **Stage 4: Quartz Extreme through virgl (2–3 months).**
 - Kernel: `IOAccelerator` subclass, surface user client (public selectors), GL-context

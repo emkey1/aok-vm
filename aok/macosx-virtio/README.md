@@ -167,6 +167,44 @@ Passed 2026-12-21 on the user's Leopard 10.5.8 VM (M4 iPad):
   Leopard maps the tablet onto its main display only, so once Display 1 is main the
   pointer cannot reach the VGA screen; use Display 1 after boot.
 
+## Stage 3: the accelerator and the GL plugin (Leopard 10.5.8, m6, 2026-12-21)
+
+The kext can publish an `IOAccelerator` (`VirtioGPUAccel.cpp`). It is off at boot,
+because turning it on at boot hung the boot; that is not explained yet. Turn it on in a
+running system with `gl/vgset VirtioGPUAccelerator 1`, which works. The accelerator
+publishes `IOGLBundleName` = `AOKVirtioGLDriver` and `AccelCaps` = 3, and the
+framebuffer gets `IOAccelTypes`/`IOAccelIndex`. Personality keys:
+`VirtioGPUAccelerator` (0), `VirtioGPUAccelCaps` (3), `VirtioGPUGLBundle`.
+
+`gl/` holds the GL side:
+- `gen.py EXPORTS > aokgld.c` writes a pass-through `gld*` plugin. It forwards every
+  entry to a private copy of GLRendererFloat and logs every call, with the memory each
+  argument points to, to `/tmp/aokgld-<process>-<pid>.log`. With `-DAOK_DRIVER` it runs
+  under its own renderer ID (0x6f00), reports the Quartz Extreme and accelerated flags
+  and 64 MB of VRAM, and adds RGBA to pixel-format requests that lack it (the
+  WindowServer's does). `exports-10.4.txt` and `exports-10.5.txt` list the entries.
+- `install-gl.sh` builds and installs `/System/Library/Extensions/AOKVirtioGLDriver.bundle`
+  in the guest, from `aokgld-10.5.c` made by `python3 gen.py exports-10.5.txt`.
+- Test tools: `gltest.c` (GLUT, a textured quad; `cc -std=gnu99`), `probe.c` (CGL
+  renderer properties), `maxgl.c` (asks for the display's maximum GL surface size, which
+  starts the WindowServer's GL compositor, and prints `CGDisplayUsesOpenGLAcceleration`),
+  `modeflip.c`, `dbgopt.c` (Quartz Debug options), `cube.m` (a `CGSNewTransition`),
+  `vgset.c`.
+- `annot.py` annotates `otool -tV` PPC disassembly with resolved PIC references and
+  strings; `readptr.py` reads words out of a guest binary.
+
+What was checked:
+- With the accelerator on, apps and the WindowServer load our plugin and no other
+  renderer. gltest runs through it.
+- After `maxgl`, Quartz Extreme reports on (`CGDisplayUsesOpenGLAcceleration` = 1 on both
+  displays). The WindowServer creates its GL context, 8 textures, 3 programs and a
+  drawable through our plugin. The desktop still draws correctly.
+- Nothing in a normal login starts the compositor; Core Animation apps do.
+- Leopard does not composite ordinary windows with GL. Its GL effects (transitions) need
+  a 2D blit-engine CFPlugIn on the framebuffer first; without one `CGSNewTransition`
+  fails with 1004. `../docs/macosx-virtio-gpu.md` section 4.3 has the details.
+- DTrace's pid provider works on the WindowServer, gdb breakpoints there do not.
+
 ## Not done yet
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.
