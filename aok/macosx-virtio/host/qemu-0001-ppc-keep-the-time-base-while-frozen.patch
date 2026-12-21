@@ -1,0 +1,36 @@
+Subject: [PATCH] ppc: keep the time base's value while it is frozen, so a warm restart works
+
+cpu_ppc_tb_stop() stored the values with the frequency still set, so what it
+kept was the offset from the virtual clock, and cpu_ppc_tb_start() took that
+for the time base's value. After a cold start the offset is about 0 and no
+harm is seen. After a restart it is minus the time QEMU has been running:
+Mac OS X freezes the time bases of a dual G4 to set them alike, gets a
+negative time base, and hangs in its timer code.
+
+(For QEMU: hw/ppc/ppc.c, as in m6 ~/osx-vgpu/src-tb. Tiger, -smp 2.)
+
+Assisted-by: Claude:claude-opus-5-5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+--- a/hw/ppc/ppc.c
++++ b/hw/ppc/ppc.c
+@@ -692,12 +692,16 @@
+         tb = cpu_ppc_get_tb(tb_env, vmclk, tb_env->tb_offset);
+         /* Get the alternate time base */
+         atb = cpu_ppc_get_tb(tb_env, vmclk, tb_env->atb_offset);
+-        /* Store the time base value (ie compute the current offset) */
++        /*
++         * Set the time base frequency to zero, before the values are stored:
++         * with no frequency the offset is the value itself, which is what
++         * the frozen time base reads as and what cpu_ppc_tb_start() resumes.
++         */
++        tb_env->tb_freq = 0;
++        /* Store the time base value */
+         cpu_ppc_store_tb(tb_env, vmclk, &tb_env->tb_offset, tb);
+         /* Store the alternate time base value (compute the current offset) */
+         cpu_ppc_store_tb(tb_env, vmclk, &tb_env->atb_offset, atb);
+-        /* Set the time base frequency to zero */
+-        tb_env->tb_freq = 0;
+         /* Now, the time bases are frozen to tb_offset / atb_offset value */
+     }
+ }

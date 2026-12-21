@@ -315,16 +315,31 @@ Results, Tiger 10.4.11 in the app in the iPad simulator on m6, 1280x800:
 - Most of the plugin's earlier cost was its own call tracer. It now runs only with
   `/tmp/aokgld-trace` present.
 
+- Resolution changes work: 1280x800 to 1024x768 and back, and to 640x480 and back, with
+  a new render target each time and a right picture (`VirtioGPUFixedModes` 1, `test/guest-modes.sh`).
+
+**Restarting Tiger hung: a QEMU bug, fixed in `host/qemu-0001-*.patch`.** While the time base was
+frozen (Mac OS X sets the two CPUs' alike that way), QEMU kept its offset instead of its value.
+After a warm restart that gave a negative time base, and the kernel span in its timer code.
+`test/warm.sh` on one disk, `-smp 2`: without the patch the first restart hangs; with it
+Tiger is back in 28 s. It hangs without any virtio display too. Not in any app build yet.
+
 Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
 `/tmp/aokgld-owndraw` (our CPU path), `/tmp/aokgld-grab` (every frame to a file). `test/`
 has the guest scripts (`guest-*.sh`) and the comparison (`cmpraw.py`).
 
 Open:
-- Twice, Tiger hung after a warm restart (`reboot`, QMP `system_reset`) of the same QEMU in the
-  app: spinning in the kernel's timer code, or not finishing its boot. The same disk starts
-  normally from cold. It may not be the driver's doing; not compared with the old kext or
-  with plain virtio-gpu.
-- Not tested: the Dashboard ripple, resolution changes, sleep/wake, Leopard with this kext, an iPad.
+- **Sleep/wake freezes the screen.** After waking, the last picture stays and the WindowServer
+  is blocked in IOGraphics (`IOFBGetPixelInformation`, a call to the framebuffer that does
+  not return). Two controls on the macOS engine woke normally: plain `virtio-gpu-pci` as the
+  second display without the accelerator, and no virtio display. Not yet known: whether
+  it is the GL device, the accelerator, being the main display, or the app.
+- The Dashboard ripple did not appear when a widget was added (the widget was drawn, nothing left
+  undone). Probably Tiger wants a GPU that runs Core Image for it, which is stage 5; not checked.
+- No pointer is drawn in the app's display, with Float as with the GPU: the open bug with the
+  hardware cursor in `aok/TODO.md`. Its workaround (`VirtioGPUHardwareCursor` 0) should not help here: a
+  software cursor goes into the framebuffer, which the GPU's picture hides.
+- Not tested: Leopard with this kext, an iPad.
 - A draw the GPU path cannot do would go to the hidden framebuffer and be missing on the
   screen. None has been seen (the plugin's log counts them as "not done").
 - The accelerator still has to be turned on by hand after each boot.
