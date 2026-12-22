@@ -287,10 +287,20 @@ static int ownTriangle(const float *v0, const float *v1, const float *v2, struct
     }
     return 1;
 }
+/* The client's own fragment program is on (what Float's gldLoadCurrentPipelinePrograms tests):
+ * our draws do fixed-function texturing only. Context +0xfc is no sign of one: there Float keeps
+ * the program it makes from the fixed-function state. */
+static int ownProgram(const uint32_t *c)
+{
+    const uint8_t *st = (const uint8_t *)c[0xd8 / 4];
+    const uint32_t *recs = (const uint32_t *)c[0xdc / 4];
+    return st[0x430c] || (recs && recs[0x19c / 4]);
+}
 static int ownRender(uint32_t ctx, uint32_t verts, uint32_t count, int ptrs)
 {
     if (!cur.base || !ctx) return 0;
     const uint32_t *c = (const uint32_t *)ctx;
+    if (ownProgram(c)) { own_bail++; return 0; }
     const uint8_t *st = (const uint8_t *)c[0xd8 / 4];
     struct otex *t = 0;
     if (c[0] && c[0] != c[8]) {
@@ -345,15 +355,18 @@ typedef uint32_t (*procfn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uin
 static procfn porig[33];
 static volatile uint32_t pcount[33];
 static uint32_t pargs[33][8];
+static void floatCatchUp(uint32_t ctx, int n);
 #define PW(n) static uint32_t pw##n(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g, uint32_t h) \
     { if (!pcount[n]++) { uint32_t t[8] = { a, b, c, d, e, f, g, h }; memcpy(pargs[n], t, sizeof t); } \
       if ((n == 14 || n == 18) && owndraw() && ownRender(a, b, c, n == 18)) return 0; \
       if (n == 23 && owndraw() == 2) gpuFrame(); \
+      floatCatchUp(a, n); \
       return porig[n](a, b, c, d, e, f, g, h); }
 PW(0) PW(1) PW(2) PW(3) PW(4) PW(5) PW(6) PW(7) PW(8) PW(9) PW(10) PW(11) PW(12) PW(13) PW(14) PW(15) PW(16)
 PW(17) PW(18) PW(19) PW(20) PW(21) PW(22) PW(23) PW(24) PW(25) PW(26) PW(27) PW(28) PW(29) PW(30) PW(31) PW(32)
 static procfn const pw[33] = { pw0, pw1, pw2, pw3, pw4, pw5, pw6, pw7, pw8, pw9, pw10, pw11, pw12, pw13, pw14, pw15, pw16,
     pw17, pw18, pw19, pw20, pw21, pw22, pw23, pw24, pw25, pw26, pw27, pw28, pw29, pw30, pw31, pw32 };
+static void laterSay(void);
 static void *pdump(void *x)
 {
     for (;;) {
@@ -362,6 +375,7 @@ static void *pdump(void *x)
             dwsay("proc %%d at %%p: %%u calls, first (%%08x %%08x %%08x %%08x %%08x %%08x)\n", i, porig[i], pcount[i],
                   pargs[i][0], pargs[i][1], pargs[i][2], pargs[i][3], pargs[i][4], pargs[i][5]);
         dwsay("-- own draws %%u, fell back %%u, pixels %%u\n", own_calls, own_bail, own_pix);
+        laterSay();
         if (gx) dwsay("-- gpu draws %%u, not done %%u, frames %%u, submits %%u, uploads %%u of %%u KB\n", G.draws, G.bails, G.frames, G.submits, G.uploads, G.upbytes >> 10);
     }
     return x;
@@ -373,6 +387,82 @@ static void wrapProcs(uint32_t *t)
     for (int i = 0; i < 33; i++)
         if (t[i] && t[i] != (uint32_t)pw[i]) { if (porig[i] && porig[i] != (procfn)t[i]) dwsay("proc %%d changed\n", i); porig[i] = (procfn)t[i]; t[i] = (uint32_t)pw[i]; }
     if (!started++) { pthread_t th; pthread_create(&th, 0, pdump, 0); }
+}
+/* Float's gldUpdateDispatch(ctx, procedures, dirty bits[6]) converts a changed texture to its own
+ * format and rebuilds its software pipeline: a third of the WindowServer's display update on the
+ * A10X, and only Float's own drawing reads the result. So on the GPU path the dirty bits are
+ * kept, and Float is given them just before one of its procedures is really called. ownRender
+ * needs one thing from the update, the texture record bound to unit 0, found as Float's
+ * gldLoadCurrentTexture does (Tiger, 0x1b3b8): unit u's enables at GLEngine state +0x31d4 +
+ * 0x7c u, bits 1-4 a target each and the lowest one wins; records by unit * 5 + target in the
+ * table at context +0xdc. Anything else (a fragment program, a second unit, a texture we do not
+ * have) goes to Float at once, as does the first update. Test switch: /tmp/aokgld-nodefer. */
+static struct later { uint32_t ctx, *table, bits[6]; int seen, any; } later[8];
+static uint32_t nlater, ncaught, nnow, ncause[8], floatBits[6];
+static int eUpdate = -1;
+static struct later *laterFor(uint32_t ctx, int make)
+{
+    struct later *fr = 0;
+    for (int i = 0; i < 8; i++) { if (later[i].ctx == ctx) return &later[i]; if (!fr && !later[i].ctx) fr = &later[i]; }
+    if (make && fr) { memset(fr, 0, sizeof *fr); fr->ctx = ctx; }
+    return make ? fr : 0;
+}
+static int deferCause(const uint32_t *c, const uint32_t *bits, uint32_t *rec)
+{
+    const uint8_t *st = (const uint8_t *)c[0xd8 / 4];
+    const uint32_t *recs = (const uint32_t *)c[0xdc / 4];
+    if (bits[0] >> 31) return 1;                /* everything, or the framebuffer object */
+    if (!st || !recs || !c[8]) return 3;
+    if (ownProgram(c)) return 2;
+    for (int u = 1; u < 8; u++) if (*(const uint32_t *)(st + 0x31d4 + 0x7c * u) & 0x1e) return 4;
+    uint32_t en = *(const uint32_t *)(st + 0x31d4) & 0x1e;
+    *rec = c[8];
+    if (!en) return 0;
+    uint32_t r = recs[__builtin_ctz(en)];
+    const struct otex *t = r ? otexFind(r, 0) : 0;
+    if (!t || !t->src || !t->w || !t->h) return 5;
+    *rec = r;
+    return 0;
+}
+static void laterSay(void)
+{
+    dwsay("-- float updates: kept %%u, caught up %%u, at once %%u (all %%u, program %%u, state %%u, units %%u, texture %%u, first %%u, table %%u; bits %%08x %%08x %%08x %%08x %%08x)\n",
+          nlater, ncaught, nnow, ncause[1], ncause[2], ncause[3], ncause[4], ncause[5], ncause[6], ncause[7], floatBits[0], floatBits[1], floatBits[2], floatBits[3], floatBits[4]);
+}
+static int deferUpdate(int e, uint32_t *a)
+{
+    static int off = -1;
+    if (e != eUpdate || !inWindowServer() || owndraw() != 2 || !a[0] || !a[2]) return 0;
+    if (off < 0) off = access("/tmp/aokgld-nodefer", 0) == 0;
+    if (off) return 0;
+    uint32_t *c = (uint32_t *)a[0], *bits = (uint32_t *)a[2], rec = 0;
+    struct later *l = laterFor(a[0], 1);
+    if (!l) return 0;
+    int why = !l->seen ? 6 : l->table != (uint32_t *)a[1] ? 7 : deferCause(c, bits, &rec);
+    l->table = (uint32_t *)a[1];
+    if (!why) {
+        for (int i = 0; i < 6; i++) l->bits[i] |= bits[i];
+        l->any = 1; c[0] = rec; nlater++;
+        return 1;
+    }
+    if (l->any) for (int i = 0; i < 6; i++) { bits[i] |= l->bits[i]; l->bits[i] = 0; }
+    for (int i = 0; i < 6; i++) floatBits[i] |= bits[i];
+    l->any = 0; l->seen = 1; nnow++; ncause[why]++;
+    return 0;
+}
+static void floatCatchUp(uint32_t ctx, int n)
+{
+    struct later *l = laterFor(ctx, 0);
+    if (!l || !l->any) return;
+    /* offscreen (what surfaceAttach makes) the swap procedures 22-24 only return */
+    if (n >= 22 && n <= 24 && *(const uint32_t *)porig[n] == 0x4e800020) return;
+    uint32_t bits[6];
+    memcpy(bits, l->bits, sizeof bits); memset(l->bits, 0, sizeof l->bits);
+    l->any = 0; ncaught++;
+    static int nl;
+    if (nl++ < 12) dwsay("float catches up for procedure %%d, bits %%08x %%08x %%08x %%08x %%08x %%08x\n", n, bits[0], bits[1], bits[2], bits[3], bits[4], bits[5]);
+    ((uint32_t (*)(uint32_t, uint32_t, uint32_t))real[eUpdate])(ctx, (uint32_t)l->table, (uint32_t)bits);
+    wrapProcs(l->table);
 }
 static void fixup(int e, uint32_t *a, uint32_t r)
 {
@@ -387,6 +477,7 @@ static void fixup(int e, uint32_t *a, uint32_t r)
     if (inWindowServer() && !r && !strcmp(names[e], "gldCreateTexture") && a[1]) { struct otex *t = otexFind(*(uint32_t *)a[1], 1); if (t) t->obj = a[2]; }
     if (inWindowServer() && !strcmp(names[e], "gldCreateTextureLevel")) otexLevel(a[1], a[4]);
     if (inWindowServer() && !strcmp(names[e], "gldModifyTextureLevel")) otexLevel(a[1], a[3]);
+    if (!strcmp(names[e], "gldDestroyContext")) { struct later *l = laterFor(a[0], 0); if (l) l->ctx = 0; return; }
     if (inWindowServer() && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) { gpuForget(t); t->rec = 0; } }
     if (inWindowServer() && (!strcmp(names[e], "gldInitDispatch") || !strcmp(names[e], "gldUpdateDispatch"))) wrapProcs((uint32_t *)a[1]);
     if (!strcmp(names[e], "gldInitDispatch") && getenv("AOK_DUMPDISP") == 0 && access("/tmp/aokgld-dumpdisp", 0) == 0) {
@@ -455,6 +546,8 @@ static void prefix(int e, uint32_t *a, uint32_t *buf, int nbuf)
 #define DEFAULT_REAL "/System/Library/Frameworks/OpenGL.framework/Resources/GLRendererFloat.bundle/GLRendererFloat"
 static void fixup(int e, uint32_t *a, uint32_t r) { }
 static void prefix(int e, uint32_t *a, uint32_t *buf, int nbuf) { }
+static int deferUpdate(int e, uint32_t *a) { return 0; }
+static int eUpdate;
 #endif
 
 /* the entries prefix() and fixup() do something for; the rest are only forwarded */
@@ -462,7 +555,7 @@ static uint8_t special[N_ENTRIES];
 static int isSpecial(const char *n)
 {
     static const char *const l[] = { "gldGetVersion", "gldFlush", "gldFinish", "gldCreateTexture", "gldCreateTextureLevel", "gldModifyTextureLevel",
-        "gldDeleteTexture", "gldInitDispatch", "gldUpdateDispatch", "gldGetRendererInfo", "gldChoosePixelFormat", "gldAttachDrawable" };
+        "gldDeleteTexture", "gldInitDispatch", "gldUpdateDispatch", "gldGetRendererInfo", "gldChoosePixelFormat", "gldAttachDrawable", "gldDestroyContext" };
     for (unsigned i = 0; i < sizeof l / sizeof *l; i++) if (!strcmp(n, l[i])) return 1;
     return 0;
 }
@@ -485,6 +578,7 @@ static void setup(void)
     for (int i = 0; i < N_ENTRIES; i++) {
         real[i] = h ? (gldfn)dlsym(h, names[i]) : 0;
         special[i] = isSpecial(names[i]);
+        if (!strcmp(names[i], "gldUpdateDispatch")) eUpdate = i;
         if (!real[i] && logfd >= 0) { n = snprintf(b, sizeof b, "aokgld: no %%s\n", names[i]); write(logfd, b, n); }
     }
 }
@@ -529,6 +623,7 @@ static uint32_t call(int e, uint32_t *a)
     }
     uint32_t r = (uint32_t)-1;
     uint32_t attrs[64];
+    if (deferUpdate(e, a)) return 4;            /* what Float's returns */
     if (special[e]) prefix(e, a, attrs, 64);
     if (real[e]) {
         __asm__ volatile("lfd f1,0(%%0)\n lfd f2,8(%%0)\n lfd f3,16(%%0)\n lfd f4,24(%%0)\n lfd f5,32(%%0)\n"
