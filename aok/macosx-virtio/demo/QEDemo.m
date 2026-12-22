@@ -13,7 +13,8 @@
  * after N seconds and prints the average rates, for scripted runs:
  *   QEDemo.app/Contents/MacOS/QEDemo -seconds 30 -windows 12
  * -grow NO keeps the windows' size (only moving and fading: compositing alone, no redraw or upload);
- * -cube NO leaves the cube out.
+ * -cube NO leaves the cube out. A frame changes all windows in one display update; with -batch NO
+ * each window is its own update, and 10.4 does at most 60 of those a second (the refresh rate).
  *
  * Build (in the guest, Xcode 2.5 or later): demo/build.sh, or
  *   cc -O2 -o QEDemo QEDemo.m -framework Cocoa -framework OpenGL -framework ApplicationServices
@@ -143,7 +144,7 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
     NSMutableArray *sprites; NSWindow *status, *cubeWin; NSTextField *label; CubeView *cube;
     NSTimer *timer; NSRect screen; BOOL paused; double t0, lastReport, seconds;
     int winFrames, winFramesTotal, cubeFramesTotal, reports; NSString *renderer, *qe;
-    BOOL grow, showCube;
+    BOOL grow, showCube, batch;
 }
 @end
 
@@ -182,6 +183,7 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
     double tm = now();
     if (!paused) {
         NSEnumerator *en = [sprites objectEnumerator]; Sprite *s;
+        if (batch) NSDisableScreenUpdates();
         while ((s = [en nextObject])) {
             s->x += s->dx; s->y += s->dy;
             if (s->x < screen.origin.x || s->x + s->size > NSMaxX(screen)) s->dx = -s->dx;
@@ -192,6 +194,7 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
             else [s->w setFrameOrigin:NSMakePoint(s->x, s->y)];
             [s->w setAlphaValue:0.55 + 0.4 * sin(tm * 1.3 + s->phase)];
         }
+        if (batch) NSEnableScreenUpdates();
         winFrames++; winFramesTotal++;
         if (showCube) [cube step];
     }
@@ -222,6 +225,7 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
     int count = [d integerForKey:@"windows"] > 0 ? [d integerForKey:@"windows"] : 8, i;
     seconds = [d floatForKey:@"seconds"];
     grow = [d objectForKey:@"grow"] ? [d boolForKey:@"grow"] : YES;
+    batch = [d objectForKey:@"batch"] ? [d boolForKey:@"batch"] : YES;
     showCube = [d objectForKey:@"cube"] ? [d boolForKey:@"cube"] : YES;
     screen = NSInsetRect([[NSScreen mainScreen] visibleFrame], 10, 10);
     sprites = [NSMutableArray new];

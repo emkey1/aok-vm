@@ -53,7 +53,7 @@ static unsigned long seq;
  * what GL draws is on the screen at once. A surface off the framebuffer falls back to the
  * surface's own memory, which reaches the screen only on gldFlush/gldFinish -- and CoreGraphics
  * flushes through the context's dispatch table, not those, so that fallback is not presented yet.
- * Test switch: with /tmp/aokgld-blind present GL draws into scratch memory and the screen stops
+ * Test switch: with /tmp/aokgld-blind present when the WindowServer starts, GL draws into scratch memory and the screen stops
  * changing -- the proof that what is on it was composited by GL. */
 static io_connect_t kx;
 static FILE *dwlog;
@@ -79,6 +79,12 @@ static int inWindowServer(void)
     static int ws = -1;
     if (ws < 0) ws = !strcmp(getprogname(), "WindowServer");
     return ws;
+}
+static int blindTest(void)                      /* looked up once: an attach comes with every display update */
+{
+    static int on = -1;
+    if (on < 0) on = access("/tmp/aokgld-blind", 0) == 0;
+    return on;
 }
 static int surfaceAttach(uint32_t *a)
 {
@@ -121,7 +127,7 @@ static int surfaceAttach(uint32_t *a)
         cur.base = (uint8_t *)dw[i].off[3]; cur.w = w; cur.h = h; cur.rb = fbrb; cur.x = x; cur.y = y;
         if (owndraw() == 2) gpuAttach((const uint8_t *)fb, fbrb);
         static void *blind2;
-        if (access("/tmp/aokgld-blind", 0) == 0 && (blind2 || (blind2 = calloc(fbsize, 1)))) dw[i].off[3] = (uint32_t)blind2 + y * fbrb + x * 4;
+        if (blindTest() && (blind2 || (blind2 = calloc(fbsize, 1)))) dw[i].off[3] = (uint32_t)blind2 + y * fbrb + x * 4;
         a[1] = 0x35; a[2] = (uint32_t)dw[i].off; a[3] = 4;
         return 1;
     }
@@ -133,7 +139,7 @@ static int surfaceAttach(uint32_t *a)
     /* test switch: with /tmp/aokgld-blind present GL draws into scratch memory instead, so
      * whatever GL composites stays black on the screen */
     static void *blind;
-    if (access("/tmp/aokgld-blind", 0) == 0 && (blind || (blind = calloc(4096 * 4096, 4)))) dw[i].off[3] = (uint32_t)blind;
+    if (blindTest() && (blind || (blind = calloc(4096 * 4096, 4)))) dw[i].off[3] = (uint32_t)blind;
     a[1] = 0x35; a[2] = (uint32_t)dw[i].off; a[3] = 4;
     return 1;
 }

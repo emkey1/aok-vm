@@ -348,17 +348,34 @@ Tiger is back in 28 s. It hangs without any virtio display too. emkey1/qemu 983b
 (2026-12-20, in `aok/ENGINE`) makes the same change; the host QEMU of these tests was built from
 an older copy (m6 `src-doze`), which `host/qemu-0001-*.patch` fixes. No engine patch is needed.
 
+**On the A10X iPad (Tiger, 768 MB, two CPUs, 2026-12-22).** The first run on the GPU path was
+slower than no accelerator, because the guest's CPU was the limit. Two causes, both fixed:
+- The driver made a new buffer at every reshape of the display surface, twice a frame (41% of
+  WindowServer's display update). It now keeps the buffer while the shape fits, and zeroes it
+  when the size changes (without that, old rows ended up on the screen).
+- Float, which draws nothing here, still converted each changed texture and rebuilt its software
+  pipeline (a third of the rest). The plugin now keeps those updates and gives them to Float
+  only if one of Float's procedures is really called ("float updates" in the log): 39213
+  kept and none needed in the last run.
+
+Moving a Finder window 200 times (`test/guest-drag.sh`) now takes 1.4-1.8 s of WindowServer CPU
+and 3.5-4.7 s in all, against 9.8-10.6 s and 11.6-12.9 s without the accelerator.
+Neither fix changes the picture (`cmpraw.py`: only the clock differs). Restarts work, taps land
+where they should, and the accelerator is on after a plain boot.
+
 Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
+`/tmp/aokgld-nodefer` (Float is updated every time; read when the WindowServer starts),
 `/tmp/aokgld-owndraw` (our CPU path), `/tmp/aokgld-grab` (every frame to a file). `test/`
 has the guest scripts (`guest-*.sh`) and the comparison (`cmpraw.py`).
 
 Open:
 - The Dashboard ripple did not appear when a widget was added (the widget was drawn, nothing left
   undone). Probably Tiger wants a GPU that runs Core Image for it, which is stage 5; not checked.
-- Not tested: Leopard with this kext, an iPad.
+- Leopard: with the accelerator on from boot only the desktop picture shows (no menu bar,
+  Dock or windows), so it stays off there.
+- Not tested on the A10X: sleep/wake, resolution changes, Expose and Dashboard.
 - A draw the GPU path cannot do would go to the hidden framebuffer and be missing on the
   screen. None has been seen (the plugin's log counts them as "not done").
-- The accelerator still has to be turned on by hand after each boot.
 
 ## A demo: `demo/QEDemo.m` (10.4 and 10.5, 2026-12-21)
 
@@ -377,6 +394,20 @@ On m6, both with the plain 2D virtio display (no GL device), so Quartz Extreme o
 |---|---|---|---|
 | Tiger 10.4.11 | Generic (0x20248) | 11-16 frames/s | 11-16 frames/s |
 | Leopard 10.5.8 | Apple Software Renderer (0x20400) | 10-12 frames/s | 10-12 frames/s |
+
+On the A10X, Tiger with the GL device, frames/s over 12 s (`test/qedrun.sh`; Quartz Extreme on
+after a plain boot, off with `VirtioGPUAccelerator` 0):
+
+| | Quartz Extreme off | on |
+|---|---|---|
+| 8 windows, moving and fading | 5.5 | 23-28 |
+| 16 windows, moving and fading | 4.7 | 18 |
+| 8 windows, plus the cube | 3.9 | 9.5-10.6 |
+| 8 windows, growing | 3.9 | 8.7-9.6 |
+
+A frame changes all windows in one display update. The first version of the demo made an update
+for each window (`-batch NO` does so still), and Tiger does at most 60 updates a second, so
+8 windows could not pass 7.5 frames/s; there it was 5.5 off and 6.5 on.
 
 ## Not done yet
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit

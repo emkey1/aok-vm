@@ -676,10 +676,12 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   Window moves, Expose and Dashboard work with no draw left undone. The picture matches
   Float's except 106 pixels (71 are the clock). 200 window moves take 0.4 s of WindowServer CPU against
   Float's 1.5 s. Resolution changes and sleep/wake work too.
-  G4 is still open: the Dashboard ripple does not appear, and the A10X
-  iPad has not been tried. A test app for it is ready (2026-12-21): the device PowerPC engine
-  from emkey1/qemu 4a00fb471a, which already has the restart fix, and virglrenderer with the
-  two `host/` patches.
+- *On the A10X iPad (2026-12-22, Tiger, test app with emkey1/qemu 4a00fb471a and virglrenderer
+  with the two `host/` patches) [V]:* Quartz Extreme is on after a plain boot, with no draw left
+  undone and a right picture. 200 window moves take 1.4-1.8 s of WindowServer CPU against about
+  10 s without it, and QEDemo's 8 moving windows run at 23-28 frames/s against 5.5.
+  G4 is still open: the Dashboard ripple does not appear, and sleep/wake, resolution changes
+  and Expose have not been tried on the A10X.
   Details and open problems: `aok/macosx-virtio/README.md`.
 
 **Stage 5: OpenGL for applications (6–12 months, separate decision).**
