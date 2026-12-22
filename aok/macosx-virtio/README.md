@@ -368,6 +368,15 @@ Expose (F9, F10, F11) with QEDemo running, Dashboard with a widget, and 1024x768
 back to 1360x1024 all give a right picture on the A10X, with no draw left undone
 (`test/guest-expose.sh`, `guest-dash.sh`, `guest-modes-pic.sh`; `hotkey.c` presses the keys).
 
+Turning the iPad resizes Tiger to 1024x1366 and back to 1360x1024, and two sleeps with a tap to wake
+both came back with a right picture and no draw left undone (`test/guest-watch.sh`, 2026-12-22). The
+display needs "Resize display automatically"; without it a turn leaves bars. Tiger was turned back
+once while it slept: the screen stays blank until it wakes, then it takes the new size.
+
+**Waking took 32-41 s on the iPad: the CD drive, not this driver.** The app puts a Mac's CD on the hard disk's IDE
+bus (`ide.0` unit 1). On m6 the same place gives 41 s, with or without a disc, and 34 s with no virtio display at all; no CD, or the CD alone on
+`ide.1`, gives 5-6 s, on the plain and the GL device alike.
+
 Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
 `/tmp/aokgld-nodefer` (Float is updated every time; read when the WindowServer starts),
 `/tmp/aokgld-owndraw` (our CPU path), `/tmp/aokgld-grab` (every frame to a file). `test/`
@@ -379,8 +388,6 @@ Open:
   a GPU that runs Core Image, which is stage 5.
 - Leopard: with the accelerator on from boot only the desktop picture shows (no menu bar,
   Dock or windows), so it stays off there.
-- Not tested on the A10X: sleep/wake and turning the iPad. Both need someone at the iPad;
-  `test/guest-watch.sh` records them.
 - Display sleep cannot be tested: with `displaysleep` 1 Tiger never sleeps the display on this
   machine, with or without our driver (m6, 140 s idle; A10X, 258 s idle), and why is not known. Do not
   force it with the display wrangler's `IORequestIdle`: that panics Tiger in Apple's
