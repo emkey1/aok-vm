@@ -19,8 +19,9 @@ enum { V_CREATE = 1, V_BIND = 2, V_DESTROY = 3, V_VIEWPORT = 4, V_FRAMEBUFFER = 
        V_DRAW = 8, V_INLINE = 9, V_VIEWS = 10, V_SCISSOR = 15, V_SAMPLERS = 18, V_BINDSHADER = 31, V_COPYXFER = 45 };
 enum { VO_BLEND = 1, VO_RS = 2, VO_DSA = 3, VO_SHADER = 4, VO_VE = 5, VO_VIEW = 6, VO_SAMPLER = 7, VO_SURFACE = 8 };
 enum { VF_ARGB = 3, VF_RGBA32F = 31, VF_R8 = 64 };
-enum { H_VS = 1, H_FS_COLOUR, H_FS_TEX, H_RS = H_FS_TEX + 5, H_DSA, H_VE, H_FIRST };
-enum { G_STAGE = 2 << 20, G_VB = 1 << 20, G_DWORDS = kVGPU3DCommandBytes / 4 };
+enum { H_VS = 1, H_FS_COLOUR, H_FS_TEX, H_RS = H_FS_TEX + 16, H_DSA, H_VE, H_FIRST };
+enum { G_STAGE = 2 << 20, G_VB = 1 << 20, G_DWORDS = kVGPU3DCommandBytes / 4,
+       V_BYTES = 64 };      /* our vertex: position, colour, unit 0 and unit 1 coordinates */
 
 static io_connect_t gx;
 static uint32_t *gcmd, gn, ghandle = H_FIRST;
@@ -28,7 +29,7 @@ static struct {
     int failed;
     uint32_t w, h, target, surface, *backing;       /* the render target */
     uint32_t vb, vboff, stage, stageoff; uint8_t *stagep;
-    uint32_t blend, fs, view, sampler, sx, sy, sw, sh;  /* what is bound */
+    uint32_t blend, fs, made, view[2], sampler[2], sx, sy, sw, sh;  /* what is bound */
     uint32_t draws, bails, submits, uploads, upbytes, frames;
 } G;
 static struct { uint32_t sf, df, h; } gblend[16];
@@ -78,6 +79,34 @@ static void gshader(uint32_t h, uint32_t type, const char *text)
 }
 static void gbind(uint32_t obj, uint32_t h) { gh(V_BIND, obj, 1); gp(h); }
 
+/* The fragment shader for kind, made when first used. The texture's channels are chosen here, not
+ * with the view's swizzle, which the simulator's ANGLE ignores. Kinds: 0 = as it is, 1 = no
+ * alpha, 2 = an alpha texture kept in R8; the same + 3 = replace (an alpha
+ * texture never replaces: gpuRender gives the vertices alpha 1). 5 and 6 = an intensity texture
+ * kept in R8, and that replacing. 7 = only its alpha is used (own.flat). + 8 = times unit 1's texture, an R8 mask. */
+static uint32_t gfragment(uint32_t kind)
+{
+    uint32_t h = H_FS_TEX + kind, k = kind & 7;
+    static const char *const pick[8] = { 0, "MOV TEMP[0].w, IMM[0].xxxx", "MOV TEMP[0].w, TEMP[0].xxxx", 0, "MOV TEMP[0].w, IMM[0].xxxx",
+        "MOV TEMP[0], TEMP[0].xxxx", "MOV TEMP[0], TEMP[0].xxxx", "MOV TEMP[0].xyz, IMM[0].xxxx" };
+    if (G.made >> kind & 1) return h;
+    char b[900]; int n = 0, l = 0;
+#define L(...) (n += snprintf(b + n, sizeof b - n, "  %d: ", l++), n += snprintf(b + n, sizeof b - n, __VA_ARGS__), n += snprintf(b + n, sizeof b - n, "\n"))
+    n = snprintf(b, sizeof b, "FRAG\nPROPERTY FS_COLOR0_WRITES_ALL_CBUFS 1\nDCL IN[0], COLOR, LINEAR\nDCL IN[1], GENERIC[0], LINEAR\n%sDCL OUT[0], COLOR\n"
+                 "DCL SAMP[0]\n%sDCL SVIEW[0], 2D, FLOAT\n%sDCL TEMP[0..1]\nIMM[0] FLT32 { 1.0, 0.0, 0.0, 0.0}\n",
+                 kind & 8 ? "DCL IN[2], GENERIC[1], LINEAR\n" : "", kind & 8 ? "DCL SAMP[1]\n" : "", kind & 8 ? "DCL SVIEW[1], 2D, FLOAT\n" : "");
+    L("TXP TEMP[0], IN[1], SAMP[0], 2D");
+    if (pick[k]) L("%s", pick[k]);
+    if (k == 2) L("MOV TEMP[0].xyz, IMM[0].xxxx");
+    if (k != 3 && k != 4 && k != 6) L("MUL TEMP[0], TEMP[0], IN[0]");
+    if (kind & 8) { L("TXP TEMP[1], IN[2], SAMP[1], 2D"); L("MUL TEMP[0], TEMP[0], TEMP[1].xxxx"); }
+    L("MOV OUT[0], TEMP[0]"); L("END");
+#undef L
+    gshader(h, 1, b);
+    G.made |= 1u << kind;
+    return h;
+}
+
 static int gpuOpen(void)
 {
     io_service_t s = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("org_aokvm_VirtioGPUAccel"));
@@ -91,25 +120,16 @@ static int gpuOpen(void)
     G.vb = gcreate(0, VF_R8, 1 << 4, G_VB, 1, 0, 0);
     G.stage = gcreate(0, VF_R8, 1 << 19, G_STAGE, 1, G_STAGE, (void **)&G.stagep);
     if (!G.vb || !G.stage) return 0;
-    gshader(H_VS, 0, "VERT\nDCL IN[0]\nDCL IN[1]\nDCL IN[2]\nDCL OUT[0], POSITION\nDCL OUT[1], COLOR\nDCL OUT[2], GENERIC[0]\n"
-            "  0: MOV OUT[0], IN[0]\n  1: MOV OUT[1], IN[1]\n  2: MOV OUT[2], IN[2]\n  3: END\n");
-#define FSHEAD "FRAG\nPROPERTY FS_COLOR0_WRITES_ALL_CBUFS 1\nDCL IN[0], COLOR, LINEAR\nDCL IN[1], GENERIC[0], LINEAR\nDCL OUT[0], COLOR\n"
-#define FSTEX FSHEAD "DCL SAMP[0]\nDCL SVIEW[0], 2D, FLOAT\nDCL TEMP[0]\nIMM[0] FLT32 { 1.0, 0.0, 0.0, 0.0}\n  0: TXP TEMP[0], IN[1], SAMP[0], 2D\n"
-    /* The texture's channels are chosen here, not with the view's swizzle, which the simulator's
-     * ANGLE ignores: 0 = as it is, 1 = no alpha, 2 = an alpha texture kept in R8. Then + 3 = replace. */
-    gshader(H_FS_TEX + 0, 1, FSTEX "  1: MUL OUT[0], TEMP[0], IN[0]\n  2: END\n");
-    gshader(H_FS_TEX + 1, 1, FSTEX "  1: MOV TEMP[0].w, IMM[0].xxxx\n  2: MUL OUT[0], TEMP[0], IN[0]\n  3: END\n");
-    gshader(H_FS_TEX + 2, 1, FSTEX "  1: MOV TEMP[0].w, TEMP[0].xxxx\n  2: MOV TEMP[0].xyz, IMM[0].xxxx\n  3: MUL OUT[0], TEMP[0], IN[0]\n  4: END\n");
-    gshader(H_FS_TEX + 3, 1, FSTEX "  1: MOV OUT[0], TEMP[0]\n  2: END\n");
-    gshader(H_FS_TEX + 4, 1, FSTEX "  1: MOV TEMP[0].w, IMM[0].xxxx\n  2: MOV OUT[0], TEMP[0]\n  3: END\n");
-    gshader(H_FS_COLOUR, 1, FSHEAD "  0: MOV OUT[0], IN[0]\n  1: END\n");
+    gshader(H_VS, 0, "VERT\nDCL IN[0]\nDCL IN[1]\nDCL IN[2]\nDCL IN[3]\nDCL OUT[0], POSITION\nDCL OUT[1], COLOR\nDCL OUT[2], GENERIC[0]\nDCL OUT[3], GENERIC[1]\n"
+            "  0: MOV OUT[0], IN[0]\n  1: MOV OUT[1], IN[1]\n  2: MOV OUT[2], IN[2]\n  3: MOV OUT[3], IN[3]\n  4: END\n");
+    gshader(H_FS_COLOUR, 1, "FRAG\nPROPERTY FS_COLOR0_WRITES_ALL_CBUFS 1\nDCL IN[0], COLOR, LINEAR\nDCL OUT[0], COLOR\n  0: MOV OUT[0], IN[0]\n  1: END\n");
     gh(V_CREATE, VO_RS, 9); gp(H_RS); gp(1 << 1 | 1 << 14 | 1 << 29); gpf(1); gp(0); gp(0); gpf(1); gpf(0); gpf(0); gpf(0);
     gh(V_CREATE, VO_DSA, 5); gp(H_DSA); gp(0); gp(0); gp(0); gpf(0);
-    gh(V_CREATE, VO_VE, 13); gp(H_VE);
-    for (int i = 0; i < 3; i++) { gp(i * 16); gp(0); gp(0); gp(VF_RGBA32F); }
+    gh(V_CREATE, VO_VE, 17); gp(H_VE);
+    for (int i = 0; i < 4; i++) { gp(i * 16); gp(0); gp(0); gp(VF_RGBA32F); }
     gbind(VO_RS, H_RS); gbind(VO_DSA, H_DSA); gbind(VO_VE, H_VE);
     gh(V_BINDSHADER, 0, 2); gp(H_VS); gp(0);
-    gh(V_VERTEXBUFS, 0, 3); gp(48); gp(0); gp(G.vb);
+    gh(V_VERTEXBUFS, 0, 3); gp(V_BYTES); gp(0); gp(G.vb);
     return 1;
 }
 
@@ -177,11 +197,11 @@ static int gsetBlend(uint32_t sf, uint32_t df)
     return 1;
 }
 static uint32_t gwrap(uint32_t w) { return w == 0x2901 ? 0 : w == 0x812d ? 3 : w == 0x8370 ? 4 : 2; }
-static int gsetSampler(const struct otex *t)
+static int gsetSampler(const struct otex *t, int unit)
 {
-    uint32_t mn = *(const uint16_t *)(t->obj + 0x16), mg = *(const uint16_t *)(t->obj + 0x18);
+    uint32_t mn = U16(t->obj + O_MIN), mg = U16(t->obj + O_MAG);
     uint32_t ln = mn == 0x2601 || mn == 0x2701 || mn == 0x2703, lg = mg == 0x2601;
-    uint32_t key = gwrap(*(const uint16_t *)(t->obj + 0x10)) | gwrap(*(const uint16_t *)(t->obj + 0x12)) << 3 | 2 << 6 | ln << 9 | 2 << 11 | lg << 13;
+    uint32_t key = gwrap(U16(t->obj + O_WRAPS)) | gwrap(U16(t->obj + O_WRAPT)) << 3 | 2 << 6 | ln << 9 | 2 << 11 | lg << 13;
     int i;
     for (i = 0; i < 16 && gsamp[i].h; i++) if (gsamp[i].key == key) break;
     if (i == 16) return 0;
@@ -189,13 +209,13 @@ static int gsetSampler(const struct otex *t)
         gsamp[i].key = key; gsamp[i].h = ghandle++;
         gh(V_CREATE, VO_SAMPLER, 9); gp(gsamp[i].h); gp(key); for (int k = 0; k < 7; k++) gp(0);
     }
-    if (G.sampler != gsamp[i].h) { gh(V_SAMPLERS, 0, 3); gp(1); gp(0); gp(G.sampler = gsamp[i].h); }
+    if (G.sampler[unit] != gsamp[i].h) { gh(V_SAMPLERS, 0, 3); gp(1); gp(unit); gp(G.sampler[unit] = gsamp[i].h); }
     return 1;
 }
 static void gpuForget(struct otex *t)
 {
     if (!t->gres || G.failed) { t->gres = 0; return; }
-    if (G.view == t->gview) G.view = 0;
+    for (int u = 0; u < 2; u++) if (G.view[u] == t->gview) G.view[u] = 0;
     groom(2);
     gh(V_DESTROY, VO_VIEW, 1); gp(t->gview);
     gsubmit(0);
@@ -203,20 +223,20 @@ static void gpuForget(struct otex *t)
     t->gres = 0;
 }
 /* t's pixels in a host texture, uploaded if the client changed them */
-static int gsetTexture(struct otex *t)
+static int gsetTexture(struct otex *t, int unit)
 {
-    int alpha = t->fmt == 0x1906, bpp = alpha ? 1 : 4;
+    int byte = isByte(t), bpp = byte ? 1 : 4;
     uint32_t rb = t->w * bpp, bytes = (rb * t->h + 15) & ~15u, rl = (t->rowlen ? t->rowlen : t->w) * bpp;
     if (bytes > G_STAGE) return 0;
-    int opaque = !alpha && (t->ifmt == 0x1907 || (t->ifmt >= 0x804f && t->ifmt <= 0x8054));
-    uint32_t kind = t->w | t->h << 13 | alpha << 26 | opaque << 27;
+    int opaque = !byte && (t->ifmt == 0x1907 || (t->ifmt >= 0x804f && t->ifmt <= 0x8054));
+    uint32_t kind = t->w | t->h << 13 | byte << 26 | (opaque || isIntensity(t)) << 27;
     if (t->gres && t->gkind != kind) gpuForget(t);
     if (!t->gres) {
-        t->gres = gcreate(2, alpha ? VF_R8 : VF_ARGB, 1 << 3, t->w, t->h, 0, 0);
+        t->gres = gcreate(2, byte ? VF_R8 : VF_ARGB, 1 << 3, t->w, t->h, 0, 0);
         if (!t->gres) return 0;
         t->gkind = kind; t->gview = ghandle++; t->dirty = 1;
         groom(8);
-        gh(V_CREATE, VO_VIEW, 6); gp(t->gview); gp(t->gres); gp((alpha ? VF_R8 : VF_ARGB) | 2 << 24); gp(0); gp(0);
+        gh(V_CREATE, VO_VIEW, 6); gp(t->gview); gp(t->gres); gp((byte ? VF_R8 : VF_ARGB) | 2 << 24); gp(0); gp(0);
         gp(0 | 1 << 3 | 2 << 6 | 3 << 9);
     }
     if (t->dirty) {
@@ -230,47 +250,56 @@ static int gsetTexture(struct otex *t)
         G.stageoff += bytes; G.uploads++; G.upbytes += bytes;
         t->dirty = 0;
     }
-    if (G.view != t->gview) { groom(4); gh(V_VIEWS, 0, 3); gp(1); gp(0); gp(G.view = t->gview); }
+    if (G.view[unit] != t->gview) { groom(4); gh(V_VIEWS, 0, 3); gp(1); gp(unit); gp(G.view[unit] = t->gview); }
     return 1;
 }
 static inline void gvertex(const float *v, float su, float sv, float alpha)
 {
+    const struct otex *m = own.mask;
     gpf((cur.x + v[0]) / (G.w * 0.5f) - 1); gpf((cur.y + cur.h - v[1]) / (G.h * 0.5f) - 1); gpf(0); gpf(1);
-    gpf(v[12]); gpf(v[13]); gpf(v[14]); gpf(alpha < 0 ? v[15] : alpha);
-    float q = v[35] == 0 ? 1 : v[35];
-    gpf(v[32] * su); gpf(v[33] * sv); gpf(0); gpf(q);
+    gpf(v[12] * own.k[0]); gpf(v[13] * own.k[1]); gpf(v[14] * own.k[2]); gpf(alpha < 0 ? v[15] * own.k[3] : alpha);
+    float q = v[V_TEX + 3] == 0 ? 1 : v[V_TEX + 3];
+    gpf(v[V_TEX] * su); gpf(v[V_TEX + 1] * sv); gpf(0); gpf(q);
+    if (!m) { gp(0); gp(0); gp(0); gp(0); return; }
+    gpf(own.mnorm ? v[V_TEX + 4] : v[V_TEX + 4] / m->w); gpf(own.mnorm ? v[V_TEX + 5] : v[V_TEX + 5] / m->h); gpf(0); gpf(v[V_TEX + 7] == 0 ? 1 : v[V_TEX + 7]);
 }
-/* count vertices: quads 256 bytes apart at verts, or a polygon of vertex pointers. 1 = done */
+/* count vertices: quads V_STRIDE bytes apart at verts, or a polygon of vertex pointers. 1 = done */
 static int gpuRender(uint32_t verts, uint32_t count, int ptrs, struct otex *t, uint32_t env, uint32_t sf, uint32_t df, int norm)
 {
     if (G.failed || !G.target) return 0;
-#define GV(i) (ptrs ? ((const float *const *)verts)[i] : (const float *)(verts + (i) * 256))
+#define GV(i) (ptrs ? ((const float *const *)verts)[i] : (const float *)(verts + (i) * V_STRIDE))
     uint32_t step = ptrs ? count : 32;          /* so many vertices to a draw */
     if (count > 128 && ptrs) return 0;
-    if (t && !gsetTexture(t)) return 0;
+    struct otex *m = own.mask;
+    /* the kind of shader first: making one takes room */
+    if (t && !gsetTexture(t, 0)) return 0;
+    if (m && !gsetTexture(m, 1)) return 0;
+    uint32_t chan = !t ? 0 : own.solid ? 2 : t->gkind >> 26;    /* gsetTexture: 1 = alpha, 2 = no alpha, 3 = intensity */
+    uint32_t kind = own.flat ? (chan & 1 ? 2 : 7) : chan == 1 ? 2 : chan == 3 ? 5 + (env == 0x1e01) : (chan == 2) + (env == 0x1e01 ? 3 : 0);
+    uint32_t fs = !t || (own.flat && chan == 2 && !m) ? H_FS_COLOUR : gfragment(kind | (m ? 8 : 0));
+    if (m && own.flat && chan == 2) return 0;
     groom(128);                                 /* all the state below */
-    if (!gsetBlend(sf, df) || (t && !gsetSampler(t))) return 0;
-    uint32_t chan = t ? t->gkind >> 26 : 0;     /* gsetTexture: 1 = alpha, 2 = no alpha */
-    uint32_t fs = !t ? H_FS_COLOUR : H_FS_TEX + (chan == 1 ? 2 : (chan == 2) + (env == 0x1e01 ? 3 : 0));
+    if (!gsetBlend(sf, df) || (t && !gsetSampler(t, 0)) || (m && !gsetSampler(m, 1))) return 0;
     if (G.fs != fs) { gh(V_BINDSHADER, 0, 2); gp(G.fs = fs); gp(1); }
-    if (G.sx != cur.x || G.sy != cur.y || G.sw != cur.w || G.sh != cur.h) {
-        G.sx = cur.x; G.sy = cur.y; G.sw = cur.w; G.sh = cur.h;
-        gh(V_SCISSOR, 0, 3); gp(0); gp(G.sx | G.sy << 16); gp((G.sx + G.sw) | (G.sy + G.sh) << 16);
+    uint32_t sx = cur.x + own.x0, sy = cur.y + own.y0, sw = own.x1 - own.x0, sh = own.y1 - own.y0;
+    if (G.sx != sx || G.sy != sy || G.sw != sw || G.sh != sh) {
+        G.sx = sx; G.sy = sy; G.sw = sw; G.sh = sh;
+        gh(V_SCISSOR, 0, 3); gp(0); gp(sx | sy << 16); gp((sx + sw) | (sy + sh) << 16);
     }
     float su = t && !norm ? 1.f / t->w : 1, sv = t && !norm ? 1.f / t->h : 1, alpha = t && env == 0x1e01 && t->fmt == 0x1906 ? 1 : -1;
     for (uint32_t at = 0; at < count; at += step) {
         uint32_t c = count - at < step ? count - at : step, nv = ptrs ? (c < 3 ? 0 : (c - 2) * 3) : c / 4 * 6;
         if (!nv) break;
-        if (G.vboff + nv * 48 > G_VB) { gsubmit(1); G.vboff = 0; }
-        groom(12 + nv * 12 + 13);
-        gh(V_INLINE, 0, 11 + nv * 12); gp(G.vb); gp(0); gp(0); gp(0); gp(0); gp(G.vboff); gp(0); gp(0); gp(nv * 48); gp(1); gp(1);
+        if (G.vboff + nv * V_BYTES > G_VB) { gsubmit(1); G.vboff = 0; }
+        groom(12 + nv * (V_BYTES / 4) + 13);
+        gh(V_INLINE, 0, 11 + nv * (V_BYTES / 4)); gp(G.vb); gp(0); gp(0); gp(0); gp(0); gp(G.vboff); gp(0); gp(0); gp(nv * V_BYTES); gp(1); gp(1);
         if (ptrs) for (uint32_t i = 1; i + 1 < c; i++) { gvertex(GV(0), su, sv, alpha); gvertex(GV(i), su, sv, alpha); gvertex(GV(i + 1), su, sv, alpha); }
         else for (uint32_t q = at; q + 3 < at + c; q += 4) {
             gvertex(GV(q), su, sv, alpha); gvertex(GV(q + 1), su, sv, alpha); gvertex(GV(q + 2), su, sv, alpha);
             gvertex(GV(q), su, sv, alpha); gvertex(GV(q + 2), su, sv, alpha); gvertex(GV(q + 3), su, sv, alpha);
         }
-        gh(V_DRAW, 0, 12); gp(G.vboff / 48); gp(nv); gp(4); gp(0); gp(1); gp(0); gp(0); gp(0); gp(0); gp(0); gp(0xffffffff); gp(0);
-        G.vboff += nv * 48;
+        gh(V_DRAW, 0, 12); gp(G.vboff / V_BYTES); gp(nv); gp(4); gp(0); gp(1); gp(0); gp(0); gp(0); gp(0); gp(0); gp(0xffffffff); gp(0);
+        G.vboff += nv * V_BYTES;
     }
     G.draws++;
     return 1;

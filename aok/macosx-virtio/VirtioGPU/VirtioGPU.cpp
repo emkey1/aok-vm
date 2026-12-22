@@ -106,11 +106,11 @@ bool VirtioGPU::start(IOService * provider)
         virtioStop();
         return false;
     }
-    /* 0 off, 1 on, 2 automatic (what gl/install-gl.sh sets): on for Tiger with virgl. Leopard
-     * works with 1, but its plugin does not draw on the GPU yet, and a GL compositor on the
-     * CPU is five times slower than none. */
+    /* 0 off, 1 on, 2 automatic (what gl/install-gl.sh sets): on for Tiger and Leopard
+     * with virgl. Without it GL would run on the CPU, and a compositor that does is several
+     * times slower than none. */
     UInt32 accel = propNumber(this, "VirtioGPUAccelerator", 0);
-    if (accel == 1 || (accel == 2 && fVirgl && version_major == 8))
+    if (accel == 1 || (accel == 2 && fVirgl && (version_major == 8 || version_major == 9)))
         startAccelerator();
     VLOG("started: host %lux%lu, buffer %lux%lu, %lu modes, refresh %lu ms, cursor %s",
          fHostW, fHostH, fMaxW, fMaxH, (unsigned long) getDisplayModeCount(), fRefreshMS, fHWCursor ? "hardware" : "software");

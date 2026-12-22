@@ -43,7 +43,7 @@ sudo cp -R $T /System/Library/Extensions/
 sudo chown -R root:wheel /System/Library/Extensions/$G.plugin
 
 # the accelerator names this plugin, so the driver ships with it off; now it may start at boot by
-# itself (2: on 10.4, when the display device has virgl). Reinstalling the driver resets this: run again.
+# itself (2: when the display device has virgl). Reinstalling the driver resets this: run again.
 K=/System/Library/Extensions/VirtioGPU.kext/Contents/Info.plist
 if [ -f $K ]; then
     sudo perl -0pi -e 's|(<key>VirtioGPUAccelerator</key>\s*<integer>)\d+(</integer>)|${1}2${2}|' $K

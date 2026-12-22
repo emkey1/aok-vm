@@ -171,11 +171,10 @@ Passed 2026-12-21 on the user's Leopard 10.5.8 VM (M4 iPad):
 
 The kext can publish an `IOAccelerator` (`VirtioGPUAccel.cpp`). `VirtioGPUAccelerator` in
 the personality says when: 0 never at boot (as shipped, since it names the GL plugin), 1
-always, 2 on Tiger when the device has virgl. `gl/install-gl.sh` sets 2, so after it and a
-restart Tiger comes up with Quartz Extreme on the GPU path by itself (checked on m6 in the
-simulator and on the A10X, 2026-12-22; run it again after reinstalling the kext). Leopard
-works with 1 (see "Leopard's desktop" below), but 2 leaves it off there: our GPU draw path
-knows only Tiger's structures, and with GL on the CPU Leopard is slower than without it. In a running system `gl/vgset VirtioGPUAccelerator 1` turns it on. The accelerator
+always, 2 on Tiger and Leopard when the device has virgl. `gl/install-gl.sh` sets 2, so after it and a
+restart they come up with Quartz Extreme on the GPU path by themselves (checked on m6 in the
+simulator, Tiger also on the A10X, 2026-12-22; run it again after reinstalling the kext).
+Without virgl 2 leaves it off: a compositor with GL on the CPU is slower than none. In a running system `gl/vgset VirtioGPUAccelerator 1` turns it on. The accelerator
 publishes `IOGLBundleName` = `AOKVirtioGLDriver` and `AccelCaps` = 3, and the
 framebuffer gets `IOAccelTypes`/`IOAccelIndex`. Personality keys:
 `VirtioGPUAccelerator`, `VirtioGPUAccelCaps` (3), `VirtioGPUGLBundle`.
@@ -235,14 +234,40 @@ Checked from cold boots, on plain virtio-gpu and on virtio-gpu-gl-pci (simulator
 picture read from the framebuffer): windows opened, closed, moved and resized, no crash in
 the WindowServer, and the menu bar equal to the one without the accelerator except the
 clock. Tiger was checked again with the same files on the GPU path: 1184 draws, none left
-undone. Still logged about once a boot, with no visible effect: "MPHWCopyRegion: surface
-copy fails" / "Copy screen to surface failed". Not tried: Expose, Dashboard, sleep and mode
-changes on Leopard, and any of this on an iPad.
+undone.
 
-Speed without the GPU, accelerator on against off: moving a Finder window 100 times takes
-50 s against 10.5 s, resizing it 30 times 11.5 s against 2.7 s (one run on, two off).
-So for Leopard it pays only once the GPU draw path (`owndraw`, `aokgpu.h`) knows 10.5's
-structures; until then leave it off.
+### Leopard on the GPU (10.5.8, m6, simulator engine, 2026-12-22)
+
+The GPU draw path (`owndraw` in `gen.py`, `aokgpu.h`) knows 10.5.8's structures too, one set
+of offsets for each version, and `VirtioGPUAccelerator` 2 now turns the accelerator on for Leopard with
+virgl. What Leopard's compositor asks for beyond Tiger's:
+- its texture combiner (`GL_COMBINE`): opaque windows take their alpha from a constant,
+  shadows their black from a constant's alpha;
+- shadows as `GL_INTENSITY8`, and a second texture as an edge mask while the Dock's shelf
+  changes size;
+- the scissor box. Take it at `gldUpdateDispatch`, as Float does: `glScissor` changes
+  GLEngine's state at once, while quads from before it still wait to be drawn. Read at the
+  draw, the desktop under a window was left out: double shadows and ghosts.
+
+Checked: on by itself with virgl, off on plain virtio-gpu; Expose, Dashboard with widgets, 3
+mode changes and window moves: 22447 draws, none left undone, no crash in the WindowServer. A
+window brought to a place by copies gives the same picture as one drawn there afresh (Tiger: 0
+pixels differ; Leopard: 55, a digit of the free space). Against the accelerator off the picture
+differs in the clock and slightly in the Dock (by more than 2: 6000-16000 of 1024000 pixels).
+
+| | off | on the GPU |
+|---|---|---|
+| Finder window, 60 moves | 16.0-17.8 s | 1.3-1.5 s |
+| the same, WindowServer CPU | 13.9-16.7 s | 0.2-0.3 s |
+| 15 resizes | 4.5-7.9 s | 1.7 s |
+| QEDemo, 8 windows | 7-12 frames/s | 34-36 frames/s |
+| QEDemo, 8 windows growing | 5-8 frames/s | 18 frames/s |
+
+To compare with it off, set the key to 0, `touch /System/Library/Extensions`, restart, and see that
+there is no `/tmp/aokdw-*.log`: without the touch the old value stays in the kext cache.
+
+Without the GPU (plain virtio-gpu, 1 against 0) it is several times slower than none.
+Not tried on Leopard: sleep, and any iPad.
 
 ## Stage 3 on Tiger: GL compositing through our plugin, and our own draw path (10.4.11, m6, 2026-12-21)
 
@@ -424,8 +449,7 @@ Open:
 - The Dashboard ripple does not appear when a widget is added (the widget is drawn, nothing left
   undone). The Dock names the Core Image filter `CIShapedWaterRipple` for it, so it probably needs
   a GPU that runs Core Image, which is stage 5.
-- Leopard: with the accelerator on from boot only the desktop picture shows (no menu bar,
-  Dock or windows), so it stays off there.
+- Leopard on the GPU: sleep and the iPad are not tried yet.
 - Display sleep cannot be tested: with `displaysleep` 1 Tiger never sleeps the display on this
   machine, with or without our driver (m6, 140 s idle; A10X, 258 s idle), and why is not known. Do not
   force it with the display wrangler's `IORequestIdle`: that panics Tiger in Apple's
