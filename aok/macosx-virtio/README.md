@@ -169,12 +169,16 @@ Passed 2026-12-21 on the user's Leopard 10.5.8 VM (M4 iPad):
 
 ## Stage 3: the accelerator and the GL plugin (Leopard 10.5.8, m6, 2026-12-21)
 
-The kext can publish an `IOAccelerator` (`VirtioGPUAccel.cpp`). It is off at boot,
-because turning it on at boot hung the boot; that is not explained yet. Turn it on in a
-running system with `gl/vgset VirtioGPUAccelerator 1`, which works. The accelerator
+The kext can publish an `IOAccelerator` (`VirtioGPUAccel.cpp`). `VirtioGPUAccelerator` in
+the personality says when: 0 never at boot (as shipped, since it names the GL plugin), 1
+always, 2 on Tiger when the device has virgl. `gl/install-gl.sh` sets 2, so after it and a
+restart Tiger comes up with Quartz Extreme on the GPU path by itself (checked on m6 in the
+simulator and on the A10X, 2026-12-22; run it again after reinstalling the kext). Leopard
+with 1 boots, but shows only the desktop picture, with no menu bar, Dock or windows, so 2
+leaves it off there. In a running system `gl/vgset VirtioGPUAccelerator 1` turns it on. The accelerator
 publishes `IOGLBundleName` = `AOKVirtioGLDriver` and `AccelCaps` = 3, and the
 framebuffer gets `IOAccelTypes`/`IOAccelIndex`. Personality keys:
-`VirtioGPUAccelerator` (0), `VirtioGPUAccelCaps` (3), `VirtioGPUGLBundle`.
+`VirtioGPUAccelerator`, `VirtioGPUAccelCaps` (3), `VirtioGPUGLBundle`.
 
 `gl/` holds the GL side:
 - `gen.py EXPORTS > aokgld.c` writes a pass-through `gld*` plugin. It forwards every

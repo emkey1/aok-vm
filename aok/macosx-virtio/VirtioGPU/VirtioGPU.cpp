@@ -3,6 +3,7 @@
  */
 #include "VirtioGPU.h"
 #include <IOKit/IOLib.h>
+#include <libkern/version.h>
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/graphics/IOFramebufferShared.h>
 
@@ -105,7 +106,11 @@ bool VirtioGPU::start(IOService * provider)
         virtioStop();
         return false;
     }
-    if (propNumber(this, "VirtioGPUAccelerator", 0))
+    /* 0 off, 1 on, 2 automatic (what gl/install-gl.sh sets): on for Tiger with virgl. Leopard
+     * with it on from boot shows no menu bar, Dock or windows, and without virgl the GL
+     * compositor on the CPU is slower than none. */
+    UInt32 accel = propNumber(this, "VirtioGPUAccelerator", 0);
+    if (accel == 1 || (accel == 2 && fVirgl && version_major == 8))
         startAccelerator();
     VLOG("started: host %lux%lu, buffer %lux%lu, %lu modes, refresh %lu ms, cursor %s",
          fHostW, fHostH, fMaxW, fMaxH, (unsigned long) getDisplayModeCount(), fRefreshMS, fHWCursor ? "hardware" : "software");

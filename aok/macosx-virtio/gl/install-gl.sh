@@ -41,4 +41,12 @@ echo "installing /System/Library/Extensions/$G.plugin"
 sudo rm -rf /System/Library/Extensions/$G.plugin
 sudo cp -R $T /System/Library/Extensions/
 sudo chown -R root:wheel /System/Library/Extensions/$G.plugin
-echo "done; turn the accelerator on with: ./vgset VirtioGPUAccelerator 1, then restart the WindowServer"
+
+# the accelerator names this plugin, so the driver ships with it off; now it may start at boot by
+# itself (2: on 10.4, when the display device has virgl). Reinstalling the driver resets this: run again.
+K=/System/Library/Extensions/VirtioGPU.kext/Contents/Info.plist
+if [ -f $K ]; then
+    sudo perl -0pi -e 's|(<key>VirtioGPUAccelerator</key>\s*<integer>)\d+(</integer>)|${1}2${2}|' $K
+    sudo touch /System/Library/Extensions
+fi
+echo "done; restart Mac OS X. To turn the accelerator on now: ./vgset VirtioGPUAccelerator 1, then restart the WindowServer"
