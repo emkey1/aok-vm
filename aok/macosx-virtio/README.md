@@ -378,7 +378,7 @@ one IDE bus (`ide.0` unit 1). On m6 the same place gives 41 s, with or without a
 display at all; no CD, the CD on `ide.1`, or the CD as the first unit with the disk behind it gives 5-6 s, on the
 plain and the GL device alike. The app now puts such a CD on the other bus (`classicMacCdSlots`); hard
 disks keep their places. With that layout Tiger and Leopard start from the disk, and Mac OS 9 from the
-disk and from its CD (m6).
+disk and from its CD (m6). On the A10X, with the CD in, the Finder answered about 3 s after the tap (36 and 41 s before).
 
 Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
 `/tmp/aokgld-nodefer` (Float is updated every time; read when the WindowServer starts),
