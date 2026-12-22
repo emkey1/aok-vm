@@ -680,8 +680,9 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   with the two `host/` patches) [V]:* Quartz Extreme is on after a plain boot, with no draw left
   undone and a right picture. 200 window moves take 1.4-1.8 s of WindowServer CPU against about
   10 s without it, and QEDemo's 8 moving windows run at 23-28 frames/s against 5.5.
-  G4 is still open: the Dashboard ripple does not appear, and sleep/wake, resolution changes
-  and Expose have not been tried on the A10X.
+  Expose, Dashboard and resolution changes work there too. G4 is still open: sleep/wake and
+  turning the iPad have not been tried on the A10X, and the Dashboard ripple does not appear (a
+  Core Image filter, so probably stage 5).
   Details and open problems: `aok/macosx-virtio/README.md`.
 
 **Stage 5: OpenGL for applications (6–12 months, separate decision).**

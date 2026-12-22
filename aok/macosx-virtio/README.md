@@ -338,7 +338,8 @@ never asked to power on: a framebuffer driver has to register for power changes 
 `setPower` in `VirtioGPU.cpp` now do what Apple's does. It hit the plain 2D driver too: the first test
 missed it, because the WindowServer hangs only when it next asks the framebuffer something, so
 `test/sleep.sh` asks for the mode list after waking. Checked: plain virtio as the second
-display, the GL device as the main one, and twice in a row in the app with the GPU drawing. Display sleep (`pmset displaysleep 1`) works there as well.
+display, the GL device as the main one, and twice in a row in the app with the GPU drawing. Display sleep is
+not covered: an earlier note here said it works, but the log of that run shows no power change (see Open).
 
 **Restarting Tiger hung: a QEMU bug, already fixed in the engine.** While the time base was
 frozen (Mac OS X sets the two CPUs' alike that way), QEMU kept its offset instead of its value.
@@ -363,17 +364,27 @@ and 3.5-4.7 s in all, against 9.8-10.6 s and 11.6-12.9 s without the accelerator
 Neither fix changes the picture (`cmpraw.py`: only the clock differs). Restarts work, taps land
 where they should, and the accelerator is on after a plain boot.
 
+Expose (F9, F10, F11) with QEDemo running, Dashboard with a widget, and 1024x768, 640x480, 1280x1024 and
+back to 1360x1024 all give a right picture on the A10X, with no draw left undone
+(`test/guest-expose.sh`, `guest-dash.sh`, `guest-modes-pic.sh`; `hotkey.c` presses the keys).
+
 Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
 `/tmp/aokgld-nodefer` (Float is updated every time; read when the WindowServer starts),
 `/tmp/aokgld-owndraw` (our CPU path), `/tmp/aokgld-grab` (every frame to a file). `test/`
 has the guest scripts (`guest-*.sh`) and the comparison (`cmpraw.py`).
 
 Open:
-- The Dashboard ripple did not appear when a widget was added (the widget was drawn, nothing left
-  undone). Probably Tiger wants a GPU that runs Core Image for it, which is stage 5; not checked.
+- The Dashboard ripple does not appear when a widget is added (the widget is drawn, nothing left
+  undone). The Dock names the Core Image filter `CIShapedWaterRipple` for it, so it probably needs
+  a GPU that runs Core Image, which is stage 5.
 - Leopard: with the accelerator on from boot only the desktop picture shows (no menu bar,
   Dock or windows), so it stays off there.
-- Not tested on the A10X: sleep/wake, resolution changes, Expose and Dashboard.
+- Not tested on the A10X: sleep/wake and turning the iPad. Both need someone at the iPad;
+  `test/guest-watch.sh` records them.
+- Display sleep cannot be tested: with `displaysleep` 1 Tiger never sleeps the display on this
+  machine, with or without our driver (m6, 140 s idle; A10X, 258 s idle), and why is not known. Do not
+  force it with the display wrangler's `IORequestIdle`: that panics Tiger in Apple's
+  IOGraphicsFamily (+0x9320, a null pointer), also without our driver.
 - A draw the GPU path cannot do would go to the hidden framebuffer and be missing on the
   screen. None has been seen (the plugin's log counts them as "not done").
 
