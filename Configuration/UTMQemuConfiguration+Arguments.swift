@@ -929,6 +929,29 @@ import Virtualization // for getting network interfaces
         system.target.rawValue == "xlnx_zcu102"
     }
     
+    /// AOK VM: a Power Mac's CD drives that would be the second unit behind a hard disk, and the free place
+    /// (bus * 2 + unit) on a bus with no hard disk that each gets instead. Behind a hard disk, Mac OS X 10.4 takes
+    /// 30 seconds longer to wake from sleep; a CD drive that is the first unit does no harm. The hard disks
+    /// keep their places, which an installed system may have in its startup disk setting.
+    private var classicMacCdSlots: [String: Int] {
+        let slotCount = 4 // two buses, two units each
+        let ideDrives = drives.filter { $0.interface == .ide && ($0.imageType == .disk || $0.imageType == .cd) }
+        guard isClassicMacNewWorld, ideDrives.count <= slotCount, ideDrives.allSatisfy({ $0.interfaceVersion >= 1 }) else {
+            return [:]
+        }
+        let diskBuses = Set(ideDrives.indices.filter { ideDrives[$0].imageType == .disk }.map { $0 / 2 })
+        var freeSlots = (0..<slotCount).filter { $0 >= ideDrives.count && !diskBuses.contains($0 / 2) }
+        var moved: [String: Int] = [:]
+        for (slot, drive) in ideDrives.enumerated() where drive.imageType == .cd && slot % 2 == 1 &&
+            ideDrives[slot - 1].imageType == .disk {
+            guard !freeSlots.isEmpty else {
+                break
+            }
+            moved[drive.id] = freeSlots.removeFirst()
+        }
+        return moved
+    }
+
     @QEMUArgumentBuilder private func driveArgument(for drive: UTMQemuConfigurationDrive, busInterfaceMap: inout [String: Int], disableBootIndex: Bool = false) -> [QEMUArgument] {
         let isRemovable = drive.imageType == .cd || drive.isExternal
         let isCd = drive.imageType == .cd && drive.interface != .floppy
@@ -943,8 +966,9 @@ import Virtualization // for getting network interfaces
                 "ide-hd"
             }
             if drive.interfaceVersion >= 1 && !isIdeInterfaceSingleUnit {
-                "bus=ide.\(busindex / 2)"
-                "unit=\(busindex % 2)"
+                let slot = classicMacCdSlots[drive.id] ?? busindex
+                "bus=ide.\(slot / 2)"
+                "unit=\(slot % 2)"
             } else {
                 "bus=ide.\(busindex)"
             }

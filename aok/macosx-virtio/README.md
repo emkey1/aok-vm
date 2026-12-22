@@ -373,9 +373,12 @@ both came back with a right picture and no draw left undone (`test/guest-watch.s
 display needs "Resize display automatically"; without it a turn leaves bars. Tiger was turned back
 once while it slept: the screen stays blank until it wakes, then it takes the new size.
 
-**Waking took 32-41 s on the iPad: the CD drive, not this driver.** The app puts a Mac's CD on the hard disk's IDE
-bus (`ide.0` unit 1). On m6 the same place gives 41 s, with or without a disc, and 34 s with no virtio display at all; no CD, or the CD alone on
-`ide.1`, gives 5-6 s, on the plain and the GL device alike.
+**Waking took 32-41 s on the iPad: the CD drive, not this driver.** The app put a Mac's CD behind the hard disk on
+one IDE bus (`ide.0` unit 1). On m6 the same place gives 41 s, with or without a disc, and 34 s with no virtio
+display at all; no CD, the CD on `ide.1`, or the CD as the first unit with the disk behind it gives 5-6 s, on the
+plain and the GL device alike. The app now puts such a CD on the other bus (`classicMacCdSlots`); hard
+disks keep their places. With that layout Tiger and Leopard start from the disk, and Mac OS 9 from the
+disk and from its CD (m6).
 
 Test switches, read by the plugin in the guest: `/tmp/aokgld-novirgl` (Float draws),
 `/tmp/aokgld-nodefer` (Float is updated every time; read when the WindowServer starts),
