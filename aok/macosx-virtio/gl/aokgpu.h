@@ -16,7 +16,7 @@ typedef struct VGPU3DResource VGPU3DResource; typedef struct VGPU3DTransfer VGPU
 #include "VirtioGPU3D.h"
 
 enum { V_CREATE = 1, V_BIND = 2, V_DESTROY = 3, V_VIEWPORT = 4, V_FRAMEBUFFER = 5, V_VERTEXBUFS = 6,
-       V_DRAW = 8, V_INLINE = 9, V_VIEWS = 10, V_SCISSOR = 15, V_SAMPLERS = 18, V_BINDSHADER = 31, V_COPYXFER = 45 };
+       V_DRAW = 8, V_INLINE = 9, V_VIEWS = 10, V_SCISSOR = 15, V_COPYREGION = 17, V_SAMPLERS = 18, V_BINDSHADER = 31, V_COPYXFER = 45 };
 enum { VO_BLEND = 1, VO_RS = 2, VO_DSA = 3, VO_SHADER = 4, VO_VE = 5, VO_VIEW = 6, VO_SAMPLER = 7, VO_SURFACE = 8 };
 enum { VF_ARGB = 3, VF_RGBA32F = 31, VF_R8 = 64 };
 enum { H_VS = 1, H_FS_COLOUR, H_FS_TEX, H_RS = H_FS_TEX + 16, H_DSA, H_VE, H_FIRST };
@@ -28,6 +28,7 @@ static uint32_t *gcmd, gn, ghandle = H_FIRST;
 static struct {
     int failed;
     uint32_t w, h, target, surface, *backing;       /* the render target */
+    uint32_t scratch;                               /* as large, for aokMoveDisplay */
     uint32_t vb, vboff, stage, stageoff; uint8_t *stagep;
     uint32_t blend, fs, made, view[2], sampler[2], sx, sy, sw, sh;  /* what is bound */
     uint32_t draws, bails, submits, uploads, upbytes, frames;
@@ -143,7 +144,7 @@ static int gpuTarget(const uint8_t *fb, uint32_t fbrb)
     if (G.target) {
         IOConnectUnmapMemory(gx, G.target, mach_task_self(), (vm_address_t)G.backing);
         gh(V_DESTROY, VO_SURFACE, 1); gp(G.surface); gsubmit(1);
-        gdestroy(G.target);
+        gdestroy(G.target); gdestroy(G.scratch); G.scratch = 0;
     }
     G.w = info.displayWidth; G.h = info.displayHeight;
     G.target = gcreate(2, VF_ARGB, 1 << 1 | 1 << 3 | 1 << 18, G.w, G.h, G.w * G.h * 4, (void **)&G.backing);
@@ -161,6 +162,44 @@ static int gpuTarget(const uint8_t *fb, uint32_t fbrb)
     G.sw = 0;
     dwsay("gpu: target %u, %ux%u\n", G.target, G.w, G.h);
     return 1;
+}
+
+static void gcopy(uint32_t to, int x, int y, uint32_t from, int fx, int fy, int w, int h)
+{
+    groom(14);
+    gh(V_COPYREGION, 0, 13); gp(to); gp(0); gp(x); gp(y); gp(0); gp(from); gp(0); gp(fx); gp(fy); gp(0); gp(w); gp(h); gp(1);
+}
+/* For the blit engine (blit/AOKVirtioGA.c), which moves what is on the screen when Leopard moves a
+ * window: n rectangles of the display, inside from, whose corner goes to x, y. By way of a scratch
+ * texture, since the two may overlap. Returns 0 when the GPU is not what draws the display. */
+struct gbounds { int16_t x, y, w, h; };
+int aokMoveDisplay(uint32_t n, const struct gbounds *r, const struct gbounds *from, int x, int y)
+{
+    if (!G.target || G.failed || owndraw() != 2) return 0;
+    if (!n) return 1;
+    int x0 = from->x, y0 = from->y, x1 = x0 + from->w, y1 = y0 + from->h, dx = x - x0, dy = y - y0;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > (int)G.w) x1 = G.w;
+    if (y1 > (int)G.h) y1 = G.h;
+    if (x0 >= x1 || y0 >= y1) return 1;
+    if (!G.scratch && !(G.scratch = gcreate(2, VF_ARGB, 1 << 1 | 1 << 3, G.w, G.h, 0, 0))) return 0;
+    gcopy(G.scratch, x0, y0, G.target, x0, y0, x1 - x0, y1 - y0);
+    for (uint32_t i = 0; i < n; i++) {
+        int a = r[i].x, b = r[i].y, c = a + r[i].w, d = b + r[i].h;
+        if (a < x0) a = x0;
+        if (b < y0) b = y0;
+        if (c > x1) c = x1;
+        if (d > y1) d = y1;
+        if (a + dx < 0) a = -dx;
+        if (b + dy < 0) b = -dy;
+        if (c + dx > (int)G.w) c = G.w - dx;
+        if (d + dy > (int)G.h) d = G.h - dy;
+        if (a < c && b < d) gcopy(G.target, a + dx, b + dy, G.scratch, a, b, c - a, d - b);
+    }
+    static int nm;
+    if (nm++ < 8) dwsay("gpu: moved %u rects of %d,%d %dx%d by %d,%d\n", n, x0, y0, x1 - x0, y1 - y0, dx, dy);
+    return !G.failed;
 }
 
 /* A drawable was attached: the framebuffer at fb, the update's bounds in cur. */

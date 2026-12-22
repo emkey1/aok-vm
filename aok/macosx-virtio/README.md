@@ -249,6 +249,13 @@ virgl. What Leopard's compositor asks for beyond Tiger's:
   GLEngine's state at once, while quads from before it still wait to be drawn. Read at the
   draw, the desktop under a window was left out: double shadows and ghosts.
 
+**The blit engine must copy to surfaces.** When a window moves, Leopard copies its pixels on
+the screen (`CGXAccessDisplayDeviceSurface`) and draws only the edges with GL. Ours answered
+"unsupported"; CoreGraphics then stops asking, but that one update is lost, so the first
+window that moved after a boot was torn (the Finder's, pushed up when Calculator's icon made
+the Dock grow). `AOKVirtioGA.c` now does that copy where the picture is: in the framebuffer, or
+with the plugin's `aokMoveDisplay` in the GPU's render target. Tiger uses it too.
+
 Checked: on by itself with virgl, off on plain virtio-gpu; Expose, Dashboard with widgets, 3
 mode changes and window moves: 22447 draws, none left undone, no crash in the WindowServer. A
 window brought to a place by copies gives the same picture as one drawn there afresh (Tiger: 0
