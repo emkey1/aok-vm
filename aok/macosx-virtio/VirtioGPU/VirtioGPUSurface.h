@@ -55,8 +55,10 @@ private:
 
 public:
     UInt32 surfaceID(void) { return fID; }
-    /* for the GL plugin (VirtioGPUBufferClient): bounds, row bytes and our own backing */
+    /* for the GL plugin (VirtioGPUBufferClient): bounds, row bytes, and the pixels: our own
+     * backing, or where they are in the client */
     bool geometry(IOAccelBounds * b, UInt32 * rowBytes);
+    IOReturn clientAddress(task_t task, UInt32 * address);
     IOMemoryDescriptor * copyBacking(void);
     virtual bool initWithTask(task_t owningTask, void * securityID, UInt32 type);
     virtual bool start(IOService * provider);

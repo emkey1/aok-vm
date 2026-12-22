@@ -33,6 +33,7 @@ static pthread_once_t once = PTHREAD_ONCE_INIT;
 static pthread_mutex_t lk = PTHREAD_MUTEX_INITIALIZER;
 static unsigned long seq;
 
+%(tiger)s
 #ifdef AOK_DRIVER
 /* AOKVirtioGLDriver: the IOGLBundleName our accelerator names. It forwards to a private copy of
  * Apple's software renderer (separate globals from the copy GLEngine loads itself) and reports
@@ -86,6 +87,32 @@ static int blindTest(void)                      /* looked up once: an attach com
     if (on < 0) on = access("/tmp/aokgld-blind", 0) == 0;
     return on;
 }
+/* In the WindowServer a window attach must never reach Float (see above): what surfaceAttach cannot
+ * place is drawn into this and not shown. */
+static void scratchAttach(uint32_t *a)
+{
+    static uint32_t px[16 * 16], off[4] = { 16, 16, 64, 0 };
+    static int n;
+    if (n++ < 8) dwsay("attach ctx %%x: into scratch memory, not shown\n", a[0]);
+    off[3] = (uint32_t)px; cur.base = 0;
+    a[1] = 0x35; a[2] = (uint32_t)off; a[3] = 4;
+}
+/* the framebuffer, mapped once */
+static vm_address_t fb; static vm_size_t fbsize; static uint32_t fbrb;
+static void fbMap(void)
+{
+    if (fb) return;
+    io_service_t a = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("org_aokvm_VirtioGPUAccel")), p = 0;
+    if (a && IORegistryEntryGetParentEntry(a, kIOServicePlane, &p) == KERN_SUCCESS) {
+        CFNumberRef n = IORegistryEntryCreateCFProperty(p, CFSTR("VirtioGPURowBytes"), NULL, 0);
+        if (n) { CFNumberGetValue(n, kCFNumberSInt32Type, &fbrb); CFRelease(n); }
+        IOObjectRelease(p);
+    }
+    if (a) IOObjectRelease(a);
+    if (fbrb) IOConnectMapMemory(kx, 0, mach_task_self(), &fb, &fbsize, kIOMapAnywhere);
+    dwsay("framebuffer at %%lx size %%lx rowbytes %%u\n", (unsigned long)fb, (unsigned long)fbsize, fbrb);
+}
+static void surfaceDrawn(uint32_t sid);
 static int surfaceAttach(uint32_t *a)
 {
     uint32_t *d = (uint32_t *)a[2], x, y, w, h, rb;
@@ -93,8 +120,13 @@ static int surfaceAttach(uint32_t *a)
     uint32_t sid = d[2];
     kern_return_t kr = IOConnectMethodScalarIScalarO(kx, 0, 1, 5, sid, &x, &y, &w, &h, &rb);
     static int na;
-    if (na++ < 40) dwsay("attach ctx %%x sid %%u: %%x bounds %%d,%%d %%ux%%u rb %%u\n", a[0], sid, kr, x, y, w, h, rb);
+    /* memory of the WindowServer's own, not a part of the display: Leopard draws the menu bar's
+     * backdrop and the Dock's reflection of the windows (CGXUpdateMagicMirror) into some */
+    uint32_t mine = 0;
+    if (kr == KERN_SUCCESS) kr = IOConnectMethodScalarIScalarO(kx, 2, 1, 1, sid, &mine);
+    if (na++ < 40) dwsay("attach ctx %%x sid %%u: %%x bounds %%d,%%d %%ux%%u rb %%u%%s\n", a[0], sid, kr, x, y, w, h, rb, mine ? " client memory" : "");
     if (kr != KERN_SUCCESS || !w || !h) return 0;
+    surfaceDrawn(sid);
     int i, f = -1;
     for (i = 0; i < 8; i++) if (dw[i].ctx == a[0]) break;
     if (i == 8) { for (i = 0; i < 8; i++) if (!dw[i].ctx) break; }
@@ -109,19 +141,8 @@ static int surfaceAttach(uint32_t *a)
      * into the framebuffer there (memory type 0, rows of VirtioGPURowBytes), so what GL draws is
      * on the screen with no flush. CoreGraphics does call flush after each GL frame (+0x16c of
      * its CGL context), but through the context's own copy of the dispatch table. */
-    static vm_address_t fb; static vm_size_t fbsize; static uint32_t fbrb;
-    if (!fb) {
-        io_service_t a = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("org_aokvm_VirtioGPUAccel")), p = 0;
-        if (a && IORegistryEntryGetParentEntry(a, kIOServicePlane, &p) == KERN_SUCCESS) {
-            CFNumberRef n = IORegistryEntryCreateCFProperty(p, CFSTR("VirtioGPURowBytes"), NULL, 0);
-            if (n) { CFNumberGetValue(n, kCFNumberSInt32Type, &fbrb); CFRelease(n); }
-            IOObjectRelease(p);
-        }
-        if (a) IOObjectRelease(a);
-        if (fbrb) IOConnectMapMemory(kx, 0, mach_task_self(), &fb, &fbsize, kIOMapAnywhere);
-        dwsay("framebuffer at %%lx size %%lx rowbytes %%u\n", (unsigned long)fb, (unsigned long)fbsize, fbrb);
-    }
-    if (fb && (int)x >= 0 && (int)y >= 0 && (x + w) * 4 <= fbrb && (uint64_t)(y + h) * fbrb <= fbsize) {
+    fbMap();
+    if (!mine && fb && (int)x >= 0 && (int)y >= 0 && (x + w) * 4 <= fbrb && (uint64_t)(y + h) * fbrb <= fbsize) {
         dw[i].ctx = a[0]; dw[i].sid = sid; dw[i].w = w; dw[i].h = h; dw[i].rb = fbrb;
         dw[i].off[0] = w; dw[i].off[1] = h; dw[i].off[2] = fbrb; dw[i].off[3] = fb + y * fbrb + x * 4;
         cur.base = (uint8_t *)dw[i].off[3]; cur.w = w; cur.h = h; cur.rb = fbrb; cur.x = x; cur.y = y;
@@ -131,11 +152,12 @@ static int surfaceAttach(uint32_t *a)
         a[1] = 0x35; a[2] = (uint32_t)dw[i].off; a[3] = 4;
         return 1;
     }
-    if (!dw[i].base && IOConnectMapMemory(kx, 0x10000 + sid, mach_task_self(), &dw[i].base, &dw[i].size, kIOMapAnywhere) != KERN_SUCCESS)
+    if (!mine && !dw[i].base && IOConnectMapMemory(kx, 0x10000 + sid, mach_task_self(), &dw[i].base, &dw[i].size, kIOMapAnywhere) != KERN_SUCCESS)
         return 0;
     (void)f;
+    cur.base = 0;                               /* not on the display: Float draws it, not ownRender */
     dw[i].ctx = a[0]; dw[i].sid = sid; dw[i].w = w; dw[i].h = h; dw[i].rb = rb;
-    dw[i].off[0] = w; dw[i].off[1] = h; dw[i].off[2] = rb; dw[i].off[3] = dw[i].base;
+    dw[i].off[0] = w; dw[i].off[1] = h; dw[i].off[2] = rb; dw[i].off[3] = mine ? mine : dw[i].base;
     /* test switch: with /tmp/aokgld-blind present GL draws into scratch memory instead, so
      * whatever GL composites stays black on the screen */
     static void *blind;
@@ -170,7 +192,7 @@ static void surfaceFlush(uint32_t ctx)
  * procedures are not called for them: by the host's GPU (aokgpu.h) when the device has virgl,
  * or by the code below with /tmp/aokgld-owndraw present (a test: slower than Float). Float
  * draws them when there is no virgl or with /tmp/aokgld-novirgl present. */
-struct otex { uint32_t rec, obj, w, h, rowlen, fmt, type, ifmt; const uint32_t *src; uint32_t gres, gview, gkind, dirty; };
+struct otex { uint32_t rec, obj, w, h, rowlen, fmt, type, ifmt; const uint32_t *src; uint32_t gres, gview, gkind, dirty, sid, swr[18]; };
 #include "aokgpu.h"
 static struct otex otx[1024];
 static uint32_t own_calls, own_bail, own_pix;
@@ -183,6 +205,9 @@ static struct otex *otexFind(uint32_t rec, int make)
 }
 static void otexLevel(uint32_t rec, uint32_t level)
 {
+#ifndef AOK_TIGER
+    return;         /* other layouts: see owndraw */
+#endif
     struct otex *t = otexFind(rec, 0);
     if (!t || level || !t->obj) return;
     const uint8_t *l = (const uint8_t *)t->obj + 0xa0;
@@ -195,8 +220,57 @@ static void otexLevel(uint32_t rec, uint32_t level)
     if (nl++ < 12) dwsay("texture %%x: %%ux%%u row %%u format %%x type %%x internal %%x data %%p wrap %%x %%x min %%x mag %%x\n", rec, t->w, t->h, t->rowlen, t->fmt, t->type, t->ifmt, t->src,
                        *(const uint16_t *)(t->obj + 0x10), *(const uint16_t *)(t->obj + 0x12), *(const uint16_t *)(t->obj + 0x16), *(const uint16_t *)(t->obj + 0x18));
 }
+/* Surface textures. CoreGraphics on 10.5 draws into an offscreen surface and then uses the surface
+ * itself as a texture (no glTexImage2D): the menu bar's backdrop, the Dock's reflection. Float
+ * takes the pixels from a software renderer's surface that GLEngine should have given the texture
+ * and has not, so it read black, and the menu bar was black. We give it one.
+ * 10.5.8's layouts, read from Float's gldCreateTextureLevel and gldLoadCurrentTexture and from
+ * glvmCalculateSurfaceTextureBase: Float's texture record has GLEngine's texture object at +0x10
+ * and its own levels at +0x18, 0x60 bytes each: +0x40 changed, +0x4c data, +0x50 row length (s16),
+ * +0x52 format, +0x54 type. In GLEngine's object the first halfword has 0x400 for a surface
+ * texture, +0xc is the surface ID and +0x10 the software surface, whose word +0x44 counts
+ * changes: Float loads the texture again when it differs from the last time. A level is as high
+ * as the client's buffer with its padding, more than what surfaceInfo reports. */
+static void surfaceTexture(uint32_t rec, uint32_t face, uint32_t level)
+{
+#ifndef AOK_TIGER
+    uint32_t *r = (uint32_t *)rec, *obj = r ? (uint32_t *)r[4] : 0;
+    struct otex *t = otexFind(rec, 0);
+    if (!t || !obj || face || level || !(*(const uint16_t *)obj & 0x400) || !r[6] || !kext()) return;
+    if (obj[4] && obj[4] != (uint32_t)t->swr) return;
+    uint32_t sid = obj[3], x, y, w, h, rb, at = 0;
+    kern_return_t kr = IOConnectMethodScalarIScalarO(kx, 0, 1, 5, sid, &x, &y, &w, &h, &rb);
+    if (kr == KERN_SUCCESS) kr = IOConnectMethodScalarIScalarO(kx, 2, 1, 1, sid, &at);
+    if (kr == KERN_SUCCESS && !at) {            /* the display's surface: the framebuffer at its bounds */
+        fbMap();
+        if (fb && (int)x >= 0 && (int)y >= 0 && (x + w) * 4 <= fbrb && (uint64_t)(y + h) * fbrb <= fbsize && *(const uint32_t *)(r[6] + 4) <= h) { at = fb + y * fbrb + x * 4; rb = fbrb; }
+    }
+    static int n;
+    if (n++ < 12) dwsay("surface texture %%x sid %%u: %%x %%ux%%u rb %%u at %%x\n", rec, sid, kr, w, h, rb, at);
+    static uint32_t none[4096];                 /* a surface we cannot reach: nothing (clear), and no crash */
+    uint8_t *l = (uint8_t *)r[6];
+    if (!at) { at = (uint32_t)none; rb = 0; }
+    t->sid = sid; t->swr[0x44 / 4]++;
+    /* Float turns surface textures upside down when it samples them: from the last row up */
+    at += (*(const uint32_t *)(l + 4) - 1) * rb;
+    *(uint32_t *)(l + 0x4c) = at; *(int16_t *)(l + 0x50) = -(int)(rb / 4);
+    *(uint16_t *)(l + 0x52) = 0x80e1; *(uint16_t *)(l + 0x54) = 0x8367;     /* GL_BGRA, 8888_REV */
+    *(uint32_t *)(l + 0x40) = 1;
+    obj[4] = (uint32_t)t->swr;
+#endif
+}
+/* the WindowServer is about to draw into this surface: textures made of it change */
+static void surfaceDrawn(uint32_t sid)
+{
+#ifndef AOK_TIGER
+    for (int i = 0; i < 1024; i++) if (otx[i].rec && otx[i].sid == sid && ((uint32_t **)otx[i].rec)[4][3] == sid) surfaceTexture(otx[i].rec, 0, 0);
+#endif
+}
 static int owndraw(void)
 {
+#ifndef AOK_TIGER
+    return 0;       /* 10.5: GLEngine's and Float's structures differ from the layouts above; Float draws */
+#endif
     static time_t last; static int on;
     time_t now = time(0);
     if (now != last) { last = now; on = access("/tmp/aokgld-owndraw", 0) == 0 ? 1 : access("/tmp/aokgld-novirgl", 0) == 0 ? 0 : 2; }
@@ -481,10 +555,10 @@ static void fixup(int e, uint32_t *a, uint32_t r)
     }
     if (!strcmp(names[e], "gldFlush") || !strcmp(names[e], "gldFinish")) { surfaceFlush(a[0]); return; }
     if (inWindowServer() && !r && !strcmp(names[e], "gldCreateTexture") && a[1]) { struct otex *t = otexFind(*(uint32_t *)a[1], 1); if (t) t->obj = a[2]; }
-    if (inWindowServer() && !strcmp(names[e], "gldCreateTextureLevel")) otexLevel(a[1], a[4]);
+    if (inWindowServer() && !strcmp(names[e], "gldCreateTextureLevel")) { otexLevel(a[1], a[4]); surfaceTexture(a[1], a[3], a[4]); }
     if (inWindowServer() && !strcmp(names[e], "gldModifyTextureLevel")) otexLevel(a[1], a[3]);
     if (!strcmp(names[e], "gldDestroyContext")) { struct later *l = laterFor(a[0], 0); if (l) l->ctx = 0; return; }
-    if (inWindowServer() && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) { gpuForget(t); t->rec = 0; } }
+    if (inWindowServer() && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) { gpuForget(t); t->rec = 0; t->sid = 0; } }
     if (inWindowServer() && (!strcmp(names[e], "gldInitDispatch") || !strcmp(names[e], "gldUpdateDispatch"))) wrapProcs((uint32_t *)a[1]);
     if (!strcmp(names[e], "gldInitDispatch") && getenv("AOK_DUMPDISP") == 0 && access("/tmp/aokgld-dumpdisp", 0) == 0) {
         static int done;
@@ -499,6 +573,14 @@ static void fixup(int e, uint32_t *a, uint32_t r)
         done = 1;
     }
     if (r) return;
+#ifndef AOK_TIGER
+    /* 10.5.8: the context's extensions are bits from +0x178 in gldCreateContext's fifth argument (Float's
+     * gldSetConfigData; the order is in GLEngine's glGetString). With GL_ARB_fragment_program CoreGraphics
+     * makes the menu bar translucent with a Core Image filter, which runs on the CPU on a software renderer
+     * and cannot read its input, a surface texture: the bar came out plain white. Without fragment programs
+     * and shaders (bits 15-17) the bar is opaque, as on a Mac whose GPU has none. */
+    if (inWindowServer() && !strcmp(names[e], "gldCreateContext") && a[4]) ((uint32_t *)a[4])[0x178 / 4] &= ~0x38000u;
+#endif
     if (!strcmp(names[e], "gldGetRendererInfo") && a[0]) {
         uint32_t *ri = (uint32_t *)a[0];
         ri[1] = RID; ri[2] |= 0x1000 | 0x100;   /* Quartz Extreme, Accelerated */ ri[12] = 64 << 20; ri[13] = 64 << 20;
@@ -531,7 +613,7 @@ static void fixup(int e, uint32_t *a, uint32_t r)
  * ({Window, R8, G8, B8, depth 0, stencil 0}). */
 static void prefix(int e, uint32_t *a, uint32_t *buf, int nbuf)
 {
-    if (!strcmp(names[e], "gldAttachDrawable") && a[1] == 0x50 && inWindowServer()) { surfaceAttach(a); return; }
+    if (!strcmp(names[e], "gldAttachDrawable") && a[1] == 0x50 && inWindowServer()) { if (!surfaceAttach(a)) scratchAttach(a); return; }
     if (strcmp(names[e], "gldChoosePixelFormat") || !a[1]) return;
     const uint32_t *at = (const uint32_t *)a[1];
     int n = 0;
@@ -560,7 +642,7 @@ static int eUpdate;
 static uint8_t special[N_ENTRIES];
 static int isSpecial(const char *n)
 {
-    static const char *const l[] = { "gldGetVersion", "gldFlush", "gldFinish", "gldCreateTexture", "gldCreateTextureLevel", "gldModifyTextureLevel",
+    static const char *const l[] = { "gldGetVersion", "gldFlush", "gldFinish", "gldCreateContext", "gldCreateTexture", "gldCreateTextureLevel", "gldModifyTextureLevel",
         "gldDeleteTexture", "gldInitDispatch", "gldUpdateDispatch", "gldGetRendererInfo", "gldChoosePixelFormat", "gldAttachDrawable", "gldDestroyContext" };
     for (unsigned i = 0; i < sizeof l / sizeof *l; i++) if (!strcmp(n, l[i])) return 1;
     return 0;
@@ -649,6 +731,6 @@ static uint32_t call(int e, uint32_t *a)
     pthread_mutex_unlock(&lk);
     return r;
 }
-''' % dict(P=P, n=len(names), names=', '.join('"%s"' % x for x in names)))
+''' % dict(tiger='#define AOK_TIGER 1      /* 10.4 exports */' if 'gldRelatePipelineProgram' in names else '/* 10.5 exports */', P=P, n=len(names), names=', '.join('"%s"' % x for x in names)))
 for i, x in enumerate(names):
     print('uint32_t %s(%s) { uint32_t a[16] = { %s }; return call(%d, a); }' % (x, P, A, i))

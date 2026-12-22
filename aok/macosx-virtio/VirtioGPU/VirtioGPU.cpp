@@ -107,8 +107,8 @@ bool VirtioGPU::start(IOService * provider)
         return false;
     }
     /* 0 off, 1 on, 2 automatic (what gl/install-gl.sh sets): on for Tiger with virgl. Leopard
-     * with it on from boot shows no menu bar, Dock or windows, and without virgl the GL
-     * compositor on the CPU is slower than none. */
+     * works with 1, but its plugin does not draw on the GPU yet, and a GL compositor on the
+     * CPU is five times slower than none. */
     UInt32 accel = propNumber(this, "VirtioGPUAccelerator", 0);
     if (accel == 1 || (accel == 2 && fVirgl && version_major == 8))
         startAccelerator();

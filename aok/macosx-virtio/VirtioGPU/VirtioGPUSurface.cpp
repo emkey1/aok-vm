@@ -69,11 +69,27 @@ void VirtioGPUSurface::free(void)
     super::free();
 }
 
+/* Where the pixels are in the client's own memory, if it gave them (SetShapeBacking); 0 if they are ours.
+ * The address means something in that task only. Such a surface is not a place on the display. */
+IOReturn VirtioGPUSurface::clientAddress(task_t task, UInt32 * address)
+{
+    IOLockLock(fLock);
+    *address = fClientMem ? fClientAddr : 0;
+    IOReturn r = *address && task != fTask ? kIOReturnNotPermitted : kIOReturnSuccess;
+    if (r) *address = 0;
+    IOLockUnlock(fLock);
+    return r;
+}
+
 bool VirtioGPUSurface::geometry(IOAccelBounds * b, UInt32 * rowBytes)
 {
     IOLockLock(fLock);
     *b = fBounds; *rowBytes = fRowBytes;
-    bool ok = fBacking != 0;
+    /* a client pads its own buffer; what is drawn there is as large as the region's one rectangle */
+    if (fClientMem && fNumRects == 1 && fRects[0].x == fBounds.x && fRects[0].y == fBounds.y &&
+        fRects[0].w > 0 && fRects[0].h > 0 && fRects[0].w <= fBounds.w && fRects[0].h <= fBounds.h)
+        *b = fRects[0];
+    bool ok = fBacking || fClientMem;
     IOLockUnlock(fLock);
     return ok;
 }
@@ -217,8 +233,9 @@ IOReturn VirtioGPUSurface::setShapeBackingAndLength(UInt32 options, UInt32 fbInd
         if (r != kIOReturnSuccess)
             dropPixels();
     }
-    SLOG("shape+backing id %lu bounds %d,%d %dx%d rowbytes %lu: 0x%x", (unsigned long) fID,
-         fBounds.x, fBounds.y, fBounds.w, fBounds.h, (unsigned long) rowBytes, r);
+    SLOG("shape+backing id %lu bounds %d,%d %dx%d, %lu rects, first %d,%d %dx%d, rowbytes %lu: 0x%x", (unsigned long) fID,
+         fBounds.x, fBounds.y, fBounds.w, fBounds.h, (unsigned long) fNumRects,
+         fRects[0].x, fRects[0].y, fRects[0].w, fRects[0].h, (unsigned long) rowBytes, r);
     IOLockUnlock(fLock);
     return r;
 }

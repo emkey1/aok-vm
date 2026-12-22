@@ -402,6 +402,9 @@ a Tiger/Leopard `IOFramebuffer` must implement are in IOGraphics'
     no aux buffers, and display depth ≥ `GLCompositorMinimumDisplayDepth`. Finally
     `cglsCreateContext`.
   - With all of that, `CGDisplayUsesOpenGLAcceleration` reports 1.
+- *Corrected 2026-12-22 [V]:* with the accelerator and the blit engine present from boot,
+  10.5.8 composites ordinary window updates with GL too. What follows was read and seen
+  with the accelerator turned on after login, without a blit engine.
 - What QE does on 10.5 [V]: ordinary window updates are composited in software
   (`CGLayerComposite`). `CGXAcquireDisplayDeviceSurface` routes a display through GL in
   two cases. One is a virtual framebuffer. The other needs the display's flags word to
@@ -651,8 +654,8 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   WindowServer. Details are in `aok/macosx-virtio/README.md` and the layouts in section
   4.5. The structures were not opaque: GLRendererFloat keeps its local symbols
   (`gldRenderQuads`, `gldLoadTextureLevelBuffer`, ...), which made them readable in about
-  a day. On Leopard only the first part is verified, because its WindowServer does not
-  composite ordinary windows with GL. Stage 4 can start from Tiger. Its test bed exists: m6's macOS QEMU builds have no GL,
+  a day. Leopard 10.5.8 composites through the plugin as well since 2026-12-22 (README,
+  "Leopard's desktop"), with Float drawing; our own draw path is Tiger's only. Stage 4 can start from Tiger. Its test bed exists: m6's macOS QEMU builds have no GL,
   but the iOS Simulator PowerPC engine links virglrenderer and has `virtio-gpu-gl-pci`,
   and Tiger boots on it.
 

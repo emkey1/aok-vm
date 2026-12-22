@@ -174,8 +174,8 @@ the personality says when: 0 never at boot (as shipped, since it names the GL pl
 always, 2 on Tiger when the device has virgl. `gl/install-gl.sh` sets 2, so after it and a
 restart Tiger comes up with Quartz Extreme on the GPU path by itself (checked on m6 in the
 simulator and on the A10X, 2026-12-22; run it again after reinstalling the kext). Leopard
-with 1 boots, but shows only the desktop picture, with no menu bar, Dock or windows, so 2
-leaves it off there. In a running system `gl/vgset VirtioGPUAccelerator 1` turns it on. The accelerator
+works with 1 (see "Leopard's desktop" below), but 2 leaves it off there: our GPU draw path
+knows only Tiger's structures, and with GL on the CPU Leopard is slower than without it. In a running system `gl/vgset VirtioGPUAccelerator 1` turns it on. The accelerator
 publishes `IOGLBundleName` = `AOKVirtioGLDriver` and `AccelCaps` = 3, and the
 framebuffer gets `IOAccelTypes`/`IOAccelIndex`. Personality keys:
 `VirtioGPUAccelerator`, `VirtioGPUAccelCaps` (3), `VirtioGPUGLBundle`.
@@ -203,11 +203,46 @@ What was checked:
 - After `maxgl`, Quartz Extreme reports on (`CGDisplayUsesOpenGLAcceleration` = 1 on both
   displays). The WindowServer creates its GL context, 8 textures, 3 programs and a
   drawable through our plugin. The desktop still draws correctly.
-- Nothing in a normal login starts the compositor; Core Animation apps do.
-- Leopard does not composite ordinary windows with GL. Its GL effects (transitions) need
-  a 2D blit-engine CFPlugIn on the framebuffer first; without one `CGSNewTransition`
-  fails with 1004. `../docs/macosx-virtio-gpu.md` section 4.3 has the details.
+- With the accelerator turned on after login and no blit engine, nothing in a normal login
+  starts the compositor (Core Animation apps do), and `CGSNewTransition` fails with 1004.
+  With the blit engine, and the accelerator on from boot, Leopard composites every window
+  update with GL (2026-12-22; earlier notes here said it never does).
 - DTrace's pid provider works on the WindowServer, gdb breakpoints there do not.
+
+### Leopard's desktop with the accelerator on (10.5.8, m6, 2026-12-22)
+
+With `VirtioGPUAccelerator` 1 from boot Leopard showed only the desktop picture. Its
+WindowServer draws two strips offscreen, the menu bar's backdrop (`CGXUpdateMagicMenuBar`)
+and the Dock's reflection (`CGXUpdateMagicMirror`), into surfaces whose memory is its own,
+and uses those surfaces as textures. Four things were wrong, each hiding the next:
+1. The kext refused the geometry of a surface in client memory, so Float attached the
+   drawable itself and asked the WindowServer for the bounds from inside the WindowServer:
+   it waited for ever. The kext now answers, gives the owner the address (buffer client
+   method 2), and a surface attach in the WindowServer never reaches Float.
+2. Float reads a surface texture through a software surface that GLEngine should have put
+   in the texture object (+0x10) and had not: black strips, and once we supplied only the
+   pixels, a crash at 0x44 in `gldLoadCurrentTexture`. The WindowServer catches such
+   crashes ("Received signal" in `/var/log/windowserver.log`) and never finishes the
+   update, so the screen freezes. `surfaceTexture()` in `gen.py` now supplies both.
+3. Those textures are read from the last row up, and the region is smaller than the buffer
+   (22 rows of 28): the menu bar sat 6 rows too high.
+4. Float claims `GL_ARB_fragment_program`, so CoreGraphics made the bar translucent with a
+   Core Image filter, which on a software renderer cannot read a texture: a plain white
+   bar. In the WindowServer our plugin no longer claims fragment programs or shaders, and
+   the bar is the opaque one of a Mac whose GPU has none.
+
+Checked from cold boots, on plain virtio-gpu and on virtio-gpu-gl-pci (simulator engine;
+picture read from the framebuffer): windows opened, closed, moved and resized, no crash in
+the WindowServer, and the menu bar equal to the one without the accelerator except the
+clock. Tiger was checked again with the same files on the GPU path: 1184 draws, none left
+undone. Still logged about once a boot, with no visible effect: "MPHWCopyRegion: surface
+copy fails" / "Copy screen to surface failed". Not tried: Expose, Dashboard, sleep and mode
+changes on Leopard, and any of this on an iPad.
+
+Speed without the GPU, accelerator on against off: moving a Finder window 100 times takes
+50 s against 10.5 s, resizing it 30 times 11.5 s against 2.7 s (one run on, two off).
+So for Leopard it pays only once the GPU draw path (`owndraw`, `aokgpu.h`) knows 10.5's
+structures; until then leave it off.
 
 ## Stage 3 on Tiger: GL compositing through our plugin, and our own draw path (10.4.11, m6, 2026-12-21)
 

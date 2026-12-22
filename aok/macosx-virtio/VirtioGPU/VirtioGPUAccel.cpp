@@ -83,6 +83,12 @@ IOReturn VirtioGPUBufferClient::clientClose(void)
     return kIOReturnSuccess;
 }
 
+bool VirtioGPUBufferClient::initWithTask(task_t owningTask, void * securityID, UInt32 type)
+{
+    fTask = owningTask;
+    return super::initWithTask(owningTask, securityID, type);
+}
+
 bool VirtioGPUBufferClient::start(IOService * provider)
 {
     if (!super::start(provider))
@@ -96,12 +102,16 @@ bool VirtioGPUBufferClient::start(IOService * provider)
     fMethods[1].func = (IOMethod) &VirtioGPUBufferClient::flushSurface;
     fMethods[1].flags = kIOUCScalarIScalarO;
     fMethods[1].count0 = 1; fMethods[1].count1 = 0;
+    fMethods[2].object = this;
+    fMethods[2].func = (IOMethod) &VirtioGPUBufferClient::surfaceClientAddress;
+    fMethods[2].flags = kIOUCScalarIScalarO;
+    fMethods[2].count0 = 1; fMethods[2].count1 = 1;
     return true;
 }
 
 IOExternalMethod * VirtioGPUBufferClient::getTargetAndMethodForIndex(IOService ** target, UInt32 index)
 {
-    if (index >= 2)
+    if (index >= 3)
         return 0;
     *target = this;
     return &fMethods[index];
@@ -118,6 +128,20 @@ IOReturn VirtioGPUBufferClient::surfaceInfo(UInt32 id, UInt32 * x, UInt32 * y, U
     s->release();
     *x = b.x; *y = b.y; *w = b.w; *h = b.h;
     return ok ? kIOReturnSuccess : kIOReturnNotReady;
+}
+
+/* Leopard's WindowServer gives its own memory for what it draws off the display (the menu bar's backdrop, the
+ * Dock's reflection) and reads it there afterwards, so the plugin draws right there, with no
+ * mapping of ours. */
+IOReturn VirtioGPUBufferClient::surfaceClientAddress(UInt32 id, UInt32 * address)
+{
+    VirtioGPUAccel * a = OSDynamicCast(VirtioGPUAccel, getProvider());
+    VirtioGPUSurface * s = a ? a->copySurface(id) : 0;
+    if (!s)
+        return kIOReturnNotFound;
+    IOReturn r = s->clientAddress(fTask, address);
+    s->release();
+    return r;
 }
 
 IOReturn VirtioGPUBufferClient::flushSurface(UInt32 id)

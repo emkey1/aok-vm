@@ -46,17 +46,21 @@ enum { kVirtioGPUBufferClientType = 0x100 };
 class VirtioGPUBufferClient : public IOUserClient
 {
     OSDeclareDefaultStructors(org_aokvm_VirtioGPUBufferClient)
-    IOExternalMethod fMethods[2];
+    IOExternalMethod fMethods[3];
+    task_t fTask;
 public:
     /* memory type 0: the framebuffer's buffer; kVirtioGPUSurfaceMemory + ID: that surface's backing */
     enum { kVirtioGPUSurfaceMemory = 0x10000 };
+    virtual bool initWithTask(task_t owningTask, void * securityID, UInt32 type);
     virtual bool start(IOService * provider);
     virtual IOReturn clientClose(void);
     virtual IOReturn clientMemoryForType(UInt32 type, IOOptionBits * options, IOMemoryDescriptor ** memory);
     virtual IOExternalMethod * getTargetAndMethodForIndex(IOService ** target, UInt32 index);
-    /* method 0: a surface's bounds and row bytes; method 1: flush a surface to the display */
+    /* method 0: a surface's bounds and row bytes; method 1: flush a surface to the display;
+     * method 2: where its pixels are in the caller's own memory, or 0 */
     IOReturn surfaceInfo(UInt32 id, UInt32 * x, UInt32 * y, UInt32 * w, UInt32 * h, UInt32 * rowBytes);
     IOReturn flushSurface(UInt32 id);
+    IOReturn surfaceClientAddress(UInt32 id, UInt32 * address);
 };
 
 #endif
