@@ -12,7 +12,7 @@ c["Drive"] = [{"ImageName": "hd.qcow2", "ImageType": "Disk", "Interface": "IDE",
 c["Sound"] = []; c["Serial"] = []; c["Input"]["UsbBusSupport"] = "2.0"
 d = {"DynamicResolution": False, "UpscalingFilter": "Linear", "DownscalingFilter": "Linear", "NativeResolution": False}
 c["Display"] = [dict(d, Hardware="virtio-gpu-gl-pci"), dict(d, Hardware="VGA")]
-c["Network"] = [{"Hardware": "sungem", "Mode": "Emulated", "MacAddress": "52:54:00:12:34:58", "IsolateFromHost": False}]
+c["Network"] = [{"Hardware": "sungem", "Mode": "Emulated", "MacAddress": "52:54:00:12:34:56", "IsolateFromHost": False}]
 c["QEMU"]["AdditionalArguments"] = []
 c["QEMU"]["DebugLog"] = True
 plistlib.dump(c, open(sys.argv[1] + "/config.plist", "wb"))

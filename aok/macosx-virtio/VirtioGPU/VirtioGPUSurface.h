@@ -46,7 +46,8 @@ private:
     UInt8 *                 fPixels;            /* kernel address of the pixels */
     vm_address_t            fClientAddr;        /* the client's own backing, if it gave one */
     UInt32                  fRowBytes, fWidth, fHeight;
-    UInt32                  fLocks, fFlushes;
+    UInt32                  fCapacity;          /* bytes in fBacking: a shape that fits reuses it */
+    UInt32                  fLocks, fFlushes, fShapes;
 
     org_aokvm_VirtioGPU * display(void);
     void dropPixels(void);

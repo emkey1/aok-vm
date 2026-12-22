@@ -13,7 +13,9 @@
 enum { kARGB32 = 0x00000020 };                     /* kIO32ARGBPixelFormat (user-side header) */
 OSDefineMetaClassAndStructors(org_aokvm_VirtioGPUSurface, IOUserClient)
 
-#define SLOG(fmt, args...) do { if (fFlushes < 4 || fLocks < 4) IOLog("VirtioGPUSurface: " fmt "\n", ## args); } while (0)
+/* Only a surface's first few calls: the display surface is reshaped twice a frame and, on the GPU
+   path, never locked, so counting locks logged every frame. */
+#define SLOG(fmt, args...) do { if (fShapes < 4 && fFlushes < 4) IOLog("VirtioGPUSurface: " fmt "\n", ## args); } while (0)
 
 /* Selector, function, kind, and the two counts, as IOKit's IOAccel*Surface calls make them. */
 #define M(sel, fn, kind, c0, c1) \
@@ -117,7 +119,7 @@ void VirtioGPUSurface::dropPixels(void)
     if (fBacking)   { fBacking->release(); fBacking = 0; }
     fPixels = 0;
     fClientAddr = 0;
-    fRowBytes = fWidth = fHeight = 0;
+    fRowBytes = fWidth = fHeight = fCapacity = 0;
 }
 
 /* The region: bounds and visible rectangles in device (framebuffer) coordinates. */
@@ -144,23 +146,33 @@ IOReturn VirtioGPUSurface::setIDMode(UInt32 wID, UInt32 mode)
     return kIOReturnSuccess;
 }
 
-/* A new shape. Our own backing follows the bounds' size; its contents are kept only when the
- * size does not change. */
+/* A new shape. Our own backing is reused, mapping and all, while the bounds fit in it: the
+ * WindowServer reshapes the display surface twice a frame (to the update's bounds, then to 1x1),
+ * and a new zeroed buffer each time cost 40% of its time on an A10X. Contents are kept when the
+ * size is the same and zeroed otherwise, as before: flush() copies them onto the framebuffer, and
+ * stale rows at the old stride ended up in the GPU path's render target. */
 IOReturn VirtioGPUSurface::setShape(UInt32 options, UInt32 fbIndex, IOAccelDeviceRegion * rgn, IOByteCount size)
 {
     IOLockLock(fLock);
     IOReturn r = setRegion(rgn, size);
+    fShapes++;
     if (r == kIOReturnSuccess) {
         UInt32 w = fBounds.w > 0 ? fBounds.w : 0, h = fBounds.h > 0 ? fBounds.h : 0;
-        if (fClientMem || w != fWidth || h != fHeight) {
+        UInt32 rb = (w * 4 + 31) & ~31;
+        if (!fClientMem && fBacking && w && h && rb * h <= fCapacity) {
+            if (w != fWidth || h != fHeight)
+                bzero(fPixels, rb * h);         /* as a new buffer would be: a flush copies it out */
+            fRowBytes = rb; fWidth = w; fHeight = h;
+        } else if (fClientMem || w != fWidth || h != fHeight) {
             dropPixels();
             if (w && h) {
-                fRowBytes = (w * 4 + 31) & ~31;
+                fRowBytes = rb;
                 fBacking = IOBufferMemoryDescriptor::withOptions(kIODirectionInOut | kIOMemoryKernelUserShared,
                                                                  fRowBytes * h, PAGE_SIZE);
                 if (fBacking) {
                     fPixels = (UInt8 *) fBacking->getBytesNoCopy();
-                    bzero(fPixels, fRowBytes * h);
+                    fCapacity = fRowBytes * h;
+                    bzero(fPixels, fCapacity);
                     fWidth = w; fHeight = h;
                 } else {
                     fRowBytes = 0;

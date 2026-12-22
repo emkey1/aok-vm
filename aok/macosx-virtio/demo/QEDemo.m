@@ -12,6 +12,8 @@
  * Keys: space pauses, + and - add and remove windows, q quits. Started with -seconds N it quits
  * after N seconds and prints the average rates, for scripted runs:
  *   QEDemo.app/Contents/MacOS/QEDemo -seconds 30 -windows 12
+ * -grow NO keeps the windows' size (only moving and fading: compositing alone, no redraw or upload);
+ * -cube NO leaves the cube out.
  *
  * Build (in the guest, Xcode 2.5 or later): demo/build.sh, or
  *   cc -O2 -o QEDemo QEDemo.m -framework Cocoa -framework OpenGL -framework ApplicationServices
@@ -141,6 +143,7 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
     NSMutableArray *sprites; NSWindow *status, *cubeWin; NSTextField *label; CubeView *cube;
     NSTimer *timer; NSRect screen; BOOL paused; double t0, lastReport, seconds;
     int winFrames, winFramesTotal, cubeFramesTotal, reports; NSString *renderer, *qe;
+    BOOL grow, showCube;
 }
 @end
 
@@ -183,13 +186,14 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
             s->x += s->dx; s->y += s->dy;
             if (s->x < screen.origin.x || s->x + s->size > NSMaxX(screen)) s->dx = -s->dx;
             if (s->y < screen.origin.y || s->y + s->size > NSMaxY(screen)) s->dy = -s->dy;
-            double k = 1 + 0.15 * sin(tm * 2 + s->phase);
+            double k = grow ? 1 + 0.15 * sin(tm * 2 + s->phase) : 1;
             double sz = s->size * k;
-            [s->w setFrame:NSMakeRect(s->x, s->y, sz, sz) display:YES];
+            if (grow) [s->w setFrame:NSMakeRect(s->x, s->y, sz, sz) display:YES];
+            else [s->w setFrameOrigin:NSMakePoint(s->x, s->y)];
             [s->w setAlphaValue:0.55 + 0.4 * sin(tm * 1.3 + s->phase)];
         }
         winFrames++; winFramesTotal++;
-        [cube step];
+        if (showCube) [cube step];
     }
     if (tm - lastReport >= 1.0) {
         double dt = tm - lastReport;
@@ -200,8 +204,8 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
         winFrames = 0; cube->frames = 0; lastReport = tm;
     }
     if (seconds > 0 && tm - t0 >= seconds) {
-        printf("%s\ncube renderer: %s\nwindows: %d, %.1f frames/s\ncube: %.1f frames/s\n", [qe UTF8String],
-               [renderer UTF8String], (int)[sprites count], winFramesTotal / (tm - t0), cubeFramesTotal / (tm - t0));
+        printf("%s\ncube renderer: %s\nwindows: %d%s, %.1f frames/s\ncube: %.1f frames/s\n", [qe UTF8String],
+               [renderer UTF8String], (int)[sprites count], grow ? " growing" : "", winFramesTotal / (tm - t0), cubeFramesTotal / (tm - t0));
         fflush(stdout);
         [NSApp terminate:nil];
     }
@@ -217,6 +221,8 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     int count = [d integerForKey:@"windows"] > 0 ? [d integerForKey:@"windows"] : 8, i;
     seconds = [d floatForKey:@"seconds"];
+    grow = [d objectForKey:@"grow"] ? [d boolForKey:@"grow"] : YES;
+    showCube = [d objectForKey:@"cube"] ? [d boolForKey:@"cube"] : YES;
     screen = NSInsetRect([[NSScreen mainScreen] visibleFrame], 10, 10);
     sprites = [NSMutableArray new];
     [self startCompositor];
@@ -226,7 +232,7 @@ static double now(void) { return [NSDate timeIntervalSinceReferenceDate]; }
     [cubeWin setTitle:@"OpenGL cube"];
     cube = [[CubeView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300) pixelFormat:[CubeView defaultPixelFormat]];
     [cubeWin setContentView:cube];
-    [cubeWin makeKeyAndOrderFront:nil];
+    if (showCube) [cubeWin makeKeyAndOrderFront:nil];
     renderer = [[cube rendererName] retain];
 
     status = [[NSWindow alloc] initWithContentRect:NSMakeRect(screen.origin.x + 10, NSMaxY(screen) - 130, 520, 110)
