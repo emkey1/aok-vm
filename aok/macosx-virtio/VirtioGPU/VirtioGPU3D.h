@@ -27,10 +27,17 @@ enum {                              /* external methods */
     kVGPU3DTransfer = 3,            /* struct in: VGPU3DTransfer */
     kVGPU3DSubmit   = 4,            /* scalars in: bytes of the command buffer, wait for the GPU */
     kVGPU3DPresent  = 5,            /* scalar in: resource ID to show on the display, 0 = the framebuffer */
-    kVGPU3DMethods  = 6
+    /* A window's buffer is memory that its program and the WindowServer have at the same address.
+     * Its picture can be a resource instead, and the WindowServer finds it by that address. */
+    kVGPU3DShare    = 6,            /* scalars in: resource ID (made without guest memory), address of the buffer (0 = no longer
+                                     * there), pixels in a row. Fails while no client shows its own display: nobody would use it */
+    kVGPU3DFind     = 7,            /* scalar in: an address, out: resource ID, the buffer's address, pixels in a row, width << 16 | height */
+    kVGPU3DBorrow   = 8,            /* scalar in: a shared resource ID. This context can use it, and it lives, until kVGPU3DReturn */
+    kVGPU3DReturn   = 9,            /* scalar in: resource ID */
+    kVGPU3DMethods  = 10
 };
 
-enum { kVGPU3DCommandBytes = 256 * 1024, kVGPU3DMaxResources = 2048 };
+enum { kVGPU3DCommandBytes = 256 * 1024, kVGPU3DMaxResources = 2048, kVGPU3DMaxBorrowed = 32 };
 
 struct VGPU3DInfo {
     UInt32 context;                 /* the virgl context ID */
@@ -64,11 +71,13 @@ class VirtioGPUContextClient : public IOUserClient
     UInt32                      fContext;       /* 0 = none (or closed) */
     VGPU3DInfo                  fInfo;
     IOBufferMemoryDescriptor *  fCommands;
-    struct { UInt32 id; IOBufferMemoryDescriptor * mem; } fRes[kVGPU3DMaxResources];
+    struct { UInt32 id; IOBufferMemoryDescriptor * mem; UInt16 w, h; bool shared; } fRes[kVGPU3DMaxResources];
+    UInt32                      fBorrowed[kVGPU3DMaxBorrowed];
 
     IOReturn simple(UInt32 type, UInt32 ctx, UInt32 id);
     IOReturn attach(UInt32 id, IOBufferMemoryDescriptor * mem);
     void     destroySlot(UInt32 slot);
+    void     returnSlot(UInt32 slot);
     void     closeContext(void);
 public:
     virtual bool start(IOService * provider);
@@ -84,6 +93,10 @@ public:
     IOReturn transfer(void * in, IOByteCount inSize);
     IOReturn submit(UInt32 bytes, UInt32 wait);
     IOReturn present(UInt32 id);
+    IOReturn share(UInt32 id, UInt32 base, UInt32 row);
+    IOReturn find(UInt32 address, UInt32 * id, UInt32 * base, UInt32 * row, UInt32 * size);
+    IOReturn borrow(UInt32 id);
+    IOReturn giveBack(UInt32 id);
 };
 #endif /* KERNEL */
 #endif

@@ -73,9 +73,10 @@ bool VirtioGPU::start(IOService * provider)
     if (!fWL)
         return false;
     fGate  = IOCommandGate::commandGate(this);
+    fShareLock = IOLockAlloc();
     fTimer = IOTimerEventSource::timerEventSource(this, &VirtioGPU::timerFired);
     fKick  = IOInterruptEventSource::interruptEventSource(this, &VirtioGPU::kickFired);
-    if (!fGate || !fTimer || !fKick
+    if (!fGate || !fShareLock || !fTimer || !fKick
         || fWL->addEventSource(fGate) != kIOReturnSuccess
         || fWL->addEventSource(fTimer) != kIOReturnSuccess
         || fWL->addEventSource(fKick) != kIOReturnSuccess) {
@@ -196,6 +197,7 @@ void VirtioGPU::free(void)
     if (fGate)  fGate->release();
     if (fWL)    fWL->release();
     if (fCurLock) IOSimpleLockFree(fCurLock);
+    if (fShareLock) IOLockFree(fShareLock);
     super::free();
 }
 
@@ -447,6 +449,54 @@ IOReturn VirtioGPU::command3D(const void * req, UInt32 reqLen, UInt32 dataPA, UI
     if (reqLen > kCmdSlot || respLen > PAGE_SIZE - kCmdRespOff)
         return kIOReturnBadArgument;
     return fGate->runAction(&VirtioGPU::gatedCommand3D, &c);
+}
+
+bool VirtioGPU::share3D(UInt32 id, UInt32 size, UInt32 base, UInt32 row)
+{
+    int at = -1, f = -1;
+    IOLockLock(fShareLock);
+    for (int i = 0; i < kShared3D; i++) {
+        if (fShared[i].refs && fShared[i].id == id) at = i;
+        else if (fShared[i].refs && base && fShared[i].base == base) fShared[i].base = 0;       /* that buffer is another picture's now */
+        else if (!fShared[i].refs && f < 0) f = i;
+    }
+    if (at < 0 && f >= 0) { at = f; fShared[f].id = id; fShared[f].refs = 1; }
+    if (at >= 0) { fShared[at].size = size; fShared[at].base = base; fShared[at].row = row; }
+    IOLockUnlock(fShareLock);
+    return at >= 0;
+}
+
+bool VirtioGPU::find3D(UInt32 address, UInt32 * id, UInt32 * base, UInt32 * row, UInt32 * size)
+{
+    bool ok = false;
+    IOLockLock(fShareLock);
+    for (int i = 0; i < kShared3D && !ok; i++)
+        if (fShared[i].refs && fShared[i].base && address >= fShared[i].base
+            && address - fShared[i].base < fShared[i].row * 4 * (fShared[i].size & 0xffff)) {
+            *id = fShared[i].id; *base = fShared[i].base; *row = fShared[i].row; *size = fShared[i].size; ok = true;
+        }
+    IOLockUnlock(fShareLock);
+    return ok;
+}
+
+bool VirtioGPU::retain3D(UInt32 id)
+{
+    bool ok = false;
+    IOLockLock(fShareLock);
+    for (int i = 0; i < kShared3D && !ok; i++)
+        if (fShared[i].refs && fShared[i].id == id) { fShared[i].refs++; ok = true; }
+    IOLockUnlock(fShareLock);
+    return ok;
+}
+
+bool VirtioGPU::release3D(UInt32 id)
+{
+    bool last = false;
+    IOLockLock(fShareLock);
+    for (int i = 0; i < kShared3D; i++)
+        if (fShared[i].refs && fShared[i].id == id) { last = --fShared[i].refs == 0; break; }
+    IOLockUnlock(fShareLock);
+    return last;
 }
 
 static void hdrInit(void * buf, UInt32 len, UInt32 type)

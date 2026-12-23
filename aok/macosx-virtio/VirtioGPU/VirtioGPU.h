@@ -23,7 +23,7 @@
 
 #define VirtioGPU org_aokvm_VirtioGPU
 
-enum { kVGPUCursorSide = 64 };
+enum { kVGPUCursorSide = 64, kShared3D = 64 };
 
 class VirtioGPU : public IOFramebuffer
 {
@@ -44,6 +44,8 @@ private:
 
     IOWorkLoop *                fWL;
     IOCommandGate *             fGate;
+    IOLock *                    fShareLock;
+    struct { UInt32 id, refs, size, base, row; } fShared[kShared3D];   /* 3D resources other contexts may use */
     IOTimerEventSource *        fTimer;
     IOInterruptEventSource *    fKick;
     IOFilterInterruptEventSource * fIntr;
@@ -152,6 +154,13 @@ public:
     UInt32 new3DID(void) { return (UInt32) OSIncrementAtomic((SInt32 *) &f3DID) + 1; }
     IOReturn command3D(const void * req, UInt32 reqLen, UInt32 dataPA, UInt32 dataLen, void * resp, UInt32 respLen);
     IOReturn present3D(UInt32 id) { return fGate->runAction(&gatedPresent3D, (void *) id, (void *) 1); }
+    bool shown3D(void) { return fShown != 0; }
+    /* A resource with more than one user: the last to let go destroys it on the host, since a
+     * context whose commands name a resource that is gone is dead from then on. */
+    bool share3D(UInt32 id, UInt32 size, UInt32 base, UInt32 row);     /* its owner */
+    bool find3D(UInt32 address, UInt32 * id, UInt32 * base, UInt32 * row, UInt32 * size);
+    bool retain3D(UInt32 id);
+    bool release3D(UInt32 id);                          /* true: that was the last */
     void hide3D(UInt32 id) { fGate->runAction(&gatedPresent3D, (void *) id, 0); }
     virtual IOService * probe(IOService * provider, SInt32 * score);
     virtual bool start(IOService * provider);

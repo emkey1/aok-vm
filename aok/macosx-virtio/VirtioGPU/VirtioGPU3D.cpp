@@ -78,6 +78,10 @@ bool VirtioGPUContextClient::start(IOService * provider)
         { (IOMethod) &VirtioGPUContextClient::transfer, kIOUCScalarIStructI, 0, sizeof(VGPU3DTransfer) },
         { (IOMethod) &VirtioGPUContextClient::submit,   kIOUCScalarIScalarO, 2, 0 },
         { (IOMethod) &VirtioGPUContextClient::present,  kIOUCScalarIScalarO, 1, 0 },
+        { (IOMethod) &VirtioGPUContextClient::share,    kIOUCScalarIScalarO, 3, 0 },
+        { (IOMethod) &VirtioGPUContextClient::find,     kIOUCScalarIScalarO, 1, 4 },
+        { (IOMethod) &VirtioGPUContextClient::borrow,   kIOUCScalarIScalarO, 1, 0 },
+        { (IOMethod) &VirtioGPUContextClient::giveBack, kIOUCScalarIScalarO, 1, 0 },
     };
     for (int i = 0; i < kVGPU3DMethods; i++) {
         fMethods[i].object = this;
@@ -100,6 +104,11 @@ void VirtioGPUContextClient::destroySlot(UInt32 slot)
         return;
     fGPU->hide3D(id);
     simple(VIRTIO_GPU_CMD_CTX_DETACH_RESOURCE, fContext, id);
+    if (fRes[slot].shared && !fGPU->release3D(id)) {
+        fRes[slot].id = 0;                      /* a borrower still has it; it has no guest memory */
+        fRes[slot].shared = false;
+        return;
+    }
     IOReturn r = simple(VIRTIO_GPU_CMD_RESOURCE_UNREF, 0, id);
     if (mem) {
         if (r == kIOReturnSuccess || !fGPU->has3D()) {
@@ -110,6 +119,18 @@ void VirtioGPUContextClient::destroySlot(UInt32 slot)
     }
     fRes[slot].id = 0;
     fRes[slot].mem = 0;
+    fRes[slot].shared = false;
+}
+
+void VirtioGPUContextClient::returnSlot(UInt32 slot)
+{
+    UInt32 id = fBorrowed[slot];
+    if (!id)
+        return;
+    fBorrowed[slot] = 0;
+    simple(VIRTIO_GPU_CMD_CTX_DETACH_RESOURCE, fContext, id);
+    if (fGPU->release3D(id))
+        simple(VIRTIO_GPU_CMD_RESOURCE_UNREF, 0, id);
 }
 
 void VirtioGPUContextClient::closeContext(void)
@@ -120,6 +141,8 @@ void VirtioGPUContextClient::closeContext(void)
     if (fContext) {
         for (UInt32 i = 0; i < kVGPU3DMaxResources; i++)
             destroySlot(i);
+        for (UInt32 i = 0; i < kVGPU3DMaxBorrowed; i++)
+            returnSlot(i);
         simple(VIRTIO_GPU_CMD_CTX_DESTROY, fContext, 0);
         fContext = 0;
     }
@@ -270,6 +293,8 @@ IOReturn VirtioGPUContextClient::create(void * in, void * out, IOByteCount inSiz
         if (r == kIOReturnSuccess) {
             fRes[slot].id = id;
             fRes[slot].mem = mem;
+            fRes[slot].w = a->width; fRes[slot].h = a->height;
+            fRes[slot].shared = false;
             r = mem ? attach(id, mem) : kIOReturnSuccess;
             if (r == kIOReturnSuccess)
                 r = simple(VIRTIO_GPU_CMD_CTX_ATTACH_RESOURCE, fContext, id);
@@ -333,6 +358,62 @@ IOReturn VirtioGPUContextClient::present(UInt32 id)
     IOLockLock(fLock);
     for (UInt32 i = 0; fContext && id && i < kVGPU3DMaxResources; i++)
         if (fRes[i].id == id) { r = fGPU->present3D(id); break; }
+    IOLockUnlock(fLock);
+    return r;
+}
+
+IOReturn VirtioGPUContextClient::share(UInt32 id, UInt32 base, UInt32 row)
+{
+    IOReturn r = kIOReturnNotFound;
+    if (base && !fGPU->shown3D())
+        return kIOReturnNotReady;
+    IOLockLock(fLock);
+    for (UInt32 i = 0; fContext && id && i < kVGPU3DMaxResources; i++) {
+        if (fRes[i].id != id)
+            continue;
+        if (fRes[i].mem)
+            r = kIOReturnBadArgument;
+        else if (fGPU->share3D(id, (UInt32) fRes[i].w << 16 | fRes[i].h, base, row)) {
+            fRes[i].shared = true;
+            r = kIOReturnSuccess;
+        } else
+            r = kIOReturnNoResources;
+        break;
+    }
+    IOLockUnlock(fLock);
+    return r;
+}
+
+IOReturn VirtioGPUContextClient::find(UInt32 address, UInt32 * id, UInt32 * base, UInt32 * row, UInt32 * size)
+{
+    return fGPU->find3D(address, id, base, row, size) ? kIOReturnSuccess : kIOReturnNotFound;
+}
+
+IOReturn VirtioGPUContextClient::borrow(UInt32 id)
+{
+    IOReturn r = kIOReturnNoResources;
+    UInt32 slot = 0;
+    IOLockLock(fLock);
+    while (slot < kVGPU3DMaxBorrowed && fBorrowed[slot]) slot++;
+    if (fContext && id && slot < kVGPU3DMaxBorrowed) {
+        r = kIOReturnNotFound;
+        if (fGPU->retain3D(id)) {
+            fBorrowed[slot] = id;
+            r = simple(VIRTIO_GPU_CMD_CTX_ATTACH_RESOURCE, fContext, id);
+            if (r != kIOReturnSuccess)
+                returnSlot(slot);
+        }
+    }
+    IOLockUnlock(fLock);
+    return r;
+}
+
+IOReturn VirtioGPUContextClient::giveBack(UInt32 id)
+{
+    IOReturn r = kIOReturnNotFound;
+    IOLockLock(fLock);
+    for (UInt32 i = 0; id && i < kVGPU3DMaxBorrowed; i++)
+        if (fBorrowed[i] == id) { returnSlot(i); r = kIOReturnSuccess; break; }
     IOLockUnlock(fLock);
     return r;
 }

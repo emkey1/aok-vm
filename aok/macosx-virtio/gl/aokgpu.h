@@ -31,7 +31,7 @@ static struct {
     uint32_t scratch;                               /* as large, for aokMoveDisplay */
     uint32_t vb, vboff, stage, stageoff; uint8_t *stagep;
     uint32_t blend, fs, made, view[2], sampler[2], sx, sy, sw, sh;  /* what is bound */
-    uint32_t draws, bails, submits, uploads, upbytes, frames;
+    uint32_t draws, bails, submits, uploads, upbytes, frames, borrows;
 } G;
 static struct { uint32_t sf, df, h; } gblend[16];
 static struct { uint32_t key, h; } gsamp[16];
@@ -211,6 +211,55 @@ static void gpuAttach(const uint8_t *fb, uint32_t fbrb)
     if (gn > G_DWORDS / 2) gsubmit(0);
 }
 
+/* A window whose program draws on the GPU (aokapp.h): the kext knows which resource has the picture
+ * that belongs into the memory at an address, and a note at the buffer's start says it still
+ * does (anything else written there takes the note away). The WindowServer makes a window of
+ * tiles, so it asks once a frame and buffer. */
+enum { NOTE0 = 0x414f4b67, NOTE1 = 0x70752e31, G_BORROWS = 16 };
+static struct { uint32_t id, used; } gborrows[G_BORROWS];       /* used: the last frame */
+static struct { uint32_t id, base, end, row, size, frame; } gfound;
+static void greturn(int i)
+{
+    if (!gborrows[i].id) return;
+    gsubmit(0);                                 /* copies from it may be waiting */
+    IOConnectMethodScalarIScalarO(gx, kVGPU3DReturn, 1, 0, gborrows[i].id);
+    gborrows[i].id = 0;
+}
+static int gfind(uint32_t at)
+{
+    if (at >> 28 != 0xb) return 0;              /* CoreGraphics' shared memory */
+    if (gfound.frame == G.frames + 1 && at >= gfound.base && at < gfound.end) return gfound.id != 0;
+    uint32_t id, base, row, size, note[4]; vm_size_t n = 0;
+    if (IOConnectMethodScalarIScalarO(gx, kVGPU3DFind, 1, 4, at, &id, &base, &row, &size)) return 0;
+    /* by way of the kernel, since the buffer may be gone */
+    if (vm_read_overwrite(mach_task_self(), base, sizeof note, (vm_address_t)note, &n) || note[0] != NOTE0 || note[1] != NOTE1 || note[2] != id || note[3] != ~id) return 0;
+    int i, old = 0;
+    for (i = 0; i < G_BORROWS && gborrows[i].id != id; i++) if (!gborrows[i].id || (gborrows[old].id && gborrows[i].used < gborrows[old].used)) old = i;
+    if (i == G_BORROWS) {
+        greturn(i = old);
+        if (IOConnectMethodScalarIScalarO(gx, kVGPU3DBorrow, 1, 0, id)) return 0;
+        gborrows[i].id = id;
+        static int nb;
+        if (nb++ < 20) dwsay("gpu: a window from resource %u, %ux%u at %x\n", id, size >> 16, size & 0xffff, base);
+    }
+    gborrows[i].used = G.frames;
+    gfound.id = id; gfound.base = base; gfound.end = base + row * 4 * (size & 0xffff); gfound.row = row; gfound.size = size; gfound.frame = G.frames + 1;
+    return 1;
+}
+/* t's new pixels from a program's picture; 0 = they are in memory as usual */
+static int gborrow(struct otex *t)
+{
+    if (!t->src || (int)t->rowlen < 0 || !gfind((uint32_t)t->src)) return 0;
+    uint32_t off = ((uint32_t)t->src - gfound.base) / 4, x = off % gfound.row, y = off / gfound.row, w = gfound.size >> 16, h = gfound.size & 0xffff;
+    if ((t->rowlen ? t->rowlen : t->w) != gfound.row && t->h > 1) return 0;
+    w = x < w ? w - x : 0; h = y < h ? h - y : 0;
+    if (w > t->w) w = t->w;
+    if (h > t->h) h = t->h;
+    if (w && h) gcopy(t->gres, 0, 0, gfound.id, x, y, w, h);
+    G.borrows++;
+    return 1;
+}
+
 static uint32_t gfactor(uint32_t f)
 {
     switch (f) { case 0: return 0x11; case 1: return 1; case 0x300: return 2; case 0x301: return 0x12;
@@ -279,6 +328,7 @@ static int gsetTexture(struct otex *t, int unit)
         gh(V_CREATE, VO_VIEW, 6); gp(t->gview); gp(t->gres); gp(fmt | 2 << 24); gp(0); gp(0);
         gp(0 | 1 << 3 | 2 << 6 | 3 << 9);
     }
+    if (t->dirty && fmt == VF_ARGB && gborrow(t)) t->dirty = 0;
     if (t->dirty) {
         if (G.stageoff + bytes > G_STAGE) gsubmit(0);
         groom(16);
@@ -351,6 +401,7 @@ static void gpuFrame(void)
     if (G.failed || !G.target) return;
     if (!gsubmit(0)) return;
     G.frames++;
+    if (!(G.frames & 63)) for (int i = 0; i < G_BORROWS; i++) if (gborrows[i].id && G.frames - gborrows[i].used > 64) greturn(i);
     IOConnectMethodScalarIScalarO(gx, kVGPU3DPresent, 1, 0, G.target);
     static time_t last; static int grab; time_t now = time(0);
     if (now != last) { last = now; grab = access("/tmp/aokgld-grab", 0) == 0; }

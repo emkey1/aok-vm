@@ -621,7 +621,7 @@ static void *pdump(void *x)
 #ifndef AOK_TIGER
         appSay();
 #endif
-        if (gx) dwsay("-- gpu draws %%u, not done %%u, frames %%u, submits %%u, uploads %%u of %%u KB\n", G.draws, G.bails, G.frames, G.submits, G.uploads, G.upbytes >> 10);
+        if (gx) dwsay("-- gpu draws %%u, not done %%u, frames %%u, submits %%u, uploads %%u of %%u KB, %%u from programs\n", G.draws, G.bails, G.frames, G.submits, G.uploads, G.upbytes >> 10, G.borrows);
     }
     return x;
 }
@@ -821,6 +821,7 @@ static void prefix(int e, uint32_t *a, uint32_t *buf, int nbuf)
 {
 #ifndef AOK_TIGER
     if (APPON && (!strcmp(names[e], "gldFlush") || !strcmp(names[e], "gldFinish"))) { appFlush(a[0]); return; }
+    if (APPON && (!strcmp(names[e], "gldDestroyContext") || !strcmp(names[e], "gldAttachDrawable"))) appBack(a[0]);
 #endif
     if (!strcmp(names[e], "gldAttachDrawable") && a[1] == 0x50 && inWindowServer()) { if (!surfaceAttach(a)) scratchAttach(a); return; }
     if (strcmp(names[e], "gldChoosePixelFormat") || !a[1]) return;

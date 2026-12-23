@@ -27,7 +27,7 @@ enum { S_DEPTHON = 0x2eb4, S_DEPTHFUNC = 0x2eb0, S_DEPTHMASK = 0x2f44, S_CLEARDE
        S_SHADE = 0x32a8, S_POLYMODE = 0x3284, S_FRONTFACE = 0x3288, S_POLYSTIPPLE = 0x328c, S_POLYSMOOTH = 0x328d, S_SECONDARY = 0x2ef7,
        S_LINEWIDTH = 0x2f0c, S_STIPPLEFACTOR = 0x2f10, S_STIPPLE = 0x2f14, S_STIPPLEON = 0x2f18, S_LINESMOOTH = 0x2f19,
        S_POINTSIZE = 0x31cc, S_POINTSMOOTH = 0x31ec, L_NEXT = 0x1c, R_LEVELS = 0x18, R_LEVEL = 0x60, R_DATA = 0x48,
-       C_FBO = 0x1bc, C_WIDTH = 0x23c, C_HEIGHT = 0x240, C_ROW = 0x244, C_BITS = 0x208, C_FLIP = 0x22a, C_SAMPLES = 0x22c, C_SCALE = 0x234, C_BUFFER = 0x294 };
+       C_FBO = 0x1bc, C_WIDTH = 0x23c, C_HEIGHT = 0x240, C_ROW = 0x244, C_BITS = 0x208, C_FLIP = 0x22a, C_SAMPLES = 0x22c, C_SCALE = 0x234, C_BUFFER = 0x294, C_DOUBLE = 0x2b0 };
 enum { V_SECOND = 24, V_FOG = 29, V_EDGE = 31, /* float indices in a vertex: the fog factor, a byte that says an edge starts here */
        A_BYTES = 80, A_BATCH = 768,                             /* our vertex: position, colour, two texture coordinates, secondary colour and fog */
        A_VS = H_FIRST, A_VE, A_HANDLES };
@@ -40,7 +40,8 @@ static struct actx {
     int off, dirty, stale, fbo, program, taken;
     struct { struct otex *t; uint32_t cls, env, rect, mip; float su, sv; } u[2];
     const char *cannot; uint32_t cannotv;                       /* a texture problem, found at the update */
-    uint32_t frames, draws, softs, resolves;
+    uint32_t front, shown;                                      /* the picture the WindowServer takes; it is there and not in Float's buffer */
+    uint32_t frames, draws, softs, resolves, shares;
     uint8_t st[S_TO - S_FROM];
 } actxs[16];
 static struct actx *abound;                                     /* whose target is bound */
@@ -53,6 +54,7 @@ static int appOn(void)
     if (on < 0) on = !inWindowServer() && access("/tmp/aokgld-appgpu", 0) == 0;
     return on && !aoff;
 }
+static int shareOff(void) { static int off = -1; if (off < 0) off = access("/tmp/aokgld-noshare", 0) == 0; return off; }      /* test switch */
 static struct actx *appCtx(uint32_t ctx)
 {
     struct actx *f = 0;
@@ -169,14 +171,34 @@ static void appCopy(struct actx *a, int back)
 /* What is drawn so far goes to where Float would have drawn it. */
 static void appResolve(struct actx *a)
 {
-    if (!a->dirty) return;
-    a->dirty = 0; a->resolves++;
+    if (!a->dirty && !a->shown) return;
+    if (a->shown) IOConnectMethodScalarIScalarO(gx, kVGPU3DShare, 3, 0, a->front, 0, 0);
+    a->dirty = a->shown = 0; a->resolves++;
     if (!a->to) return;
     if (!gsubmit(0)) { aoff = 1; return; }
     VGPU3DTransfer t = { a->target, 1, 0, 0, 0, 0, a->w, a->h, 1, 0, a->w * 4, 0 };
     kern_return_t r = IOConnectMethodScalarIStructureI(gx, kVGPU3DTransfer, 0, sizeof t, &t);
     if (r) { dwsay("app: resolve %x\n", r); a->off = 1; return; }
     appCopy(a, 1);
+}
+/* The picture is finished and the WindowServer will take it. A window's buffer is shared memory it makes
+ * a texture of; instead of the pixels it gets a note there (gnote) and takes them on the GPU, from a
+ * copy, since the program goes on drawing. Otherwise, and when the WindowServer does not
+ * draw on the GPU, the pixels go there. */
+static void appShow(struct actx *a)
+{
+    if (!a->dirty) return;
+    if (a->up && a->bits == 32 && a->scale == 1 && a->w >= 4 && (uint32_t)a->to >> 28 == 0xb && !((const uint8_t *)a->ctx)[C_DOUBLE] && !shareOff()) {
+        if (!a->front) a->front = gcreate(2, VF_ARGB, 1 << 1 | 1 << 3, a->w, a->h, 0, 0);
+        if (a->front && !IOConnectMethodScalarIScalarO(gx, kVGPU3DShare, 3, 0, a->front, (uint32_t)a->to, a->row)) {
+            gcopy(a->front, 0, 0, a->target, 0, 0, a->w, a->h);
+            if (!gsubmit(1)) { aoff = 1; return; }
+            a->to[0] = NOTE0; a->to[1] = NOTE1; a->to[2] = a->front; a->to[3] = ~a->front;
+            a->dirty = 0; a->shown = 1; a->shares++;
+            return;
+        }
+    }
+    appResolve(a);
 }
 static void appFree(struct actx *a)
 {
@@ -185,8 +207,8 @@ static void appFree(struct actx *a)
     if (abound == a) { gh(V_FRAMEBUFFER, 0, 2); gp(0); gp(0); abound = 0; }
     gh(V_DESTROY, VO_SURFACE, 1); gp(a->surface); gh(V_DESTROY, VO_SURFACE, 1); gp(a->zsurface); gsubmit(1);
     IOConnectUnmapMemory(gx, a->target, mach_task_self(), (vm_address_t)a->backing);
-    gdestroy(a->target); gdestroy(a->depth);
-    a->target = a->depth = 0; a->dirty = 0;
+    gdestroy(a->target); gdestroy(a->depth); gdestroy(a->front);
+    a->target = a->depth = a->front = 0; a->dirty = a->shown = 0;
 }
 static int appStop(struct actx *a, const char *why, uint32_t v)
 {
@@ -667,7 +689,7 @@ static int appProc(int n, uint32_t ctx, uint32_t b, uint32_t c, uint32_t d)
     case 0: case 3: case 4: case 5:     /* accumulation, pixels, bitmaps: Float draws on the picture */
         appLeave(a, a->st - S_FROM, "procedure", n); break;
     case 2: appResolve(a); break;
-    case P_SWAP: case P_SWAP + 1: case P_SWAP + 2: a->frames++; appResolve(a); break;
+    case P_SWAP: case P_SWAP + 1: case P_SWAP + 2: a->frames++; appShow(a); break;
     }
     pthread_mutex_unlock(&alock);
     return r;
@@ -677,18 +699,25 @@ static void appFlush(uint32_t ctx)
 {
     pthread_mutex_lock(&alock);
     struct actx *a = ctx ? appCtx(ctx) : 0;
-    if (a && !a->off && !a->fbo) appResolve(a);
+    if (a && !a->off && !a->fbo) appShow(a);
+    pthread_mutex_unlock(&alock);
+}
+/* The context or its window goes: what others may still show belongs in the buffer. */
+static void appBack(uint32_t ctx)
+{
+    pthread_mutex_lock(&alock);
+    for (int i = 0; i < 16; i++) if (ctx && actxs[i].ctx == ctx && actxs[i].shown && actxs[i].slot && *actxs[i].slot == actxs[i].to) appResolve(&actxs[i]);
     pthread_mutex_unlock(&alock);
 }
 static void appSay(void)
 {
-    for (int i = 0; i < 16; i++) if (actxs[i].ctx) dwsay("-- app: context %x: %u frames, %u draws, %u left to Apple's renderer, %u copies back%s\n",
-        actxs[i].ctx, actxs[i].frames, actxs[i].draws, actxs[i].softs, actxs[i].resolves, actxs[i].off ? "; it has taken over" : "");
+    for (int i = 0; i < 16; i++) if (actxs[i].ctx) dwsay("-- app: context %x: %u frames, %u draws, %u left to Apple's renderer, %u shared, %u copies back%s\n",
+        actxs[i].ctx, actxs[i].frames, actxs[i].draws, actxs[i].softs, actxs[i].shares, actxs[i].resolves, actxs[i].off ? "; it has taken over" : "");
 }
 static void appForget(uint32_t ctx)
 {
     for (int i = 0; i < 16; i++) if (actxs[i].ctx == ctx) {
-        dwsay("app: context %x gone: %u frames, %u draws, %u left to Apple's renderer, %u copies back%s\n", ctx, actxs[i].frames, actxs[i].draws, actxs[i].softs, actxs[i].resolves, actxs[i].off ? "; it had taken over" : "");
+        dwsay("app: context %x gone: %u frames, %u draws, %u left to Apple's renderer, %u shared, %u copies back%s\n", ctx, actxs[i].frames, actxs[i].draws, actxs[i].softs, actxs[i].shares, actxs[i].resolves, actxs[i].off ? "; it had taken over" : "");
         appFree(&actxs[i]); actxs[i].ctx = 0;
     }
 }

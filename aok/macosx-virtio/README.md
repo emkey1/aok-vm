@@ -512,8 +512,8 @@ The cube says little about OpenGL: the demo spends most of its time on its float
 `gl/aokapp.h`, off unless `/tmp/aokgld-appgpu` exists when a program starts. GLEngine transforms,
 lights, clips and culls on the CPU as before. Its finished vertices are drawn by the host's GPU, with
 depth and stencil, into a render target per GL context (a program has one virgl context for all of
-them). At a swap, `glFlush`, `glFinish` or `glReadPixels` the picture is copied back into the buffer
-of Apple's renderer, which shows it as usual.
+them). When a picture is finished (a swap, `glFlush`, `glFinish`) the WindowServer takes it on the GPU, below;
+at a `glReadPixels` it is copied back into the buffer of Apple's renderer.
 
 **On the GPU:** up to 16 contexts in a program, depth, stencil, scissor, alpha test, blending, polygon
 modes and offset, fog, secondary colour, lines and points with width and stipple, two textures with the modulate,
@@ -535,14 +535,34 @@ The log says which: "app: ...", and every 10 s "-- app: context ..." with the co
   mipmap as above. In two the GPU's picture matches the plain one and Apple's does not: its stipple is
   half as long, and its framebuffer scene has a black background and lacks a rectangle.
 
-Speed, simulator engine, off and on alternated twice (`demo/glbench.m`, 640x480, window in front):
+**The picture goes to the WindowServer without leaving the GPU.** A window's buffer is memory that the program and
+the WindowServer both have, at the same address, and the WindowServer makes textures of it, 256x256 a piece. The
+program copies its picture to a second resource (it goes on drawing in the first), tells the kext which buffer that
+belongs to (`kVGPU3DShare`), and writes a 16-byte note into the buffer instead of the pixels. When the WindowServer
+would upload a piece, it asks the kext whose picture is at that address (`kVGPU3DFind`, once a frame), checks the
+note, and copies from the resource (`kVGPU3DBorrow`). Whatever else is written to the buffer takes the note away, and
+then the pixels count again. The kext keeps a borrowed resource until the last user lets go, since a virgl context
+that names a missing one is dead. The pixels are copied as before when the WindowServer does not draw on the
+GPU, for anti-aliased formats (Chess: Apple's renderer makes the small picture from the large one), and with the test switch
+`/tmp/aokgld-noshare`.
+`demo/wintest.m` compares what is on the screen with and without: 18 cases (moved partly off the screen,
+resized, read back, a piece by Apple's renderer, covered, the context gone, ...) are the same. Ten programs killed
+while drawing left nothing behind.
 
-| | Apple's renderer | GPU | CPU a frame |
-|---|---|---|---|
-| cube, lit and textured | 30-31 frames/s | 74-76 | 29 -> 4 ms |
-| 20 blended layers | 2.2 | 17 | 470 -> 11 ms |
-| torus, 5760 lit triangles | 37 | 60-61 | 18 -> 7 ms |
-| Flurry, full screen (`glFlush` calls a second) | 8 | 28 | |
+Speed, simulator engine, window in front, frames/s, two rounds (`demo/glbench.m`; "copied" is with `aokgld-noshare`):
+
+| | 640x480: Apple's | copied | shared | 1240x700: Apple's | copied | shared |
+|---|---|---|---|---|---|---|
+| cube, lit and textured | 28-29 | 70 | 76-78 | 14 | 27-28 | 31-33 |
+| 20 blended layers | 2.1 | 17 | 16 | 0.8 | 6.3-6.5 | 6.7 |
+| torus, 5760 lit triangles | 33-35 | 58-59 | 68 | 17-18 | 25 | 29-30 |
+
+So the copies cost 1-2 ms a frame at 640x480 and 4-6 ms at 1240x700. **The simulator's OpenGL is
+Apple's software renderer** (`sample` of the engine shows it), so the rest of a frame there is the Mac's CPU filling pixels, and
+these figures say little about an iPad. That is not measured. In a frame of the cube both programs also wait for the
+host to work through their commands (about 3 ms each), since the kext returns from a submission only then.
+
+Flurry, full screen, before the sharing: 8 `glFlush` calls a second with Apple's renderer, 28 on the GPU.
 
 What programs met: Chess and Flurry (two contexts) draw wholly on the GPU with a right picture; so does
 QEDemo's cube, at the same 33 frames/s as before (its floating windows are the limit). Grapher's 2D window
@@ -558,12 +578,13 @@ Two things found on the way:
   Without it Chess took its second choice. The bit is set only with the switch on.
 
 Next, in this order:
-1. the program's render target used by the WindowServer as the window's texture, without the two copies
-   (the first test's figures with a hidden window, 274, 23 and 196 frames/s, say what that could give);
+1. Leopard's figures on an iPad, and submissions that do not wait for the host;
 2. Tiger's offsets;
 3. `GL_COMBINE`, more than two textures, 3D and cube textures, reading depth back;
 4. fragment programs and GLSL, which Core Image and the Dashboard ripple need: the large part.
 
 ## Not done yet
+- Leopard's own screenshots (`screencapture`) are black while the desktop is drawn on the GPU; the same with and
+  without the sharing above. Not looked into.
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.

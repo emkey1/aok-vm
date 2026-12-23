@@ -698,7 +698,8 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
   at 1.8 to 8 times the speed.
 - *Fixed function (2026-12-23, Leopard, m6) [V]:* stencil, scissor, fog, mipmaps, lines, points, anti-aliased
   formats and several contexts too. Chess and the Flurry screen saver draw wholly on the GPU, Flurry 3.6 times
-  as fast. Still off by default, and Leopard only. What is left and the figures: `aok/macosx-virtio/README.md`.
+  as fast. The WindowServer takes a program's picture on the GPU, without a copy through guest memory.
+  Still off by default, and Leopard only. What is left and the figures: `aok/macosx-virtio/README.md`.
 - G5 milestones: the GL screensavers, then a Tiger-era game, then Core Image filters.
 
 **Optional, any time after stage 2:** the GA 2D plugin (blits, fills) through virgl
