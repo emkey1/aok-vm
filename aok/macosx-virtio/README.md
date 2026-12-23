@@ -274,8 +274,8 @@ To compare with it off, set the key to 0, `touch /System/Library/Extensions`, re
 there is no `/tmp/aokdw-*.log`: without the touch the old value stays in the kext cache.
 
 Without the GPU (plain virtio-gpu, 1 against 0) it is several times slower than none.
-Sleep (m6, 2026-12-23): with the GPU drawing Leopard sleeps and wakes with the same picture and no draw left
-undone, twice in a row. Without our display it behaves the same, so what follows is USB, not this driver:
+Sleep (m6, 2026-12-23): with the GPU drawing Leopard sleeps and wakes with no draw left undone, twice in a
+row; the picture differs only in the clock and the Dock. Without our display it behaves the same, so what follows is USB, not this driver:
 - The simulator engine on m6 was built before the engine commit 6e71095afa (the USB controller's
   `AAPL,clock-id`), and there Leopard wakes by itself within a second. Tests on it need that commit's
   nvramrc script given with `-prom-env`. The app's engine has the commit.
@@ -504,6 +504,40 @@ after a plain boot, off with `VirtioGPUAccelerator` 0):
 A frame changes all windows in one display update. The first version of the demo made an update
 for each window (`-batch NO` does so still), and Tiger does at most 60 updates a second, so
 8 windows could not pass 7.5 frames/s; there it was 5.5 off and 6.5 on.
+
+The cube says little about OpenGL: the demo spends most of its time on its floating windows. Use `glbench` (below).
+
+## Stage 5, a first test: an application's OpenGL on the GPU (Leopard 10.5.8, m6, 2026-12-23)
+
+`gl/aokapp.h`, off unless `/tmp/aokgld-appgpu` exists when a program starts. GLEngine transforms,
+lights and clips on the CPU as before. Its finished triangles, quads and polygons are drawn by the host's GPU, with
+depth, into a render target of the program's own (each program has its own virgl context). At a swap
+or a `glReadPixels` the picture is copied back into the buffer of Apple's renderer, which shows
+it as usual. At anything not done here Apple's renderer takes over for good (see the log,
+"app: not done"; that one frame may be wrong, since its depth buffer starts empty).
+
+`demo/glbench.m` draws three scenes at 640x480 and can save them (`-dump`). Frames/s, simulator
+engine, window in front, off and on alternated twice:
+
+| | Apple's renderer | GPU | window hidden: Apple's | GPU |
+|---|---|---|---|---|
+| cube, lit and textured | 30-32 | 65-72 | 53 | 274 |
+| 20 blended layers | 2.2 | 17 | 2.2 | 23 |
+| torus, 5760 lit triangles | 36-37 | 64 | 69 | 196 |
+
+Against Apple's picture 3 of 307200 pixels of the cube differ by more than 2, none in the other
+two. So it works and pays. The difference between front and hidden is the cost of
+showing a frame: the picture goes from the GPU to guest memory, and the WindowServer uploads it again.
+
+What programs met: QEDemo's cube draws on the GPU; Chess clears a stencil buffer and Flurry (the
+screen saver) has two contexts, so both went to Apple's renderer, with a right picture.
+
+Next, in this order:
+1. several contexts in a program, stencil, scissor, alpha test, face culling, mipmaps, fog, the
+   other texture environments and formats, lines and points (now all "not done");
+2. the program's render target used by the WindowServer as the window's texture, without the two copies;
+3. Tiger's offsets;
+4. fragment programs and GLSL, which Core Image and the Dashboard ripple need: the large part.
 
 ## Not done yet
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit

@@ -575,6 +575,7 @@ static int ownRender(uint32_t ctx, uint32_t verts, uint32_t count, int ptrs)
     }
     return 1;
 }
+#include "aokapp.h"
 /* Renderer procedures: gldInitDispatch's first table (47 words; the renderer fills 0-32) is
  * what GLEngine calls into the renderer for. Test switch /tmp/aokgld-countprocs wraps them with
  * counters (integer arguments forwarded; floating-point registers are left alone). */
@@ -583,11 +584,17 @@ static procfn porig[33];
 static volatile uint32_t pcount[33];
 static uint32_t pargs[33][8];
 static void floatCatchUp(uint32_t ctx, int n);
+#ifdef AOK_TIGER
+#define APPON 0
+#else
+#define APPON appOn()
+#endif
 #define PW(n) static uint32_t pw##n(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g, uint32_t h) \
     { if (!pcount[n]++) { uint32_t t[8] = { a, b, c, d, e, f, g, h }; memcpy(pargs[n], t, sizeof t); } \
       if ((n == P_QUADS || n == P_POLY) && owndraw() && ownRender(a, b, c, n == P_POLY)) return 0; \
-      if (n == P_FRAME && owndraw() == 2) gpuFrame(); \
+      if (n == P_FRAME && inWindowServer() && owndraw() == 2) gpuFrame(); \
       if (n == 1 && cur.base) { static int nc; if (nc++ < 4) dwsay("clear of the display, mask %%x\n", b); } \
+      if (APPON && appProc(n, a, b, c, d)) return 0; \
       floatCatchUp(a, n); \
       return porig[n](a, b, c, d, e, f, g, h); }
 PW(0) PW(1) PW(2) PW(3) PW(4) PW(5) PW(6) PW(7) PW(8) PW(9) PW(10) PW(11) PW(12) PW(13) PW(14) PW(15) PW(16)
@@ -722,9 +729,9 @@ static void fixup(int e, uint32_t *a, uint32_t r)
         return;
     }
     if (!strcmp(names[e], "gldFlush") || !strcmp(names[e], "gldFinish")) { surfaceFlush(a[0]); return; }
-    if (inWindowServer() && !r && !strcmp(names[e], "gldCreateTexture") && a[1]) { struct otex *t = otexFind(*(uint32_t *)a[1], 1); if (t) t->obj = a[2]; }
-    if (inWindowServer() && !strcmp(names[e], "gldCreateTextureLevel")) { otexLevel(a[1], a[4]); surfaceTexture(a[1], a[3], a[4]); }
-    if (inWindowServer() && !strcmp(names[e], "gldModifyTextureLevel")) otexLevel(a[1], a[3]);
+    if ((inWindowServer() || APPON) && !r && !strcmp(names[e], "gldCreateTexture") && a[1]) { struct otex *t = otexFind(*(uint32_t *)a[1], 1); if (t) t->obj = a[2]; }
+    if ((inWindowServer() || APPON) && !strcmp(names[e], "gldCreateTextureLevel")) { otexLevel(a[1], a[4]); if (inWindowServer()) surfaceTexture(a[1], a[3], a[4]); }
+    if ((inWindowServer() || APPON) && !strcmp(names[e], "gldModifyTextureLevel")) otexLevel(a[1], a[3]);
     if (!strcmp(names[e], "gldDestroyContext")) {
         struct later *l = laterFor(a[0], 0);
         if (l) l->ctx = 0;
@@ -733,8 +740,8 @@ static void fixup(int e, uint32_t *a, uint32_t r)
 #endif
         return;
     }
-    if (inWindowServer() && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) { gpuForget(t); t->rec = 0; t->sid = 0; } }
-    if (inWindowServer() && (!strcmp(names[e], "gldInitDispatch") || !strcmp(names[e], "gldUpdateDispatch"))) wrapProcs((uint32_t *)a[1]);
+    if ((inWindowServer() || APPON) && !strcmp(names[e], "gldDeleteTexture")) { struct otex *t = otexFind(a[1], 0); if (t) { gpuForget(t); t->rec = 0; t->sid = 0; } }
+    if ((inWindowServer() || APPON) && (!strcmp(names[e], "gldInitDispatch") || !strcmp(names[e], "gldUpdateDispatch"))) wrapProcs((uint32_t *)a[1]);
     if (!strcmp(names[e], "gldInitDispatch") && getenv("AOK_DUMPDISP") == 0 && access("/tmp/aokgld-dumpdisp", 0) == 0) {
         static int done;
         for (int t = 1; t <= 2 && !done; t++) {

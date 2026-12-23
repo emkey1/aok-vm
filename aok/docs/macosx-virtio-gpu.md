@@ -693,6 +693,9 @@ detail timings) and gets a hardware cursor. If the GL stages fail, it still ship
 - Fixed-function rasterisation first (GLEngine keeps T&L on the CPU), then vertex and
   fragment programs (PP stream or ARB text → TGSI), GLSL, FBOs, then QuartzGL and Core
   Image's GPU path. Every Leopard point release may need its structures rechecked.
+- *First test (2026-12-23, Leopard, m6) [V]:* fixed-function triangles of an application, drawn on the
+  host's GPU with GLEngine's geometry, give Apple's picture (3 of 307200 pixels differ by more than 2)
+  at 1.8 to 8 times the speed. It is off by default and lacks much; the list and the figures are in `aok/macosx-virtio/README.md`.
 - G5 milestones: the GL screensavers, then a Tiger-era game, then Core Image filters.
 
 **Optional, any time after stage 2:** the GA 2D plugin (blits, fills) through virgl

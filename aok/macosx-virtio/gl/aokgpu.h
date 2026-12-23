@@ -264,18 +264,19 @@ static void gpuForget(struct otex *t)
 /* t's pixels in a host texture, uploaded if the client changed them */
 static int gsetTexture(struct otex *t, int unit)
 {
-    int byte = isByte(t), bpp = byte ? 1 : 4;
+    int byte = isByte(t), bpp = byte ? 1 : 4, rgba = t->fmt == 0x1908;        /* bytes R, G, B, A: only from applications */
+    uint32_t fmt = byte ? VF_R8 : rgba ? 67 : VF_ARGB;
     uint32_t rb = t->w * bpp, bytes = (rb * t->h + 15) & ~15u, rl = (t->rowlen ? t->rowlen : t->w) * bpp;
     if (bytes > G_STAGE) return 0;
     int opaque = !byte && (t->ifmt == 0x1907 || (t->ifmt >= 0x804f && t->ifmt <= 0x8054));
-    uint32_t kind = t->w | t->h << 13 | byte << 26 | (opaque || isIntensity(t)) << 27;
+    uint32_t kind = t->w | t->h << 13 | byte << 26 | (opaque || isIntensity(t)) << 27 | rgba << 28;
     if (t->gres && t->gkind != kind) gpuForget(t);
     if (!t->gres) {
-        t->gres = gcreate(2, byte ? VF_R8 : VF_ARGB, 1 << 3, t->w, t->h, 0, 0);
+        t->gres = gcreate(2, fmt, 1 << 3, t->w, t->h, 0, 0);
         if (!t->gres) return 0;
         t->gkind = kind; t->gview = ghandle++; t->dirty = 1;
         groom(8);
-        gh(V_CREATE, VO_VIEW, 6); gp(t->gview); gp(t->gres); gp((byte ? VF_R8 : VF_ARGB) | 2 << 24); gp(0); gp(0);
+        gh(V_CREATE, VO_VIEW, 6); gp(t->gview); gp(t->gres); gp(fmt | 2 << 24); gp(0); gp(0);
         gp(0 | 1 << 3 | 2 << 6 | 3 << 9);
     }
     if (t->dirty) {
