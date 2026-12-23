@@ -274,7 +274,16 @@ To compare with it off, set the key to 0, `touch /System/Library/Extensions`, re
 there is no `/tmp/aokdw-*.log`: without the touch the old value stays in the kext cache.
 
 Without the GPU (plain virtio-gpu, 1 against 0) it is several times slower than none.
-Not tried on Leopard: sleep, and any iPad.
+Sleep (m6, 2026-12-23): with the GPU drawing Leopard sleeps and wakes with the same picture and no draw left
+undone, twice in a row. Without our display it behaves the same, so what follows is USB, not this driver:
+- The simulator engine on m6 was built before the engine commit 6e71095afa (the USB controller's
+  `AAPL,clock-id`), and there Leopard wakes by itself within a second. Tests on it need that commit's
+  nvramrc script given with `-prom-env`. The app's engine has the commit.
+- A single key press is sometimes lost (4 of 10 woke it late: 20 s to over 2 minutes; also without any
+  virtio display). In 3 of 3 runs a second key 5 s later had it awake within seconds, in the
+  picture run once after 20 s. AppleUSBHub logs a 10 s time-out at each sleep. Not looked into further.
+
+Not tried on Leopard: any iPad.
 
 ## Stage 3 on Tiger: GL compositing through our plugin, and our own draw path (10.4.11, m6, 2026-12-21)
 
@@ -456,7 +465,7 @@ Open:
 - The Dashboard ripple does not appear when a widget is added (the widget is drawn, nothing left
   undone). The Dock names the Core Image filter `CIShapedWaterRipple` for it, so it probably needs
   a GPU that runs Core Image, which is stage 5.
-- Leopard on the GPU: sleep and the iPad are not tried yet.
+- Leopard on the GPU: the iPad is not tried yet. A key sometimes fails to wake it (USB, see above).
 - Display sleep cannot be tested: with `displaysleep` 1 Tiger never sleeps the display on this
   machine, with or without our driver (m6, 140 s idle; A10X, 258 s idle), and why is not known. Do not
   force it with the display wrangler's `IORequestIdle`: that panics Tiger in Apple's
