@@ -579,9 +579,11 @@ static int ownRender(uint32_t ctx, uint32_t verts, uint32_t count, int ptrs)
 #include "aokapp.h"
 /* Renderer procedures: gldInitDispatch's first table (47 words; the renderer fills 0-32) is
  * what GLEngine calls into the renderer for. Test switch /tmp/aokgld-countprocs wraps them with
- * counters (integer arguments forwarded; floating-point registers are left alone). */
+ * counters. A procedure's arguments are not known to us, so all that can be are passed on: 14 words, and
+ * the 13 floating-point registers (the ABI fills those apart; glBitmap's position is in them). */
 typedef uint32_t (*procfn)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
-                           uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);       /* gldReadPixels has 10 */
+                           uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,        /* gldReadPixels has 10 */
+                           double, double, double, double, double, double, double, double, double, double, double, double, double);
 static procfn porig[33];
 static volatile uint32_t pcount[33];
 static uint32_t pargs[33][8];
@@ -592,14 +594,16 @@ static void floatCatchUp(uint32_t ctx, int n);
 #define APPON appOn()
 #endif
 #define PW(n) static uint32_t pw##n(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e, uint32_t f, uint32_t g, uint32_t h, \
-                                uint32_t i, uint32_t j, uint32_t k, uint32_t l, uint32_t m, uint32_t o) \
+                                uint32_t i, uint32_t j, uint32_t k, uint32_t l, uint32_t m, uint32_t o, \
+                                double f1, double f2, double f3, double f4, double f5, double f6, double f7, double f8, \
+                                double f9, double f10, double f11, double f12, double f13) \
     { if (!pcount[n]++) { uint32_t t[8] = { a, b, c, d, e, f, g, h }; memcpy(pargs[n], t, sizeof t); } \
       if ((n == P_QUADS || n == P_POLY) && owndraw() && ownRender(a, b, c, n == P_POLY)) return 0; \
       if (n == P_FRAME && inWindowServer() && owndraw() == 2) gpuFrame(); \
       if (n == 1 && cur.base) { static int nc; if (nc++ < 4) dwsay("clear of the display, mask %%x\n", b); } \
       if (APPON && appProc(n, a, b, c, d)) return 0; \
       floatCatchUp(a, n); \
-      return porig[n](a, b, c, d, e, f, g, h, i, j, k, l, m, o); }
+      return porig[n](a, b, c, d, e, f, g, h, i, j, k, l, m, o, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13); }
 PW(0) PW(1) PW(2) PW(3) PW(4) PW(5) PW(6) PW(7) PW(8) PW(9) PW(10) PW(11) PW(12) PW(13) PW(14) PW(15) PW(16)
 PW(17) PW(18) PW(19) PW(20) PW(21) PW(22) PW(23) PW(24) PW(25) PW(26) PW(27) PW(28) PW(29) PW(30) PW(31) PW(32)
 static procfn const pw[33] = { pw0, pw1, pw2, pw3, pw4, pw5, pw6, pw7, pw8, pw9, pw10, pw11, pw12, pw13, pw14, pw15, pw16,

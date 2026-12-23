@@ -551,7 +551,9 @@ looked into, and not tried with the switch off.
 
 Two things found on the way:
 - The wrappers around the renderer's procedures passed 8 arguments, but `gldReadPixels` has 10: `glReadPixels`
-  did nothing in a program whose procedures were wrapped. They pass 14 now.
+  did nothing in a program whose procedures were wrapped. They pass 14 now. Nor did they pass floating-point
+  arguments, which `glBitmap` has: what we did first could overwrite them, so its first pictures got lost,
+  depending on how the compiler used the registers. They pass all 13 now.
 - CGL gives a format to a program that asks for an accelerated one only with bit 0x100 in the format's flags.
   Without it Chess took its second choice. The bit is set only with the switch on.
 
