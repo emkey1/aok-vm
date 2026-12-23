@@ -507,36 +507,59 @@ for each window (`-batch NO` does so still), and Tiger does at most 60 updates a
 
 The cube says little about OpenGL: the demo spends most of its time on its floating windows. Use `glbench` (below).
 
-## Stage 5, a first test: an application's OpenGL on the GPU (Leopard 10.5.8, m6, 2026-12-23)
+## Stage 5: an application's OpenGL on the GPU (Leopard 10.5.8, m6, 2026-12-23)
 
 `gl/aokapp.h`, off unless `/tmp/aokgld-appgpu` exists when a program starts. GLEngine transforms,
-lights and clips on the CPU as before. Its finished triangles, quads and polygons are drawn by the host's GPU, with
-depth, into a render target of the program's own (each program has its own virgl context). At a swap
-or a `glReadPixels` the picture is copied back into the buffer of Apple's renderer, which shows
-it as usual. At anything not done here Apple's renderer takes over for good (see the log,
-"app: not done"; that one frame may be wrong, since its depth buffer starts empty).
+lights, clips and culls on the CPU as before. Its finished vertices are drawn by the host's GPU, with
+depth and stencil, into a render target per GL context (a program has one virgl context for all of
+them). At a swap, `glFlush`, `glFinish` or `glReadPixels` the picture is copied back into the buffer
+of Apple's renderer, which shows it as usual.
 
-`demo/glbench.m` draws three scenes at 640x480 and can save them (`-dump`). Frames/s, simulator
-engine, window in front, off and on alternated twice:
+**On the GPU:** up to 16 contexts in a program, depth, stencil, scissor, alpha test, blending, polygon
+modes and offset, fog, secondary colour, lines and points with width and stipple, two textures with the modulate,
+replace, blend, add and decal environments, mipmaps, 1D and rectangle textures, the usual formats,
+textures drawn through a framebuffer object, and anti-aliased pixel formats.
 
-| | Apple's renderer | GPU | window hidden: Apple's | GPU |
-|---|---|---|---|---|
-| cube, lit and textured | 30-32 | 65-72 | 53 | 274 |
-| 20 blended layers | 2.2 | 17 | 2.2 | 23 |
-| torus, 5760 lit triangles | 36-37 | 64 | 69 | 196 |
+**Left to Apple's renderer:** fragment programs and GLSL, `GL_COMBINE`, logic operations, smooth lines and
+points, polygon stipple, two-sided stencil, the accumulation buffer, `glDrawPixels`, `glBitmap`, and drawing
+into a framebuffer object. Without a depth or
+stencil buffer only that piece goes there, and the GPU goes on after it. With one Apple's renderer keeps the
+context for good, and that one frame may be wrong (its depth buffer has nothing of what the GPU drew).
+The log says which: "app: ...", and every 10 s "-- app: context ..." with the counts.
 
-Against Apple's picture 3 of 307200 pixels of the cube differ by more than 2, none in the other
-two. So it works and pays. The difference between front and hidden is the cost of
-showing a frame: the picture goes from the GPU to guest memory, and the WindowServer uploads it again.
+`demo/gltest.m` draws 33 small scenes, one per feature (`gltest [-aa] DIR [SCENE...]`; build:
+`cc -O2 -o gltest gltest.m -framework Cocoa -framework OpenGL`). GPU against Apple's renderer, 65536 pixels each:
+- Plain: 28 scenes within 2 of 255 everywhere. Flat 15, lines 54, stencil 9 and wire 19 pixels differ, on edges.
+  Mipmap differs in 10821: the levels are right, the blend between two levels is slightly shifted.
+- Anti-aliased (`-aa`): 24 scenes within 2. Small differences in flat, lines, offset, points, stencil and wire,
+  mipmap as above. In two the GPU's picture matches the plain one and Apple's does not: its stipple is
+  half as long, and its framebuffer scene has a black background and lacks a rectangle.
 
-What programs met: QEDemo's cube draws on the GPU; Chess clears a stencil buffer and Flurry (the
-screen saver) has two contexts, so both went to Apple's renderer, with a right picture.
+Speed, simulator engine, off and on alternated twice (`demo/glbench.m`, 640x480, window in front):
+
+| | Apple's renderer | GPU | CPU a frame |
+|---|---|---|---|
+| cube, lit and textured | 30-31 frames/s | 74-76 | 29 -> 4 ms |
+| 20 blended layers | 2.2 | 17 | 470 -> 11 ms |
+| torus, 5760 lit triangles | 37 | 60-61 | 18 -> 7 ms |
+| Flurry, full screen (`glFlush` calls a second) | 8 | 28 | |
+
+What programs met: Chess and Flurry (two contexts) draw wholly on the GPU with a right picture; so does
+QEDemo's cube, at the same 33 frames/s as before (its floating windows are the limit). Grapher's 2D window
+uses no OpenGL; its 3D graphs were not tried. SuperTux showed no window and loaded no renderer in 34 s; not
+looked into, and not tried with the switch off.
+
+Two things found on the way:
+- The wrappers around the renderer's procedures passed 8 arguments, but `gldReadPixels` has 10: `glReadPixels`
+  did nothing in a program whose procedures were wrapped. They pass 14 now.
+- CGL gives a format to a program that asks for an accelerated one only with bit 0x100 in the format's flags.
+  Without it Chess took its second choice. The bit is set only with the switch on.
 
 Next, in this order:
-1. several contexts in a program, stencil, scissor, alpha test, face culling, mipmaps, fog, the
-   other texture environments and formats, lines and points (now all "not done");
-2. the program's render target used by the WindowServer as the window's texture, without the two copies;
-3. Tiger's offsets;
+1. the program's render target used by the WindowServer as the window's texture, without the two copies
+   (the first test's figures with a hidden window, 274, 23 and 196 frames/s, say what that could give);
+2. Tiger's offsets;
+3. `GL_COMBINE`, more than two textures, 3D and cube textures, reading depth back;
 4. fragment programs and GLSL, which Core Image and the Dashboard ripple need: the large part.
 
 ## Not done yet
