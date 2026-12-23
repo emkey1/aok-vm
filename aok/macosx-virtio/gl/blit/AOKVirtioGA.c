@@ -19,6 +19,8 @@
  * the framebuffer, or, while the host's GPU draws, into its render target (the plugin's
  * aokMoveDisplay). Anything else is answered kIOReturnUnsupported.
  *
+ * Waiting for the engine is where a screenshot gets the display's pixels from the GPU (forScreenshot).
+ *
  * cc -std=gnu99 -O2 -bundle -o AOKVirtioGA AOKVirtioGA.c -framework IOKit -framework CoreFoundation
  */
 #include <stdio.h>
@@ -26,7 +28,14 @@
 #include <string.h>
 #include <stdarg.h>
 #include <unistd.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <mach-o/dyld.h>
+#include <mach-o/fat.h>
+#include <mach-o/loader.h>
+#include <mach-o/nlist.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreFoundation/CFPlugInCOM.h>
 #include <IOKit/IOKitLib.h>
@@ -91,18 +100,83 @@ static IOReturn openSurface(GA *g, UInt32 id, Target *t)
     return kIOReturnSuccess;
 }
 
-/* On the host's GPU, if it is what draws the display: the GL plugin's render target. Looked up
- * each time, since GL may load the plugin later than this. 0: the framebuffer is what is shown. */
-static int moveOnGPU(UInt32 n, const IOAccelBounds *rects, const IOAccelBounds *from, SInt32 x, SInt32 y)
+/* A function of the GL plugin, which has the display if the host's GPU draws it. Looked up
+ * each time, since GL may load the plugin later than this. */
+static void *ofPlugin(const char *function)
 {
     for (UInt32 i = _dyld_image_count(); i-- > 0; ) {
         const char *name = _dyld_get_image_name(i);
         if (!name || !strstr(name, "AOKVirtioGLDriver")) continue;
-        NSSymbol f = NSLookupSymbolInImage(_dyld_get_image_header(i), "_aokMoveDisplay",
+        NSSymbol f = NSLookupSymbolInImage(_dyld_get_image_header(i), function,
                                            NSLOOKUPSYMBOLINIMAGE_OPTION_BIND | NSLOOKUPSYMBOLINIMAGE_OPTION_RETURN_ON_ERROR);
-        if (f) return ((int (*)(UInt32, const void *, const void *, int, int)) NSAddressOfSymbol(f))(n, rects, from, x, y);
+        if (f) return NSAddressOfSymbol(f);
     }
     return 0;
+}
+
+/* In the plugin's render target. 0: the framebuffer is what is shown. */
+static int moveOnGPU(UInt32 n, const IOAccelBounds *rects, const IOAccelBounds *from, SInt32 x, SInt32 y)
+{
+    int (*f)(UInt32, const void *, const void *, int, int) = ofPlugin("_aokMoveDisplay");
+    return f ? f(n, rects, from, x, y) : 0;
+}
+
+/* Is at in the function of this name, exported or not? The library's file tells: in memory Leopard has
+ * the exported names only. */
+static int inFunction(const void *at, const char *name)
+{
+    Dl_info d;
+    struct stat st;
+    int yes = 0, fd = dladdr(at, &d) && d.dli_fname ? open(d.dli_fname, O_RDONLY) : -1;
+    if (fd < 0) return 0;
+    const char *file = fstat(fd, &st) || st.st_size < 4096 ? MAP_FAILED : mmap(0, st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    close(fd);
+    if (file == MAP_FAILED) return 0;
+    const struct mach_header *h = (const void *) file, *mine = d.dli_fbase;
+    const struct fat_header *fat = (const void *) file;
+    if (fat->magic == FAT_MAGIC) {
+        const struct fat_arch *f = (const void *) (fat + 1);
+        for (UInt32 k = 0; k < fat->nfat_arch; k++)
+            if (f[k].cputype == mine->cputype && f[k].cpusubtype == mine->cpusubtype) h = (const void *) (file + f[k].offset);
+    }
+    if (h->magic == MH_MAGIC) {
+        const struct load_command *c = (const void *) (h + 1);
+        const struct symtab_command *t = 0;
+        UInt32 a = (UInt32) at - (UInt32) mine, start = 0, end = ~0u;     /* the function's; end is the next one's start */
+        for (UInt32 k = 0; k < h->ncmds; k++, c = (const void *) ((const char *) c + c->cmdsize)) {
+            const struct segment_command *g = (const void *) c;
+            if (c->cmd == LC_SYMTAB) t = (const void *) c;
+            if (c->cmd == LC_SEGMENT && !strcmp(g->segname, SEG_TEXT)) a += g->vmaddr;
+        }
+        const struct nlist *n = t ? (const void *) ((const char *) h + t->symoff) : 0;
+        for (UInt32 k = 0; n && k < t->nsyms; k++)
+            if ((n[k].n_type & (N_STAB | N_TYPE)) == N_SECT && !strcmp((const char *) h + t->stroff + n[k].n_un.n_strx, name)) start = n[k].n_value;
+        for (UInt32 k = 0; start && k < t->nsyms; k++)
+            if ((n[k].n_type & (N_STAB | N_TYPE)) == N_SECT && n[k].n_value > start && n[k].n_value < end) end = n[k].n_value;
+        yes = start && a > start && a < end;
+    }
+    munmap((void *) file, st.st_size);
+    return yes;
+}
+
+/* CoreGraphics waits for the engine before it reads the framebuffer for a screenshot, but also when
+ * windows move and the cursor hides, and reading the display back from the GPU takes too long for
+ * those. So: is it CoreGraphics' function for screenshots that waits? It called the caller of
+ * waitComplete (IOKit's IOPSBlitIdle, in between, only jumps here). */
+static int forScreenshot(void **frame)              /* waitComplete's own */
+{
+    static const void *other[8];                    /* return addresses seen that are not in it */
+    static const void *capture;
+    static unsigned n;
+    for (int i = 0; i < 2 && frame; i++) frame = *frame;
+    const void *at = frame ? frame[2] : 0;          /* PowerPC: a function saves its return address in its caller's frame */
+    if (!at) return 0;
+    if (at == capture) return 1;
+    for (int i = 0; i < 8; i++) if (other[i] == at) return 0;
+    int yes = inFunction(at, "_copyDisplayRegionToBuffer");
+    say("waited for by %p%s\n", at, yes ? ", which reads the display" : "");
+    if (yes) capture = at; else other[n++ % 8] = at;
+    return yes;
 }
 
 static IOReturn fillSurface(GA *g, IOBlitRectangles *r, UInt32 colour)
@@ -307,7 +381,15 @@ static IOReturn getBlitter(void *p, IOOptionBits o, IOBlitType t, IOBlitSourceTy
     *b = f;
     return f ? kIOReturnSuccess : kIOReturnUnsupported;
 }
-static IOReturn waitComplete(void *p, IOOptionBits o) { return kIOReturnSuccess; }
+static IOReturn waitComplete(void *p, IOOptionBits o)
+{
+    GA *g = p;
+    if (g->base && forScreenshot(__builtin_frame_address(0))) {
+        int (*f)(UInt8 *, UInt32, UInt32) = ofPlugin("_aokReadDisplay");
+        if (f) f(g->base, g->rowBytes, g->size);
+    }
+    return kIOReturnSuccess;
+}
 
 static IOGraphicsAcceleratorInterface vtable = {
     NULL, queryInterface, addRef, release,

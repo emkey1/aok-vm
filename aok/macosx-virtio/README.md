@@ -473,6 +473,19 @@ Open:
 - A draw the GPU path cannot do would go to the hidden framebuffer and be missing on the
   screen. None has been seen (the plugin's log counts them as "not done").
 
+**Screenshots** (2026-12-23). `screencapture` gave a black picture on Tiger and Leopard: CoreGraphics reads the
+framebuffer (`copyDisplayRegionToBuffer`), and that is not drawn while the kext shows the GPU's render target. It
+waits for the blit engine first (`IOPSBlitIdle`, our `waitComplete`), so that now has the GL plugin copy the
+render target into the framebuffer (`aokReadDisplay`). CoreGraphics also waits when windows move and the cursor
+hides, where a copy would be too slow, so `waitComplete` looks at who called: at most once for each
+caller it finds the function in CoreGraphics' file on disk (in memory, Leopard has no names of private functions). Should
+a CoreGraphics have no function of that name, screenshots are black as before and nothing else changes.
+Tested on 10.4.11 and 10.5.8 (m6): the pictures are the screen's, 0 pixels of 1280x800 differ, also after a window
+moved; a full-screen one takes 0.6-0.9 s on Leopard; 200 window moves cause no copy; with QEDemo running its cube is in the picture.
+On Leopard `screencapture` run over ssh is always black, since it does not reach the WindowServer from there; use
+`sudo launchctl bsexec PID-OF-FINDER screencapture ...`. Programs that read the framebuffer themselves
+(`CGDisplayBaseAddress`; perhaps Screen Sharing) still see nothing; not tested.
+
 ## A demo: `demo/QEDemo.m` (10.4 and 10.5, 2026-12-21)
 
 One Cocoa app, built on Tiger against the 10.4 SDK (`demo/build.sh` in a guest with Xcode), that
@@ -584,7 +597,5 @@ Next, in this order:
 4. fragment programs and GLSL, which Core Image and the Dashboard ripple need: the large part.
 
 ## Not done yet
-- Leopard's own screenshots (`screencapture`) are black while the desktop is drawn on the GPU; the same with and
-  without the sharing above. Not looked into.
 - Sleep/wake is not handled beyond accepting the power attribute. Gamma and the 8-bit
   CLUT are accepted and ignored. Only 32-bit depth is offered.

@@ -202,6 +202,20 @@ int aokMoveDisplay(uint32_t n, const struct gbounds *r, const struct gbounds *fr
     return !G.failed;
 }
 
+/* For the blit engine too: what is on the screen, into the framebuffer, for CoreGraphics to read
+ * there. Returns 0 when it is there already, since the GPU is not what draws the display. */
+int aokReadDisplay(uint8_t *to, uint32_t rb, uint32_t size)
+{
+    if (!G.target || G.failed || owndraw() != 2) return 0;
+    if (rb < G.w * 4 || (uint64_t)rb * G.h > size || !gsubmit(1)) return 0;
+    VGPU3DTransfer t = { G.target, 1, 0, 0, 0, 0, G.w, G.h, 1, 0, G.w * 4, 0 };
+    kern_return_t r = IOConnectMethodScalarIStructureI(gx, kVGPU3DTransfer, 0, sizeof t, &t);
+    if (!r) for (uint32_t y = 0; y < G.h; y++) memcpy(to + y * rb, G.backing + y * G.w, G.w * 4);
+    static int nr;
+    if (r || nr++ < 8) dwsay("gpu: display read back: %x\n", r);
+    return !r;
+}
+
 /* A drawable was attached: the framebuffer at fb, the update's bounds in cur. */
 static void gpuAttach(const uint8_t *fb, uint32_t fbrb)
 {
