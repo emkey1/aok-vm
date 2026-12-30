@@ -4,6 +4,25 @@ One entry a subject, newest thinking first within it; moved here from iSH-AOK's 
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
+- **Upstream check 2026-12-30 (the user: "check AOK VM's upstream properly", then "go ahead with 11.1.5 and the
+  UTM fixes"): QEMU 11.1.5 and two of UTM's fixes on the engine, emkey1/qemu aok-vm b15e6df4b4 (pushed 2026-12-30,
+  not in aok/ENGINE).** b46f090064 merges QEMU 11.1.4 and 11.1.5 (on 11.1.3); two conflicts: cputlb.c (upstream's
+  victim-TLB unlock now after the full entries' swap, our profile count after it) and decode-new.c.inc (our MMX
+  entry after the memory access kept, using upstream's new is_mmx()). For us the merge brings tb_gen_code no longer
+  flushing a full code buffer and retrying in place (the loop then chained a freed TB), PowerPC's CF_NO_GOTO_PTR,
+  x86 ENTER/LEA, and USB/xHCI/display/UEFI checks. Cherry-picked from utmapp/qemu utm-edition: 03e1fc3be8
+  (their 86d8c35035: g3beige's sound interrupts were swapped, volume and mute lagged one write) and b15e6df4b4
+  (their 0953408806: quitting while a snapshot job starts hung qemu_cleanup; the after-answer bottom half is ours
+  too). **Checked on MBP5 (build-1115, scripts g1115.sh, savequit.py, savecheck.py in ~/aok-vm-bench):** every
+  gate identical: PowerPC kit 166 lines, TLBFOLD 0 of 120000, vec, fp, ctxtest 4 PASS; x86 8 of 8 including
+  fptestv's 369966 lines; RISC-V 2 of 2; ARM64 4 of 4 and simdtest. A snapshot save still concludes and lands in
+  the image. **Not reproduced:** the snapshot hang itself (save then quit, 100 runs on the engine before, none
+  hung), and nothing here plays sound on a g3beige, so both fixes stand on reading. Not on a device yet.
+  **Seen and not taken:** utmapp/qemu moved to QEMU 11.2.0 on 2026-12-24 with ~20 fixes of osy's, among them TCTI
+  ported to 11.2's backend interface (needed to follow them to 11.2), VGA shown until a scanout, virtio-gpu fence
+  order and blob-unmap stalls, spice-display-metal's blit bounds, and HVF changes (no use on iOS). UTM's app and
+  tctiSH/qemu: nothing since 2026-11-27; tctiSH's app: background running, loopback tunnels, xcodegen. Open on our
+  side: tctiSH/qemu#11, where the maintainer said on 2026-12-18 "Feel free to add that as a commit here".
 - **Graphics, 2026-12-18 (the user: "work on graphics improvements"; the fixed-function GL fix is another
   session's).** (1) **The 2D display ran at 33 Hz; now 60 (emkey1/qemu aok-vm 05a3c7bbe0, pushed by the user, not
   in aok/ENGINE).** A 2D surface (virtio-vga, virtio-ramfb, VGA, ramfb: every default display) reaches spice
