@@ -15,19 +15,16 @@ pointer fixes.
 - **Leopard's arrow gone** on the virtio display: fixed in the driver (`macosx-virtio`, 32ec3fb8). Install the new kext on
   the M4's Leopard, set VirtioGPUHardwareCursor back to 1, and look.
 - **Pointer:** the dot in a text console (filmed in the simulator, `bench/release-check`) with a real trackpad.
-- **Save and restore of Mac OS 9, Tiger and Leopard** on this build (Alpine and ReactOS came back in the simulator).
+- **Save and restore of Mac OS 9** on this build (Tiger, Leopard, Alpine and ReactOS came back in the simulator; the test
+  machine starts from a CD and has no disk to save on).
 - **Fixed-function GL games** (Neverball, Trigger Rally; Chromium B.S.U., Armagetron and Blobby draw in the simulator): on
   the M4's real GPU, then setup-games.sh may put the five on the GPU (`bench/gl/ff`).
 - **Release notes** are written ("New in build 18"). Check on an iPad what they claim, and take out what does not hold.
 
 ## Bugs
 
-- **OpenBIOS prompt instead of a boot** (`\\:tbxi` not found) now and then on mac99, more often on a busy host. Suspect:
-  OpenBIOS's hfsp_files_open does not zero its hfspfile.
-- **A machine with no disk** (the AOK consoles) fails its auto-save in the background every time, with a misleading
-  error in debug.log ("Parameter 'command.return[0]' is missing").
-- **A failed restore** forgets the saved state. Decide whether it should be kept.
-- **QEMUKit ends the app on a QEMU event it cannot parse.** No machine we make sends one; drop such events instead.
+- **QEMUKit ends the app on a QEMU event it cannot parse** (one it knows by name, with data it does not expect; names it
+  does not know are ignored since QEMUKit 0a62428). No machine we make sends one. The fix is QEMUKit's.
 - **ReactOS wrote nothing on COM1** on an iPad with build 11's gadgets, and does since 11adf734f6; what fixed it is not
   known (`reactos/serial-bisect`, needs the M4).
 - **A second machine started on one engine** (build 10's crash) is refused now; how the app got there is not known.

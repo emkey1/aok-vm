@@ -1,7 +1,7 @@
 # AOK VM 1.0 (release candidate 11)
 ## New in build 18
 * **Mac OS X wakes from sleep**: a Mac OS X machine that went to sleep stayed black until it was restarted (build 17's known problem). A tap wakes it now.
-* **Before you update, shut down your Mac machines**: a Mac OS 9 or Mac OS X machine that an older build saved (suspended) does not come back from that saved state in this build, because the emulated Mac's settings memory has changed. It starts afresh from its disk instead.
+* **Before you update, shut down your Mac machines**: a Mac OS 9 or Mac OS X machine that an older build saved (suspended) does not come back from that saved state in this build, because the emulated Mac's settings memory has changed. If you have one, stop it: that discards the saved state, and it then starts from its disk.
 * **Mac OS X on up to four CPUs**: set a Power Mac G4 (mac99) machine's CPU cores to as many as 4. Mac OS X 10.5 was seen using all four; how much faster that makes it has not been measured.
 * **Mac machines fit the iPad's screen**: a Power Mac starts with a screen of the iPad's own shape, not a 4:3 or 16:10 box in the middle of it.
 * **A mouse or trackpad works in Mac OS X**, also one shared from a Mac with Universal Control. The pointer used to disappear over the machine's screen and move nothing.
@@ -10,6 +10,8 @@
 * **Port forwards**: several connections to a forwarded port at the same moment were mostly refused on iPadOS and iOS 27 (seen in the simulator); they all get through now. And the fix that build 16's notes announced, for connections from a computer on the device's USB cable, was left out of builds 16 and 17 by mistake; it is in this one.
 * **Low memory**: when the device runs short of memory, the app now pauses the machine before it saves it, and asks whether to resume it or leave it paused. It used to run on, and lost what it did after the save if iOS then ended the app.
 * **Vulkan machines in the background**: a machine that uses Vulkan and keeps running in the background no longer loses its graphics device.
+* **Power Macs that stopped at a `0 >` prompt**: now and then a Mac OS 9 or Mac OS X machine stopped at a white screen with that prompt instead of starting, more often on a busy device, because its firmware had missed the hard disk. Starting it again helped. It no longer happens.
+* **A saved machine is not forgotten when it cannot be brought back**: if restoring it fails, the saved state is kept and the message says so. Start the machine to try again, or stop it to discard the state and start from its disk.
 * **QEMU 11.1.5**: the engine has QEMU 11.1.4's and 11.1.5's fixes, and two of UTM's: for the sound of a beige Power Mac G3, and for quitting while a saved state is being written.
 ## New in build 17
 * **Every gadget engine a little faster again**: a step can now take a value from up to 15 steps back while it is still in a register, not only from the step just before it. Measured on a Mac with the same 19 jobs as build 16: ARM64 and RISC-V machines take about 3 to 7% less time, x86 about 1%; PowerPC Linux about 2.5%.
