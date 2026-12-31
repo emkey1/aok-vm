@@ -4,8 +4,8 @@
   whether the app still runs and lists crash reports. Two or three simulators at a time on MBP5; not on the laptop,
   where two simulators starting took the load to 500 (2026-12-31).
 - `simrestore.sh UDID MACHINE.utm [BOOT_S]`: boots, saves in the background, ends the app, starts it again; the picture
-  6 s later must be the one from before. Build 18: Alpine ARM64 and x86-64, ReactOS, Tiger and Leopard all came back
-  (200 and 260 s to boot the last two).
+  6 s later must be the one from before. Build 18: Alpine ARM64 and x86-64, ReactOS, Tiger, Leopard and Mac OS 9.2.2 from
+  a hard disk all came back (200, 260 and 100 s to boot the last three). With engine 57752c470b: Leopard and Mac OS 9.
 - `simrefuse.sh UDID MACHINE.utm [BOOT_S]`: a saved state that QEMU refuses is kept, and the machine comes back from it
   once it fits again.
 - `coldboots.py ENGINE PC-BIOS DISK N JOBS`: hundreds of cold Power Mac starts of a macOS build of the engine, counting

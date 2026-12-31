@@ -15,8 +15,6 @@ pointer fixes.
 - **Leopard's arrow gone** on the virtio display: fixed in the driver (`macosx-virtio`, 32ec3fb8). Install the new kext on
   the M4's Leopard, set VirtioGPUHardwareCursor back to 1, and look.
 - **Pointer:** the dot in a text console (filmed in the simulator, `bench/release-check`) with a real trackpad.
-- **Save and restore of Mac OS 9** on this build (Tiger, Leopard, Alpine and ReactOS came back in the simulator; the test
-  machine starts from a CD and has no disk to save on).
 - **Fixed-function GL games** (Neverball, Trigger Rally; Chromium B.S.U., Armagetron and Blobby draw in the simulator): on
   the M4's real GPU, then setup-games.sh may put the five on the GPU (`bench/gl/ff`).
 - **Release notes** are written ("New in build 18"). Check on an iPad what they claim, and take out what does not hold.
