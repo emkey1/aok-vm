@@ -6,7 +6,7 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
 
 - **Upstream check 2026-12-30 (the user: "check AOK VM's upstream properly", then "go ahead with 11.1.5 and the
   UTM fixes"): QEMU 11.1.5 and two of UTM's fixes on the engine, emkey1/qemu aok-vm b15e6df4b4 (pushed 2026-12-30,
-  not in aok/ENGINE).** b46f090064 merges QEMU 11.1.4 and 11.1.5 (on 11.1.3); two conflicts: cputlb.c (upstream's
+  in aok/ENGINE since 2026-12-31).** b46f090064 merges QEMU 11.1.4 and 11.1.5 (on 11.1.3); two conflicts: cputlb.c (upstream's
   victim-TLB unlock now after the full entries' swap, our profile count after it) and decode-new.c.inc (our MMX
   entry after the memory access kept, using upstream's new is_mmx()). For us the merge brings tb_gen_code no longer
   flushing a full code buffer and retrying in place (the loop then chained a freed TB), PowerPC's CF_NO_GOTO_PTR,
@@ -24,8 +24,8 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   tctiSH/qemu: nothing since 2026-11-27; tctiSH's app: background running, loopback tunnels, xcodegen. Open on our
   side: tctiSH/qemu#11, where the maintainer said on 2026-12-18 "Feel free to add that as a commit here".
 - **Graphics, 2026-12-18 (the user: "work on graphics improvements"; the fixed-function GL fix is another
-  session's).** (1) **The 2D display ran at 33 Hz; now 60 (emkey1/qemu aok-vm 05a3c7bbe0, pushed by the user, not
-  in aok/ENGINE).** A 2D surface (virtio-vga, virtio-ramfb, VGA, ramfb: every default display) reaches spice
+  session's).** (1) **The 2D display ran at 33 Hz; now 60 (emkey1/qemu aok-vm 05a3c7bbe0, pushed by the user, in
+  aok/ENGINE).** A 2D surface (virtio-vga, virtio-ramfb, VGA, ramfb: every default display) reaches spice
   only at QEMU's 30 ms console refresh. GL scanouts don't wait for it. While the picture changes the refresh
   now runs every 16 ms, and it falls back to 30 ms after 128 ms without a change. Measured end to end in the
   simulator on MBP5 (`bench/gfx-2d`: the RISC-V display machine printing a counter flat out, the screen
