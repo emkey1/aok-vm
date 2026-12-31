@@ -19,8 +19,6 @@ pointer fixes.
 - **Fixed-function GL games** (Neverball, Trigger Rally; Chromium B.S.U., Armagetron and Blobby draw in the simulator): on
   the M4's real GPU, then setup-games.sh may put the five on the GPU (`bench/gl/ff`).
 - **Release notes** are written ("New in build 18"). Check on an iPad what they claim, and take out what does not hold.
-- **virglrenderer's two fixes for Mac OS X guests** (`macosx-virtio/host`) are in the app and not on the fork: push
-  `aok-be-argb` to emkey1/virglrenderer and point `patches/sources` at it (needs the user's word).
 
 ## Bugs
 
