@@ -14,11 +14,11 @@ pointer fixes.
   connections at once; Mac OS X waking on a tap; Leopard with four CPUs, and brew without the CFGetHostUUID lines.
 - **Leopard's arrow gone** on the virtio display: fixed in the driver (`macosx-virtio`, 32ec3fb8). Install the new kext on
   the M4's Leopard, set VirtioGPUHardwareCursor back to 1, and look.
-- **Pointer:** the dot in a text console and the relative fallback have to be seen with a real trackpad.
+- **Pointer:** the dot in a text console (filmed in the simulator, `bench/release-check`) with a real trackpad.
+- **Save and restore of Mac OS 9, Tiger and Leopard** on this build (Alpine and ReactOS came back in the simulator).
 - **Fixed-function GL games** (Neverball, Trigger Rally; Chromium B.S.U., Armagetron and Blobby draw in the simulator): on
   the M4's real GPU, then setup-games.sh may put the five on the GPU (`bench/gl/ff`).
-- **Release notes:** take out build 17's known problem (sleep); a Mac OS X or Mac OS 9 state saved by an older build does
-  not restore (the NVRAM changed size); the USB cable fix that build 16's notes announced is only in from this build.
+- **Release notes** are written ("New in build 18"). Check on an iPad what they claim, and take out what does not hold.
 - **virglrenderer's two fixes for Mac OS X guests** (`macosx-virtio/host`) are in the app and not on the fork: push
   `aok-be-argb` to emkey1/virglrenderer and point `patches/sources` at it (needs the user's word).
 
