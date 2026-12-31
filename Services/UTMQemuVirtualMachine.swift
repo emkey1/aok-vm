@@ -294,7 +294,28 @@ extension UTMQemuVirtualMachine {
                 return UTMQemuVirtualMachineError.qemuError(NSLocalizedString("Suspend is not supported when an emulated NVMe device is active.", comment: "UTMQemuVirtualMachine"))
             }
         }
+        if await !hasBlockDevices {
+            return UTMQemuVirtualMachineError.qemuError(NSLocalizedString("Suspend is not supported without a disk, because the state is saved on one.", comment: "UTMQemuVirtualMachine"))
+        }
         return nil
+    }
+    
+    /// QEMU keeps a saved state in a disk image. A VM that only boots a kernel from files has none, and QEMU's
+    /// empty list of them comes back from QEMUKit as "Parameter 'command.return[0]' is missing".
+    @MainActor private var hasBlockDevices: Bool {
+        // the UEFI variables are an image too, and QEMU arguments can add one
+        let driveOptions = ["-drive", "-blockdev", "-hd", "-cdrom", "-fd", "-sd", "-mtdblock", "-pflash"]
+        if config.qemu.hasUefiBoot || config.qemu.additionalArguments.contains(where: { argument in
+            driveOptions.contains { argument.string.contains($0) }
+        }) {
+            return true
+        }
+        return config.drives.contains { drive in
+            switch drive.imageType {
+            case .disk, .cd: return true
+            case .none, .bios, .linuxKernel, .linuxInitrd, .linuxDtb: return false
+            }
+        }
     }
     
     private func _start(options: UTMVirtualMachineStartOptions) async throws {
