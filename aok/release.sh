@@ -47,6 +47,9 @@ if [ "$1" != publish ] && [ "$TRIAGED" != "$B" ]; then
     exit 1
 fi
 
+# The sysroot must hold our own libraries (app/libs-manifest.sh), and later the archive must have them.
+bash "$R/aok/app/libs-manifest.sh" check
+
 # The archive: again only if it was made from another commit (or from uncommitted changes).
 if [ "$(cat "$ARCHIVE/aok-commit" 2> /dev/null)" != "$HEAD" ] || ! git diff --quiet HEAD; then
     rm -rf "$ARCHIVE" "$OUT/appstore-$B"
@@ -59,6 +62,8 @@ if [ "$(cat "$ARCHIVE/aok-commit" 2> /dev/null)" != "$HEAD" ] || ! git diff --qu
 fi
 built=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ARCHIVE/Products/Applications/AOK VM.app/Info.plist")
 [ "$built" = "$B" ] || { echo "the archive is build $built, Build.xcconfig says $B" >&2; exit 1; }
+
+bash "$R/aok/app/libs-manifest.sh" check "$ARCHIVE/Products/Applications/AOK VM.app"
 
 # The App Store IPA.
 # Named for the product (AOK VM.ipa since build 7, UTM SE.ipa before).

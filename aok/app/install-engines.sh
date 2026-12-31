@@ -24,7 +24,7 @@ PLAT=ios-tci
 case $1 in ios-tci|ios_simulator-tci) PLAT=$1; shift ;; esac
 PREFIX=$E/UTM/sysroot-$PLAT-arm64
 STOCK=$E/stock-$PLAT
-OUT=$E/qemu-out-$PLAT${AOK_GL:+-gl}     # AOK_GL=1: the build with OpenGL and virglrenderer
+OUT=$E/qemu-out-$PLAT${AOK_GL:+-gl}${TAG:+-$TAG}     # AOK_GL=1: the build with OpenGL and virglrenderer
 ARCHS="riscv64 aarch64 x86_64 ppc ppc64"
 FILES="opensbi-riscv64-generic-fw_dynamic.bin edk2-riscv-code.fd edk2-riscv-vars.fd"
 

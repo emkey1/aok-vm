@@ -14,13 +14,19 @@
 # sysroot-PLATFORM-arm64 unpacked in it (the Sysroot-PLATFORM-arm64 artifact of UTM's Build workflow), Xcode,
 # and Homebrew's meson ninja pkg-config. The build directories hold absolute paths: moving engines/ means
 # deleting engines/build-qemu-* (the next run configures them again).
+#
+# SRC=DIR builds another QEMU tree than src-aok, and TAG=NAME keeps its build and output directories apart
+# (engines/build-qemu-PLATFORM-gl-NAME), so that a release can be built beside someone else's work;
+# install-engines.sh takes the same TAG.
 set -e
 W=${W:-$HOME/aok-vm-bench}
 E=$W/engines
 PLAT=ios-tci
 case $1 in ios-tci|ios_simulator-tci) PLAT=$1; shift ;; esac
 PREFIX=$E/UTM/sysroot-$PLAT-arm64
-OUT=$E/qemu-out-$PLAT${AOK_GL:+-gl}
+OUT=$E/qemu-out-$PLAT${AOK_GL:+-gl}${TAG:+-$TAG}
+SRC=${SRC:-$W/src-aok}
+B=$E/build-qemu-$PLAT${AOK_GL:+-gl}${TAG:+-$TAG}
 export PATH=/opt/homebrew/bin:$PATH
 
 # The sysroot's .pc files name the CI machine's path. A corrected copy, so that the sysroot stays as shipped.
@@ -54,9 +60,9 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 # GL=1: with OpenGL (UTM's ANGLE-backed epoxy) and virglrenderer, which needs the GL port (in the aok-vm branch).
 GL="--disable-opengl --disable-virglrenderer"
 [ -n "$AOK_GL" ] && GL="--enable-opengl --enable-virglrenderer --disable-dbus-display"
-mkdir -p "$E/build-qemu-$PLAT${AOK_GL:+-gl}" && cd "$E/build-qemu-$PLAT${AOK_GL:+-gl}"
+mkdir -p "$B" && cd "$B"
 if [ ! -f build.ninja ] || [ "$1" = configure ]; then
-    "$W/src-aok/configure" --prefix="$OUT" --host=aarch64-apple-darwin --cross-prefix="" --objcc="$OBJCC" \
+    "$SRC/configure" --prefix="$OUT" --host=aarch64-apple-darwin --cross-prefix="" --objcc="$OBJCC" \
         --enable-shared-lib --disable-cocoa --disable-sdl --disable-coreaudio --disable-slirp-smbd \
         --enable-ucontext --with-coroutine=libucontext \
         --enable-tcg-threaded-interpreter --target-list=riscv64-softmmu,aarch64-softmmu,x86_64-softmmu,ppc-softmmu,ppc64-softmmu \
