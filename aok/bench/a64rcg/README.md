@@ -9,6 +9,7 @@ is in `~/git/qemu-rcg-a64` (a worktree of `~/git/qemu-rcg-te`), on top of tctish
 | 2 | `rcg-a64-skeleton` | the shared C helpers; the A64 generator, decoder, translator and test, ADD and SUB only |
 | 3 | `rcg-a64-integer` | the rest of the integer data processing between registers: 376 gadgets, 4477 cases |
 | 4 | `rcg-a64-cond` | the conditional selects, compares and branches, and compare joined to branch: 1032 gadgets, 6012 cases |
+| 5 | `rcg-a64-ldst` | the loads and stores of X and W registers, single and in pairs, with `rcg-faults`: 1194 gadgets, 7633 cases |
 
 `scripts.txt` holds every script, each under a `==> path` line.
 
@@ -63,6 +64,24 @@ is in `~/git/qemu-rcg-a64` (a worktree of `~/git/qemu-rcg-te`), on top of tctish
 - `m4-a64-ctl3.sh` with `ctl3-patch.py`: a kind's gadgets take their condition the wrong way when the guest's
   X28 holds what the test's first start puts there. Counts are predictable exactly: the B.cond control also
   changes the cases where B.cond follows an instruction it does not join.
+
+## PR 5: loads and stores
+- `kern.sh` (on the Air) generates the cases, builds the three kernels on camd and puts them in the M4's
+  `~/rcgtests-a64/pr5`; `push.sh` sends the worktree's diff and builds. `m4-a64-test5.sh` runs everything, in
+  about 25 s. **Run `push.sh` after any control**: `m4-a64-ctl5.sh` leaves its last control in `build-a64`.
+- The test's memory is 2 MiB mapped at a fixed address, since a base register shows it in the hashes.
+- `rcg-faults` runs on SP_EL0, so an abort has a stack of its own (SP_EL1) whatever a case has in SP. After
+  setting SCTLR_EL1.A it must touch the page again: the write empties the TLB, and the helper that refills it
+  checks alignment itself, which hid the missing check for single accesses until a control showed it.
+- `m4-a64-ctl5.sh` with `ctl5-patch.py`, then `ctl5-run.sh`: X28 alone does not spare the harness here, whose
+  own loads and stores run with the case's X28. The controls also ask that the address is in the test's
+  memory. `expect5.py` works out which cases must change and names any that differ from that.
+- The syndrome for stage 2 faults cannot be seen at EL1. `syn.sh` compares the `-d op` insn_start lines.
+- Copied QEMU binaries need `-L` for their ROMs, and a broken guest can print without end: give each a limit.
+
+Results as committed (0a0e19af6c): all matches, 1194 of 1194 gadgets taken in both orders, `rcg-faults` 0 of 184961
+checks failed with 13756 aborts, controls 786, 496, 1282 and 342 as predicted, fault controls 186, 999, 999 and 999,
+Alpine agrees (26.7 s with RCG, 43.2 s without, one run with x86's tests beside it).
 
 Results as committed (5a68844f17): all matches with and without chaining, 1032 of 1032 gadgets taken, no
 unjoined setter, controls 29, 8, 10, 168, 252 and 280 as predicted, Alpine boots and agrees (about 22% less

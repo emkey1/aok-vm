@@ -1046,3 +1046,199 @@ wait
 cmp -s alp.off alp.on && echo "Alpine: RCG on gives the same output as RCG off ($(wc -l < alp.on) lines)" || { echo "Alpine: OUTPUT DIFFERS"; diff alp.off alp.on | head -20; }
 echo ALP-DONE
 
+==> a64/pr5/kern.sh
+#!/bin/bash
+# kern.sh: generate the cases, build the three test kernels on camd, put them on the M4
+set -e
+S=/private/tmp/claude-501/s/314547202889/scratchpad; cd ~/git/qemu-rcg-a64
+mkdir -p $S/k; G=target/arm/tcg/rcg-gen.py
+python3 $G --check
+python3 $G --insn-tests $S/k/rcg-insns.h --branch-tests $S/k/rcg-branch.h --fault-tests $S/k/rcg-faults.h
+cp tests/tcg/aarch64/system/{rcg-test.h,rcg-insns.c,rcg-branch.c,rcg-faults.c} $S/k/
+ssh -n camd 'mkdir -p ~/rcg-a64-ldst && cp -n ~/rcg-a64/{boot.S,kernel.ld,minilib.h,printf.c} ~/rcg-a64-ldst/ 2>/dev/null; sed "s/rcg-insns rcg-branch; do/rcg-insns rcg-branch rcg-faults; do/; s/-size rcg-insns rcg-branch;/-size rcg-insns rcg-branch rcg-faults;/" ~/rcg-a64/build.sh > ~/rcg-a64-ldst/build.sh'
+scp -q $S/k/* camd:rcg-a64-ldst/
+ssh -n camd 'bash ~/rcg-a64-ldst/build.sh'
+scp -q camd:rcg-a64-ldst/rcg-{insns,branch,faults} $S/
+ssh -n m4 'mkdir -p ~/rcgtests-a64/pr5'
+scp -q $S/rcg-{insns,branch,faults} m4:rcgtests-a64/pr5/
+echo KERN-OK
+
+==> a64/pr5/push.sh
+#!/bin/bash
+# push.sh: the worktree's diff to the M4 and an incremental build there
+cd ~/git/qemu-rcg-a64
+git add -N tests/tcg/aarch64/system/rcg-faults.c 2>/dev/null
+git diff fcf9d302d6 > /private/tmp/claude-501/s/314547202889/scratchpad/a64.diff
+scp -q /private/tmp/claude-501/s/314547202889/scratchpad/a64.diff m4:aok-vm-bench/a64.diff
+ssh -n m4 'cd ~/aok-vm-bench && bash m4-a64.sh fresh'
+
+==> a64/pr5/m4-a64-test5.sh
+#!/bin/bash
+# PR 5's test on the M4: rcg-insns, rcg-branch and rcg-faults under the JIT, TCTI alone and TCTI with RCG
+# (ordered and plain), on -cpu max and cortex-a72 (no LSE2 in the guest); then --coverage over the traces.
+# m4-a64-test5.sh [BUILD]   (default build-a64)
+B=~/aok-vm-bench/${1:-build-a64}; Q=$B/qemu-system-aarch64-unsigned; S=~/aok-vm-bench/src-a64
+cd ~/rcgtests-a64/pr5 || exit 1
+rm -f out.* trace.* branch.* faults.*
+run() { # run KERNEL OUT ACCEL CPU [extra]
+  local k=$1 o=$2 a=$3 c=$4 s=$(date +%s); shift 4
+  $Q -accel tcg,$a -M virt -cpu $c -display none -monitor none -chardev file,path=$o,id=output \
+    -semihosting-config enable=on,target=native,chardev=output "$@" -kernel $k 2> $o.err
+  echo "$o ($k, $a, $c) exit $? in $(( $(date +%s) - s ))s, $(wc -l < $o | tr -d ' ') lines: $(grep -v ': [0-9a-f]*$' $o | tail -1 | cut -c1-150)"
+}
+T="-trace rcg_insn -trace rcg_jumps -D"
+R=tcti=on,rcg=on
+run rcg-insns out.jit tcti=off max & run rcg-insns out.off tcti=on,rcg=off max &
+run rcg-insns out.ord $R max $T trace.ord.i & run rcg-insns out.plain $R,tcti-ordered=off max $T trace.plain.i &
+run rcg-insns out.a72off tcti=on,rcg=off cortex-a72 & run rcg-insns out.a72 $R cortex-a72 $T trace.a72.i &
+wait
+run rcg-faults faults.jit tcti=off max & run rcg-faults faults.off tcti=on,rcg=off max &
+run rcg-faults faults.ord $R max $T trace.ord.f & run rcg-faults faults.plain $R,tcti-ordered=off max $T trace.plain.f &
+run rcg-faults faults.a72 $R cortex-a72 $T trace.a72.f &
+run rcg-branch branch.off tcti=on,rcg=off max -d nochain & run rcg-branch branch.on $R max -d nochain &
+wait
+differ() { paste -d'\t' $1 $2 | awk -F'\t' '$1 != $2' | wc -l | tr -d ' '; }
+for n in jit ord plain a72 a72off; do echo "$n: $(differ out.$n out.off) of $(wc -l < out.off | tr -d ' ') lines differ from TCTI without RCG"; done
+grep -E '(^|; )(b\.[a-z]+|cbn?z|tbn?z) ' out.off > branch.ref
+for n in off on; do echo "branch $n: $(differ branch.$n branch.ref) of $(wc -l < branch.ref | tr -d ' ') differ"; done
+nm $Q > nm.a64
+for o in ordered:ord plain:plain; do
+  python3 $S/target/arm/tcg/rcg-gen.py --coverage ${o%%:*} nm.a64 trace.${o#*:}.i trace.${o#*:}.f | tail -4
+done
+echo "rcg_insn events, insns and faults: $(grep -c rcg_insn trace.ord.i) $(grep -c rcg_insn trace.ord.f)"
+echo "distinct hashes: $(cut -d: -f2 out.off | sort -u | wc -l | tr -d ' ')"
+echo TEST-DONE
+
+==> a64/pr5/m4-a64-ctl5.sh
+#!/bin/bash
+# m4-a64-ctl5.sh CTL...: each control in its own copy of the source and build, side by side
+cd ~/aok-vm-bench; export PATH=$HOME/aok-vm-bench/venv/bin:/opt/homebrew/bin:$PATH
+P=~/rcgtests-a64/pr5
+for c in "$@"; do
+  d=src-a64; (cd $d && git stash list >/dev/null)
+  cp $d/target/arm/tcg/rcg-gen.py $P/keep.gen; cp $d/target/arm/tcg/rcg.c.inc $P/keep.c; cp $d/tcg/aarch64-tcti/rcg_core.py $P/keep.core
+  python3 $P/ctl5-patch.py $c ~/aok-vm-bench/src-a64 && ninja -C build-a64 qemu-system-aarch64-unsigned > $P/ctl.$c.log 2>&1 || { echo "$c: BUILD FAILED"; tail -5 $P/ctl.$c.log; }
+  cp build-a64/qemu-system-aarch64-unsigned $P/qemu.$c
+  cp $P/keep.gen $d/target/arm/tcg/rcg-gen.py; cp $P/keep.c $d/target/arm/tcg/rcg.c.inc; cp $P/keep.core $d/tcg/aarch64-tcti/rcg_core.py
+done
+echo CTL-BUILT
+
+==> a64/pr5/ctl5-patch.py
+#!/usr/bin/env python3
+# ctl5-patch.py CTL SRC: breaks SRC's load and store gadgets one way. value, store, addr and wback break a
+# gadget only while the guest's X28 holds what rcg-insns' first start puts there and the address is in the test's region (or literal), which spares the test
+# program's own loads and stores; early, cross, device, checked, syn and nolse2 change nothing it can see.
+import sys
+ctl, src = sys.argv[1:]
+def edit(path, reps):
+    p = f"{src}/{path}"; s = open(p).read()
+    for old, new, n in reps:
+        assert s.count(old) == n, (s.count(old), old)
+        s = s.replace(old, new)
+    open(p, "w").write(s)
+G = "target/arm/tcg/rcg-gen.py"; C = "target/arm/tcg/rcg.c.inc"
+hook = '''def ctl_flip(g, reg):
+    magic = 0x0101010101010101 * 29 + 28
+    g.emit(f"ldr x26, [{g.env}, %[ctl]]", f"movz x27, #{magic & 0xffff}",
+           *(f"movk x27, #{magic >> s & 0xffff}, lsl #{s}" for s in (16, 32, 48)),
+           "cmp x26, x27", "cset x26, eq")
+    if g.lit is False:
+        g.emit(f"lsr x27, {ADDR}, #21", "cmp x27, #0x203", "csel x26, x26, xzr, eq")
+    g.emit(f"eor {reg}, {reg}, x26")
+
+
+def write_back(g, spec):'''
+base = [("def write_back(g, spec):", hook, 1),
+        ("    address(g, spec)\n", "    g.lit = spec.addr == 'lit'\n    address(g, spec)\n", 2),
+        ('BODY_OPERANDS = {', 'BODY_OPERANDS = {\n    "ctl": "offsetof(CPUARMState, xregs[28])",', 1)]
+if ctl == "value":
+    edit(G, base + [
+        ('        g.write_reg(R, "d")\n    elif spec.op.startswith("strz"):',
+         '        ctl_flip(g, R)\n        g.write_reg(R, "d")\n    elif spec.op.startswith("strz"):', 1),
+        ('            g.load128(R, T, ADDR, aligned=False)\n',
+         '            g.load128(R, T, ADDR, aligned=False)\n            ctl_flip(g, T)\n', 1),
+        ('            g.write_reg(T, "d")\n            g.write_reg(R, "d2")',
+         '            ctl_flip(g, R)\n            g.write_reg(T, "d")\n            g.write_reg(R, "d2")', 1)])
+elif ctl == "store":
+    edit(G, base + [
+        ('        g.store("xzr", ADDR, width)', '        g.emit(f"mov {R}, xzr")\n        ctl_flip(g, R)\n        g.store(R, ADDR, width)', 1),
+        ('        g.read_reg(R, "t")\n        g.store(R, ADDR, width)', '        g.read_reg(R, "t")\n        ctl_flip(g, R)\n        g.store(R, ADDR, width)', 1),
+        ('            g.store128("xzr", "xzr", ADDR, aligned=False)', '            g.emit(f"mov {R}, xzr")\n            ctl_flip(g, R)\n            g.store128("xzr", R, ADDR, aligned=False)', 1),
+        ('            g.store("xzr", ADDR, 64)', '            g.emit(f"mov {R}, xzr")\n            ctl_flip(g, R)\n            g.store(R, ADDR, 64)', 1),
+        ('        g.read_reg(T, "t2")\n', '        g.read_reg(T, "t2")\n        ctl_flip(g, T)\n', 1)])
+elif ctl == "addr":
+    edit(G, base + [("    address(g, spec)\n", "    address(g, spec)\n    ctl_flip(g, ADDR)\n", 2)])
+elif ctl == "wback":
+    edit(G, base + [('        g.write_reg(ADDR, "n")\n', '        ctl_flip(g, ADDR)\n        g.write_reg(ADDR, "n")\n', 1)])
+elif ctl == "early":      # the pre-indexed base written before the access
+    edit(G, [('            g.define(ADDR)\n', '            g.define(ADDR)\n            g.write_reg(ADDR, "n")\n', 1)])
+elif ctl == "cross":      # only the first byte's page is looked up
+    edit("tcg/aarch64-tcti/rcg_core.py", [("size=size", "size=1", 3)])
+elif ctl == "device":     # MO_ALIGN_TLB_ONLY lost
+    edit(C, [("    memop &= ~MO_SIGN;\n", "    memop &= ~(MO_SIGN | MO_ALIGN_TLB_ONLY | MO_AMASK);\n", 1)])
+elif ctl == "checked":    # SCTLR_ELx.A not left to TCG
+    edit(C, [("s->mte_active[0] || s->align_mem ||", "s->mte_active[0] ||", 1)])
+elif ctl == "syn":        # stores' syndromes not recorded
+    edit(C, [("                              int rt)\n{\n    disas_set", "                              int rt)\n{\n    if (rt == 30) {\n        return;\n    }\n    disas_set", 1)])
+elif ctl == "nolse2":     # as on a host without LSE2
+    edit(C, [("!(cpuinfo & CPUINFO_LSE2)", "true", 1)])
+else:
+    sys.exit("unknown control")
+
+==> a64/pr5/ctl5-run.sh
+#!/bin/bash
+# runs the control builds, each guest for at most 60 s
+cd ~/rcgtests-a64/pr5; G=~/aok-vm-bench/src-a64/target/arm/tcg/rcg-gen.py
+L="-L $HOME/aok-vm-bench/build-a64/qemu-bundle/usr/local/share/qemu -L $HOME/aok-vm-bench/build-a64/pc-bios"
+Q() { local b=$1 k=$2 o=$3; shift 3; perl -e 'alarm 60; exec @ARGV' ./qemu.$b $L -accel tcg,tcti=on,rcg=on -M virt -cpu max -display none -monitor none -chardev file,path=$o,id=output -semihosting-config enable=on,target=native,chardev=output "$@" -kernel $k 2>$o.err; echo "$b $k exit $?" >> ctl.exits; }
+rm -f ctl.exits ctl.*.i ctl.*.f
+for c in value store addr wback; do Q $c rcg-insns ctl.$c.i & done
+Q nolse2 rcg-insns ctl.nolse2.i -trace rcg_insn -trace rcg_jumps -D trace.nolse2 &
+for c in early cross device checked nolse2; do Q $c rcg-faults ctl.$c.f & done; wait
+sort ctl.exits
+for c in value store addr wback; do python3 expect5.py $G $c ctl.$c.i out.off; done
+echo "nolse2: $(paste -d'\t' ctl.nolse2.i out.off | awk -F'\t' '$1 != $2' | wc -l) lines differ"
+nm qemu.nolse2 > nm.nolse2; python3 $G --coverage ordered nm.nolse2 trace.nolse2 | tr '\n' ' '; echo
+for c in early cross device checked nolse2; do echo "== $c: $(tail -1 ctl.$c.f); cases that fail: $(grep FAIL ctl.$c.f | sed 's/^FAIL: //; s/, -*[0-9]* bytes from.*//' | sort -u | wc -l)"; grep FAIL ctl.$c.f | sed 's/.* bytes from the boundary, //' | sort | uniq -c; done
+echo CTL-RUN-DONE
+
+==> a64/pr5/expect5.py
+#!/usr/bin/env python3
+# expect5.py GEN CTL OUT OFF: the cases whose lines differ between OUT and OFF against those CTL should change
+import importlib.util, sys
+sys.dont_write_bytecode = True
+gen, ctl, out, off = sys.argv[1:]
+sp = importlib.util.spec_from_file_location("g", gen); g = importlib.util.module_from_spec(sp); sp.loader.exec_module(g)
+def regs(c):
+    w = c.words[0]; return w & 31, w >> 10 & 31
+want = set()
+for i, c in enumerate(g.insn_cases()):
+    name = c.name; mn = name.split()[0]
+    lit = mn in ("ldr", "ldrsw") and ", pc" in name
+    if not c.mem and not lit: continue
+    rt, rt2 = regs(c); pair = mn[:3] in ("ldp", "stp", "ldn", "stn")
+    store = bool(c.mem and c.mem.store)
+    if pair: gadget = (rt == 31) == (rt2 == 31) if store else rt != 31 and rt2 != 31
+    else: gadget = store or rt != 31
+    if not gadget or (c.mem and 28 in (c.mem.base, c.mem.index)): continue
+    wb = "!" in name or "], #" in name
+    if {"value": not store, "store": store, "addr": True, "wback": wb}[ctl]: want.add(i)
+a = open(out).read().splitlines(); b = open(off).read().splitlines(); assert len(a) == len(b), (len(a), len(b))
+got = {i for i in range(len(a)) if a[i] != b[i]}
+print(f"{ctl}: {len(got)} cases changed, {len(want)} expected, {len(got - want)} unexpected, {len(want - got)} missed",
+      [b[i].split(':')[0] for i in sorted(got ^ want)[:6]])
+
+==> a64/pr5/syn.sh
+#!/bin/bash
+# the insn_start line of each case's instruction, with the syndrome it records, with RCG and without, and with
+# the control that drops X30's
+cd ~/rcgtests-a64/pr5; B=~/aok-vm-bench/build-a64
+L="-L $B/qemu-bundle/usr/local/share/qemu -L $B/pc-bios"
+A=$(nm rcg-insns 2>/dev/null | awk '/rcg_insn_slot/ {print $1}'); A=${A:-000000004000007c}
+one() { perl -e 'alarm 100; exec @ARGV' $1 $L -accel tcg,tcti=on,rcg=$2 -M virt -cpu max -display none -monitor none -chardev file,path=/dev/null,id=output -semihosting-config enable=on,target=native,chardev=output -d op -dfilter 0x40000000+0x200 -D /dev/stdout -kernel rcg-insns | grep "^ ---- 0*$3 " > $4; }
+P=$(printf '%s' ${A: -3})
+one $B/qemu-system-aarch64-unsigned off "[0-9a-f]*$P" syn.off & one $B/qemu-system-aarch64-unsigned on "[0-9a-f]*$P" syn.on & one ./qemu.syn on "[0-9a-f]*$P" syn.ctl & wait
+wc -l syn.off syn.on syn.ctl; head -2 syn.off; echo "distinct syndromes: $(awk '{print $4}' syn.off | sort -u | wc -l)"
+cmp syn.on syn.off && echo "syndromes: same with RCG as without"
+echo "control: $(paste -d'\t' syn.ctl syn.off | awk -F'\t' '$1 != $2' | wc -l) differ"
+echo SYN-DONE
