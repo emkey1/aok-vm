@@ -1179,7 +1179,8 @@ fi
 # "Applications" entry is a labwc pipemenu -- labwc runs list-apps.sh and
 # expects an <openbox_pipe_menu> XML fragment on stdout, regenerated every
 # time that submenu opens -- so whatever gets apt-installed later shows up
-# automatically, no menu.xml edits needed.
+# automatically, no menu.xml edits needed. (Since 2026-12-31 only for a menu.xml
+# the user has edited, or a labwc before 0.8.3: see root-menu.sh below.)
 #
 # Root-caused on-device (m4pt, /tmp/ish-wayland-debug.log): labwc enforces a
 # hard PIPEMENU_TIMEOUT_IN_MS of 4000ms (src/menu/menu.c upstream) and kills
@@ -1251,7 +1252,9 @@ done
 echo '<openbox_pipe_menu>'
 # The panel's switch (panel.sh), labelled by whether waybar is running now.
 if command -v waybar >/dev/null 2>&1; then
-    if pgrep -u "$(id -u)" -x waybar >/dev/null 2>&1; then panel_label="Hide Panel"; else panel_label="Show Panel"; fi
+    panel_label="$AOK_PANEL_LABEL"
+    if [ -n "$panel_label" ]; then :
+    elif pgrep -u "$(id -u)" -x waybar >/dev/null 2>&1; then panel_label="Hide Panel"; else panel_label="Show Panel"; fi
     printf '<item label="%s"><action name="Execute" command="%s/.config/labwc/panel.sh toggle"/></item>\n<separator/>\n' \
         "$panel_label" "$HOME"
 fi
@@ -1403,6 +1406,44 @@ echo '</openbox_pipe_menu>'
 LIST_APPS_EOF
     chmod +x "$HOME/.config/labwc/list-apps.sh"
 
+    # The whole desktop menu, Applications in it as a submenu that is there
+    # before the menu opens. As a pipemenu it was read when the pointer came to
+    # it, and labwc (0.8.3 to 0.9.2 at least) takes a click on a pipemenu that
+    # is still being read for a click on an item, closing the menu. A tap on a
+    # touch screen moves and clicks within 50 ms, so it never opened (2026-12-31).
+    #   root-menu.sh           print the menu (labwc, at start and on a reconfigure)
+    #   root-menu.sh refresh   make it again, and have labwc read it
+    cat > "$HOME/.config/labwc/root-menu.sh" <<'ROOT_MENU_EOF'
+#!/bin/sh
+dir=$HOME/.config/labwc
+menu=$dir/root-menu.xml
+make_menu() {
+    # (labwc reads this once, so the panel's switch cannot say which way it goes)
+    apps=$(AOK_PANEL_LABEL="Show or Hide Panel" sh "$dir/list-apps.sh" | sed '1d;$d')
+    cat > "$menu.new.$$" <<EOF
+<openbox_pipe_menu>
+<item label="New Terminal"><action name="Execute" command="foot"/></item>
+<item label="Launcher"><action name="Execute" command="$dir/launcher.sh"/></item>
+<separator/>
+<menu id="apps-menu" label="Applications">
+$apps
+</menu>
+<separator/>
+<item label="Reconfigure"><action name="Execute" command="$dir/root-menu.sh refresh"/></item>
+<item label="Exit"><action name="Exit"/></item>
+</openbox_pipe_menu>
+EOF
+    mv -f "$menu.new.$$" "$menu"
+}
+case "$1" in
+    refresh) make_menu; [ -n "$LABWC_PID" ] && kill -HUP "$LABWC_PID" ;;
+    make) make_menu ;;
+    *) [ -s "$menu" ] || make_menu; cat "$menu" ;;
+esac
+ROOT_MENU_EOF
+    chmod +x "$HOME/.config/labwc/root-menu.sh"
+    "$HOME/.config/labwc/root-menu.sh" make
+
     # The panel's switch, behind the Applications menu's Show/Hide Panel. The
     # choice lasts: hiding it leaves panel-off behind, and a session started with
     # that file present does not start waybar.
@@ -1482,7 +1523,24 @@ install_default_config() {
     mv -f "$config_new" "$config_target"
 }
 
-if [ "$AOK_DESKTOP" = labwc ]; then
+# Whether labwc takes a root menu from a command (0.8.3 on). A version it does
+# not tell gets the menu of before, whose Applications is a pipemenu.
+labwc_has_root_pipemenu() {
+    labwc --version 2>/dev/null | awk '
+        $1 == "labwc" { split($2, v, "."); ok = v[1] * 10000 + v[2] * 100 + v[3] >= 803 }
+        END { exit !ok }'
+}
+
+if [ "$AOK_DESKTOP" = labwc ] && labwc_has_root_pipemenu; then
+    # The two earlier default menu.xml (6b57294a to 583ce462, and to 2026-12-31).
+    install_default_config "$HOME/.config/labwc/menu.xml" "2481222110:490 316726927:615" <<MENU_EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The menu is what root-menu.sh prints. To write your own, put it here in its place. -->
+<openbox_menu>
+  <menu id="root-menu" label="Root" execute="$HOME/.config/labwc/root-menu.sh"/>
+</openbox_menu>
+MENU_EOF
+elif [ "$AOK_DESKTOP" = labwc ]; then
     # The one earlier default menu.xml (6b57294a to 583ce462).
     install_default_config "$HOME/.config/labwc/menu.xml" "2481222110:490" <<MENU_EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -2589,10 +2647,31 @@ fi
 # that timeout. A wayvnc that dies straight away every time is given up on
 # after a few restarts. One started while the app shows wl-present's frames
 # is detached again once it is listening.
+#
+# The desktop menu is made again when programs come or go: a change in a
+# directory of .desktop files, once it has been quiet for a turn (an apt run
+# changes it many times).
+apps_seen="$XDG_RUNTIME_DIR/apps-seen"
+apps_changed=0
+: > "$apps_seen"
+refresh_menu_if_apps_changed() {
+    for apps_dir in /usr/share/applications /usr/local/share/applications "$HOME/.local/share/applications"; do
+        if [ "$apps_dir" -nt "$apps_seen" ]; then
+            : > "$apps_seen"
+            apps_changed=1
+            return
+        fi
+    done
+    [ "$apps_changed" = 1 ] || return
+    apps_changed=0
+    LABWC_PID="$COMPOSITOR_PID" "$HOME/.config/labwc/root-menu.sh" refresh
+}
+
 wayvnc_restarts=0
 while kill -0 "$COMPOSITOR_PID" 2>/dev/null; do
     sleep 2 &
     wait $! 2>/dev/null
+    [ "$AOK_DESKTOP" = labwc ] && refresh_menu_if_apps_changed
     if [ -n "$WAYVNC_PID" ] && ! kill -0 "$WAYVNC_PID" 2>/dev/null \
             && [ "$wayvnc_restarts" -lt 5 ] && kill -0 "$COMPOSITOR_PID" 2>/dev/null; then
         wait "$WAYVNC_PID" 2>/dev/null
