@@ -454,7 +454,11 @@ extension UTMQemuVirtualMachine {
         if !isRunningAsDisposible && isSuspended {
             let suspendSnapshotName = suspendSnapshotName
             if try monitor.snapshots().contains(where: { $0.name == suspendSnapshotName }) {
-                try await _restoreSnapshot(name: suspendSnapshotName)
+                do {
+                    try await _restoreSnapshot(name: suspendSnapshotName)
+                } catch {
+                    throw UTMQemuVirtualMachineError.restoreStateFailed(error)
+                }
                 try Task.checkCancellation()
             } else {
                 // a state that is gone leaves the guest to boot fresh, as nothing of it was loaded
@@ -523,8 +527,8 @@ extension UTMQemuVirtualMachine {
                 screenshotTimer = startScreenshotTimer()
             }
         } catch {
-            // delete suspend state on error
-            await registryEntry.setIsSuspended(false)
+            // the suspend state is kept: nothing ran since it was saved, and what failed can be passing (QEMU did
+            // not answer in time) or have nothing to do with it (a port in use); stopping the VM discards it
             await qemuVM.kill()
             state = .stopped
             throw error
@@ -1130,6 +1134,7 @@ enum UTMQemuVirtualMachineError: Error {
     case accessShareFailed
     case invalidVmState
     case saveSnapshotFailed(Error)
+    case restoreStateFailed(Error)
     case keyGenerationFailed
     case vulkanNotCompatible
     case vulkanVersionNotSupported
@@ -1149,6 +1154,8 @@ extension UTMQemuVirtualMachineError: LocalizedError {
         case .invalidVmState: return NSLocalizedString("The virtual machine is in an invalid state.", comment: "UTMQemuVirtualMachine")
         case .saveSnapshotFailed(let error):
             return String.localizedStringWithFormat(NSLocalizedString("Failed to save VM snapshot. Usually this means at least one device does not support snapshots. %@", comment: "UTMQemuVirtualMachine"), error.localizedDescription)
+        case .restoreStateFailed(let error):
+            return String.localizedStringWithFormat(NSLocalizedString("The saved state could not be restored: %@\n\nIt has been kept. Start the virtual machine to try again, or stop it to discard the saved state and start up normally.", comment: "UTMQemuVirtualMachine"), error.localizedDescription)
         case .keyGenerationFailed:
             return NSLocalizedString("Failed to generate TLS key for server.", comment: "UTMQemuVirtualMachine")
         case .vulkanNotCompatible:
