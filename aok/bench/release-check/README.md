@@ -6,6 +6,12 @@
 - `ptrvid.sh` and `spot.swift`: what a trackpad's pointer looks like over a machine's screen, from a film. XCUITest's own
   `hover()` shows a pointer for five frames, still fading in, and its screenshots leave the pointer out, so
   `testPointer` uses XCTest's private mouse events and the simulator is filmed.
+- `fwd.sh UDID PORT LABEL` and `cli.c`: a server in a RISC-V guest behind a TCP forward, and six connections to it at
+  once, five times, twice over.
+
+**Several connections at once** (2026-12-31, the same app but for libslirp, simulator on macOS 27.2.1): with UTM's
+libslirp (`listen(s, 1)`) 49 of 60 were reset, with ours none. On macOS 26.7.3 neither loses any, so a check there
+proves nothing: use the M6.
 
 Build 18, 2026-12-31 (iPadOS 26.5 simulator): in a text console and in ReactOS the pointer is a 6-point dot, within half a
 point of where it was sent, on the tip of ReactOS's own arrow; outside the machine's picture it is iPadOS's arrow.
