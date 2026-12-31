@@ -115,7 +115,7 @@ gadgets, ReactOS reaches its desktop but writes no debug output at all; with
 `QEMU_AOK=0`, and with the new engine either way, the same machine writes
 its 25 KB. So that build's gadget engine ran some of ReactOS's kernel
 debugger set-up differently from TCG. Which commit since 8d8b2b621c changed
-it is not known (aok/TODO.md).
+it is not known (aok/HISTORY.md).
 
 ### Where the boot's time goes now (MBP5, 11adf734f6, 2026-10-28)
 

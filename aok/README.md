@@ -70,6 +70,8 @@ two Macs (`TODO.md`).
 | `icon/` | the icon's sources |
 | `docs/engine-study.md` | the whole account: why, each front end, results, the bugs worth remembering |
 | `TODO.md` | what is open |
+| `HISTORY.md` | what was done, and how it was measured and checked |
+| `LIBS` | our own libraries in the device sysroot, which `release.sh` checks the app against (`app/libs-manifest.sh`) |
 | `cyc4.sh`, `race.sh`, `cycwrap.c`, `summarize.py` | the benchmarks: host CPU cycles per workload, engine against engine |
 | `bench/` | what runs inside a guest: the workloads, and the test programs whose transcripts are the gates (`fptest`, `memtest`, `simdtest`, `x86test`, `poke`) |
 | `a64/`, `x64/` | the gates: a guest's transcript under the gadgets against the same binary with them off |

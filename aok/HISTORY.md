@@ -1,4 +1,8 @@
-# AOK VM: what is open
+# AOK VM: what was done, and how
+
+The record that was `aok/TODO.md` until 2026-12-31, unchanged: how each piece of work was done, measured and
+checked. Its "Left:" and "Open:" notes were true when written; what is open now is in `TODO.md`. New work is
+recorded in its own directory's README and in its commits, not here.
 
 One entry a subject, newest thinking first within it; moved here from iSH-AOK's `docs/TODO.md` on 2026-10-14
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
