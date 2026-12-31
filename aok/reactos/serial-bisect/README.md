@@ -1,5 +1,9 @@
 # Build 11's silent COM1: the bisect kit
 
+**Not reproduced (2026-12-31), so there is nothing to bisect:** in build 18 on the same iPad, build 11's code
+wrote everything in 19 runs of 19 (8d8b2b621c built again, and the engine out of build 11's IPA, with today's
+disk and October's; the same command line). Build 11's app around it was not tried.
+
 Under build 11's gadget engine (emkey1/qemu 8d8b2b621c) on the M4 iPad, ReactOS wrote no debug output on
 COM1; under TCTI alone, and under 11adf734f6 either way, it writes all of it (../README.md, "The M4 iPad
 Pro"). These find which commit between them changed that.

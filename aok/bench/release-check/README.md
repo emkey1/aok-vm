@@ -24,3 +24,16 @@ Build 18, 2026-12-31 (iPadOS 26.5 simulator): in a text console and in ReactOS t
 point of where it was sent, on the tip of ReactOS's own arrow; outside the machine's picture it is iPadOS's arrow.
 A guest is given the tablet whether it has a driver for it or not: the app asks QEMU for it by name (`requestInputTablet`),
 so a guest without one gets nothing from an unlocked pointer. None that we ship is like that.
+
+## Build 18 on the M4 iPad (2026-12-31, engine 57752c470b)
+
+- Every engine's machine starts: RISC-V, ARM64, x86-64, 32-bit x86, PowerPC Linux, Mac OS 9.2.2, Leopard, ReactOS. The
+  `bench/lws` guests give December's checksums (13 of 13 on ARM64 and on 32-bit x86); ARM64 is quicker than then in all
+  13 tests, 32-bit x86 the same.
+- Save and restore: Alpine ARM64, and Leopard with 4 CPUs and 2 GB (saved within 4 s; a program started before the save
+  still ran after it).
+- Leopard: 4 CPUs active. One busy program takes 13.1 s, two at once 13.1 s, four at once 17.3 and 18.3 s. brew runs
+  without the CFGetHostUUID lines. A forward from 2222: six ssh connections at a time, none lost of 30 over the cable
+  and of 18 over Tailscale.
+- Left for someone at the iPad: the arrow on Leopard's virtio display, waking by a tap, the dot with a real trackpad,
+  the Linux desktop's Applications menu.

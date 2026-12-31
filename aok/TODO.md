@@ -10,10 +10,9 @@ Build 17 was archived 2026-12-18 and is replaced by this one. In it so far: the 
 waking from sleep, four CPUs, the Core99 NVRAM, 60 Hz 2D), our libslirp, virglrenderer and MoltenVK (`LIBS`), and the
 pointer fixes.
 
-- **Check on the iPads:** every engine's machine starts; save and restore; port forwards over the USB cable, and six
-  connections at once; Mac OS X waking on a tap; Leopard with four CPUs, and brew without the CFGetHostUUID lines.
-- **Leopard's arrow gone** on the virtio display: fixed in the driver (`macosx-virtio`, 32ec3fb8). Install the new kext on
-  the M4's Leopard, set VirtioGPUHardwareCursor back to 1, and look.
+- **Checked on the M4 (2026-12-31, `bench/release-check`):** every engine's machine, save and restore, port forwards.
+- **Leopard's arrow gone** on the virtio display: the fixed driver (32ec3fb8) is on the M4's Leopard with
+  VirtioGPUHardwareCursor 1. To look at: switch to Display 1 and move a pointer. And wake a sleeping Mac OS X by a tap.
 - **Pointer:** the dot in a text console (filmed in the simulator, `bench/release-check`) with a real trackpad.
 - **Fixed-function GL games** (Neverball, Trigger Rally; Chromium B.S.U., Armagetron and Blobby draw in the simulator): on
   the M4's real GPU, then setup-games.sh may put the five on the GPU (`bench/gl/ff`).
@@ -23,8 +22,6 @@ pointer fixes.
 
 - **QEMUKit ends the app on a QEMU event it cannot parse** (one it knows by name, with data it does not expect; names it
   does not know are ignored since QEMUKit 0a62428). No machine we make sends one. The fix is QEMUKit's.
-- **ReactOS wrote nothing on COM1** on an iPad with build 11's gadgets, and does since 11adf734f6; what fixed it is not
-  known (`reactos/serial-bisect`, needs the M4).
 - **A second machine started on one engine** (build 10's crash) is refused now; how the app got there is not known.
 - **Vulkan programs that present** fail on venus unless Mesa copies (MESA_VK_WSI_DEBUG=sw): buffers are shared as
   dma-bufs, which Darwin lacks. An IOSurface handle would be the fix.
