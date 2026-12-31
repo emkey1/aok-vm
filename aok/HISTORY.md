@@ -8,6 +8,15 @@ One entry a subject, newest thinking first within it; moved here from iSH-AOK's 
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
+- **QEMUKit ended the app on an event it could not read (2026-12-31): fixed in our fork, emkey1/QEMUKit `aok-vm`
+  7f45264 (the user: "fork QEMUKit and fix it there"; clone in `~/git/QEMUKit`).** An event it knows by name with a
+  member missing, of another type, or an enum value newer than its schema (QEMU 8.0.0's) went through `&error_abort`;
+  now it is logged and dropped. The fix is in `Tools/qapi/events.py`, and the event files are its output from 8.0.0's
+  schema, which gave the old ones byte for byte. Its tests send nine bad events (the old code aborts on the first) and
+  good ones after them; clean under ASan, UBSan and `leaks`. In the simulator ReactOS was saved (which waits for
+  JOB_STATUS_CHANGE) and came back, RISC-V, ARM64 and x86-64 ran, and no event was dropped; not on a device yet. The app takes the package from the fork; to follow UTM's
+  QEMUKit, merge utmapp's `main` into `aok-vm`. Not fixed: an error message with an accent in it is shown garbled
+  ("MÃ¼ller"), as `errorForQerror:` reads it as ASCII.
 - **PowerPC insns a CPU model lacks (2026-12-31): left to TCG to trap, emkey1/qemu 57752c470b.** fsqrt ran on a 603, 604,
   G3 and e500mc, frsqrte on a G2 and e300, and all of the FPU and mftb on an e500v1 and v2. `bench/ppc-models` runs 30
   insns in both modes on 18 models with the gadgets and with TCG: 12 models differed, none now. lwarx, which the TODO

@@ -58,10 +58,10 @@
     {
       "identity" : "qemukit",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/utmapp/QEMUKit.git",
+      "location" : "https://github.com/emkey1/QEMUKit.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "0a62428bba7b246d36a4852cddc4d5c79d98fafb"
+        "branch" : "aok-vm",
+        "revision" : "7f4526428daad89241ae3d82c65c1a2327ae2e5b"
       }
     },
     {

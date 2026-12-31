@@ -18,8 +18,6 @@ pointer fixes.
 
 ## Bugs
 
-- **QEMUKit ends the app on a QEMU event it cannot parse** (one it knows by name, with data it does not expect; names it
-  does not know are ignored since QEMUKit 0a62428). No machine we make sends one. The fix is QEMUKit's.
 - **A second machine started on one engine** (build 10's crash) is refused now; how the app got there is not known.
 - **Vulkan programs that present** fail on venus unless Mesa copies (MESA_VK_WSI_DEBUG=sw): buffers are shared as
   dma-bufs, which Darwin lacks. An IOSurface handle would be the fix.
