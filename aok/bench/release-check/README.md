@@ -3,6 +3,8 @@
 - `simboot.sh UDID MACHINE.utm [SECONDS] [HOST:GUEST]`: one machine started in the app, pictured four times; says
   whether the app still runs and lists crash reports. Two or three simulators at a time on MBP5; not on the laptop,
   where two simulators starting took the load to 500 (2026-12-31).
+- `simrestore.sh UDID MACHINE.utm [BOOT_S]`: boots, saves in the background, ends the app, starts it again; the picture
+  6 s later must be the one from before. Build 18: Alpine ARM64 and x86-64 and ReactOS all came back.
 - `ptrvid.sh` and `spot.swift`: what a trackpad's pointer looks like over a machine's screen, from a film. XCUITest's own
   `hover()` shows a pointer for five frames, still fading in, and its screenshots leave the pointer out, so
   `testPointer` uses XCTest's private mouse events and the simulator is filmed.
