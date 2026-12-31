@@ -30,10 +30,8 @@ pointer fixes.
 - **A second machine started on one engine** (build 10's crash) is refused now; how the app got there is not known.
 - **Vulkan programs that present** fail on venus unless Mesa copies (MESA_VK_WSI_DEBUG=sw): buffers are shared as
   dma-bufs, which Darwin lacks. An IOSurface handle would be the fix.
-- **glmark2-drm** ends with "Failed to set crtc: -22" on screen.
-- **Older PowerPC gadgets** (fsqrt, lwarx, dcbz, mftb) run on every CPU model, where some models should trap.
-- **IRETD to 32-bit code** with a null DS does not fault as the hardware does (x86, needs hflags bits).
-- **labwc:** a tap on "Applications" closes the menu instead of opening it.
+- **IRETD to 32-bit code** with a null DS does not fault as the hardware does (x86; QEMU's own TCG neither). It needs
+  hflags bits there are too few of, or a check on every access; only a test is known to notice.
 - **"Arch is slow after Welcome"** (Discord, iPhone 11): not reproduced; waiting for the build, cores and timings.
 
 ## Mac OS X graphics (`macosx-virtio/README.md`)

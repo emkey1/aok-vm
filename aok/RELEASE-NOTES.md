@@ -12,6 +12,8 @@
 * **Vulkan machines in the background**: a machine that uses Vulkan and keeps running in the background no longer loses its graphics device.
 * **Power Macs that stopped at a `0 >` prompt**: now and then a Mac OS 9 or Mac OS X machine stopped at a white screen with that prompt instead of starting, more often on a busy device, because its firmware had missed the hard disk. Starting it again helped. It no longer happens.
 * **A saved machine is not forgotten when it cannot be brought back**: if restoring it fails, the saved state is kept and the message says so. Start the machine to try again, or stop it to discard the state and start from its disk.
+* **The Linux desktop's Applications menu opens on a tap**: in the ready-made Linux machines' desktop (labwc), a tap on "Applications" closed the menu instead. This is in the machine, not the app: run `sudo aok-update` in a machine you already have, then start the desktop again.
+* **PowerPC instructions a CPU does not have**: on a 603, 604, G3 or e500 machine, instructions that CPU lacks (`fsqrt` for one) ran instead of raising an exception.
 * **QEMU 11.1.5**: the engine has QEMU 11.1.4's and 11.1.5's fixes, and two of UTM's: for the sound of a beige Power Mac G3, and for quitting while a saved state is being written.
 ## New in build 17
 * **Every gadget engine a little faster again**: a step can now take a value from up to 15 steps back while it is still in a register, not only from the step just before it. Measured on a Mac with the same 19 jobs as build 16: ARM64 and RISC-V machines take about 3 to 7% less time, x86 about 1%; PowerPC Linux about 2.5%.

@@ -8,6 +8,16 @@ One entry a subject, newest thinking first within it; moved here from iSH-AOK's 
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
+- **PowerPC insns a CPU model lacks (2026-12-31): left to TCG to trap, emkey1/qemu 57752c470b.** fsqrt ran on a 603, 604,
+  G3 and e500mc, frsqrte on a G2 and e300, and all of the FPU and mftb on an e500v1 and v2. `bench/ppc-models` runs 30
+  insns in both modes on 18 models with the gadgets and with TCG: 12 models differed, none now. lwarx, which the TODO
+  named, is in every model's base set.
+- **labwc's Applications menu under a tap (2026-12-31): fixed in `machine/tools/start-wayland.sh`.** It was a pipemenu,
+  read when the pointer reaches it, and labwc (0.8.3 to 0.9.2) takes a click on one still being read for a click on an
+  item: menu_execute_item asks only whether item->submenu is there. The app's tap is 50 ms long. With the script
+  slowed to 3 s a Mac shows it too. The root menu is now one command's output, read at start (labwc 0.8.3 on), and
+  made again when a directory of .desktop files changes. Seen in the Devuan machine in Homebrew's QEMU with QMP clicks.
+- **glmark2-drm's "Failed to set crtc: -22" (2026-12-31): glmark2's and the guest driver's, `bench/gl/README.md`.**
 - **Upstream check 2026-12-30 (the user: "check AOK VM's upstream properly", then "go ahead with 11.1.5 and the
   UTM fixes"): QEMU 11.1.5 and two of UTM's fixes on the engine, emkey1/qemu aok-vm b15e6df4b4 (pushed 2026-12-30,
   in aok/ENGINE since 2026-12-31).** b46f090064 merges QEMU 11.1.4 and 11.1.5 (on 11.1.3); two conflicts: cputlb.c (upstream's
