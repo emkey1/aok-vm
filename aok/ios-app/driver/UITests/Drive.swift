@@ -116,4 +116,61 @@ final class Drive: XCTestCase {
         while vm.state == .runningForeground && i < 30 { sleep(1); i += 1 }
         note("AOK VM \(vm.state.rawValue) after \(i) s")
     }
+
+    /// A pointer that stays: `hover()` shows one for five frames only. XCTest's own event paths, which are private
+    /// (Xcode 27's names): a mouse that goes through POINTS, HOLD seconds at each, and clicks at the last.
+    func movePointer(_ points: [CGPoint], hold: Double, click: Bool) {
+        typealias InitPath = @convention(c) (AnyObject, Selector, CGPoint) -> AnyObject?
+        typealias Move = @convention(c) (AnyObject, Selector, CGPoint, Double, Double) -> Void
+        typealias Press = @convention(c) (AnyObject, Selector, UInt64, Double, UInt64) -> Void
+        typealias Release = @convention(c) (AnyObject, Selector, UInt64, Double, UInt64) -> Void
+        func imp<T>(_ o: AnyObject, _ s: String, _ t: T.Type) -> (Selector, T) {
+            let sel = NSSelectorFromString(s)
+            precondition(o.responds(to: sel), "no \(s) in \(o)")
+            return (sel, unsafeBitCast(o.method(for: sel), to: T.self))
+        }
+        let pathClass = NSClassFromString("XCPointerEventPath") as! NSObject.Type
+        let raw = pathClass.perform(NSSelectorFromString("alloc"))!.takeUnretainedValue()
+        let (si, fi) = imp(raw, "initForMouseEventsAtLocation:", InitPath.self)
+        let path = fi(raw, si, points[0])!
+        let (sm, fm) = imp(path, "moveMouseToPoint:atOffset:duration:", Move.self)
+        var t = 0.0
+        for p in points {
+            fm(path, sm, p, t, 0.3)
+            t += 0.3 + hold
+        }
+        if click {
+            let (sp, fp) = imp(path, "pressButton:atOffset:clickCount:", Press.self)
+            let (sr, fr) = imp(path, "releaseButton:atOffset:clickCount:", Release.self)
+            fp(path, sp, 1, t, 1); fr(path, sr, 1, t + 0.1, 1); t += hold
+            fm(path, sm, points.last!, t, 0.1)
+        }
+        let recClass = NSClassFromString("XCSynthesizedEventRecord") as! NSObject.Type
+        let rec = (recClass.perform(NSSelectorFromString("alloc"))!.takeUnretainedValue() as AnyObject)
+            .perform(NSSelectorFromString("initWithName:"), with: "pointer")!.takeUnretainedValue()
+        _ = rec.perform(NSSelectorFromString("addPointerEventPath:"), with: path)
+        typealias Synth = @convention(c) (AnyObject, Selector, UnsafeMutablePointer<NSError?>?) -> Bool
+        let (ss, fs) = imp(rec, "synthesizeWithError:", Synth.self)
+        var e: NSError?
+        let ok = fs(rec, ss, &e)
+        note("pointer path \(ok) \(e?.localizedDescription ?? "")")
+        XCTAssertTrue(ok)
+    }
+
+    /// A trackpad's pointer over a machine's screen, in the simulator (TEST_RUNNER_MACHINE, _WAIT and _HOLD in
+    /// xcodebuild's environment): AOK VM starts the machine, and the pointer goes to nine places, stays HOLD seconds
+    /// at each, and clicks at the last. Film the simulator meanwhile (simctl io recordVideo; bench/release-check).
+    func testPointer() {
+        let env = ProcessInfo.processInfo.environment
+        if let m = env["MACHINE"], !m.isEmpty { vm.launchEnvironment["AOKVM_START"] = m }
+        vm.launch()
+        sleep(UInt32(env["WAIT"] ?? "") ?? 60)
+        let f = vm.frame
+        let points = (0..<9).map { i in
+            CGPoint(x: f.width * (0.3 + 0.2 * CGFloat(i % 3)), y: f.height * (0.3 + 0.2 * CGFloat(i / 3)))
+        }
+        note("pointer starts \(Date().timeIntervalSince1970)")
+        movePointer(points, hold: Double(env["HOLD"] ?? "") ?? 1.5, click: true)
+        XCTAssertEqual(vm.state, .runningForeground, "AOK VM is not running in front")
+    }
 }
