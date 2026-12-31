@@ -22,7 +22,11 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   ported to 11.2's backend interface (needed to follow them to 11.2), VGA shown until a scanout, virtio-gpu fence
   order and blob-unmap stalls, spice-display-metal's blit bounds, and HVF changes (no use on iOS). UTM's app and
   tctiSH/qemu: nothing since 2026-11-27; tctiSH's app: background running, loopback tunnels, xcodegen. Open on our
-  side: tctiSH/qemu#11, where the maintainer said on 2026-12-18 "Feel free to add that as a commit here".
+  side: tctiSH/qemu#11, where the maintainer said on 2026-12-18 "Feel free to add that as a commit here". Added
+  2026-12-31 (32dd989ef4: rcg-insns' TIMEOUT from 600 to 1200 s; TCTI should need about 770 s on CI's runners, 1.4
+  times RCG's 536 s, and rcg-jcc about 260 s of its 600), CI started. The same commit with the trailer their
+  repository wants (no model name) is f47b1c9911, local in `~/git/qemu-rcg-split`, and needs a force-push. PRs 2 to
+  4 (`rcg-a64-cond`) rebase onto it unchanged, with both generators' `--check` passing; they open once #11 merges.
 - **Graphics, 2026-12-18 (the user: "work on graphics improvements"; the fixed-function GL fix is another
   session's).** (1) **The 2D display ran at 33 Hz; now 60 (emkey1/qemu aok-vm 05a3c7bbe0, pushed by the user, in
   aok/ENGINE).** A 2D surface (virtio-vga, virtio-ramfb, VGA, ramfb: every default display) reaches spice
