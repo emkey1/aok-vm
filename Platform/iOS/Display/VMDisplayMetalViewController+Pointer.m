@@ -24,6 +24,8 @@
 #import "UTMLogging.h"
 #import "UTM-Swift.h"
 
+static const CGFloat kPointerDotSize = 6;
+
 @interface VMDisplayMetalViewController ()
 
 - (BOOL)switchMouseType:(VMMouseType)type; // defined in VMDisplayMetalViewController+Touch.m
@@ -206,12 +208,25 @@
     return !self.delegate.qemuInputLegacy && !self.vmInput.serverModeCursor && self.indirectMouseType != VMMouseTypeRelative;
 }
 
+// Has the guest given us a cursor to draw? A text console never does, nor does a guest that draws the arrow into
+// its own picture (Mac OS 9, ReactOS). Hiding the system's pointer there left none at all in a console, so it
+// becomes a dot instead: enough to aim with, small enough to sit on a guest's own arrow. A guest that gave us a
+// cursor and then hid it (a film, a game) wants none, and gets none.
+- (BOOL)isCursorDrawnHere {
+    return !CGSizeEqualToSize(self.vmDisplay.cursor.cursorSize, CGSizeZero);
+}
+
 - (UIPointerStyle *)pointerInteraction:(UIPointerInteraction *)interaction styleForRegion:(UIPointerRegion *)region {
     // Hide cursor while hovering in VM view
     if (interaction.view == self.mtkView && self.hasTouchpadPointer) {
 #if TARGET_OS_VISION
         return nil; // FIXME: hidden pointer seems to jump around due to following gaze
 #else
+        if (!self.isCursorDrawnHere) {
+            CGRect dot = CGRectMake(0, 0, kPointerDotSize, kPointerDotSize); // (the system centres it on the pointer)
+            return [UIPointerStyle styleWithShape:[UIPointerShape shapeWithRoundedRect:dot cornerRadius:kPointerDotSize / 2]
+                                  constrainedAxes:UIAxisNeither];
+        }
         return [UIPointerStyle hiddenPointerStyle];
 #endif
     }
@@ -260,7 +275,8 @@
         if ([self isPointOnVMDisplay:translated]) {
             // move vm cursor, hide iOS cursor
             [self.cursor updateMovement:location];
-            return [UIPointerRegion regionWithRect:[self.mtkView bounds] identifier:@"vm view"];
+            // (another identifier makes the system ask for the style again)
+            return [UIPointerRegion regionWithRect:[self.mtkView bounds] identifier:self.isCursorDrawnHere ? @"vm view" : @"vm view, no cursor"];
         } else {
             // don't move vm cursor, show iOS cursor
             return nil;
