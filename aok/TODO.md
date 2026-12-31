@@ -14,8 +14,6 @@ pointer fixes.
 - **Leopard's arrow gone** on the virtio display: the fixed driver (32ec3fb8) is on the M4's Leopard with
   VirtioGPUHardwareCursor 1. To look at: switch to Display 1 and move a pointer. And wake a sleeping Mac OS X by a tap.
 - **Pointer:** the dot in a text console (filmed in the simulator, `bench/release-check`) with a real trackpad.
-- **Fixed-function GL games** (Neverball, Trigger Rally; Chromium B.S.U., Armagetron and Blobby draw in the simulator): on
-  the M4's real GPU, then setup-games.sh may put the five on the GPU (`bench/gl/ff`).
 - **Release notes** are written ("New in build 18"). Check on an iPad what they claim, and take out what does not hold.
 
 ## Bugs

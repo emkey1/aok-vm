@@ -1,4 +1,11 @@
-# Fixed-function GL games on virgl: they draw now (2026-12-20, simulator)
+# Fixed-function GL games on virgl: they draw now (2026-12-20, simulator; 2026-12-31, the M4)
+
+**On the M4's own GPU** (build 18, 2026-12-31): `ffipad.sh DEVICE LABEL` runs `ffgames.sh` in "GL Test ARM64"
+(Devuan ARM64, Mesa 25.0.7) and photographs the iPad. Neverball, Chromium B.S.U., Armagetron and Blobby Volley (its own
+counter: 75 fps) draw in the desktop, on virgl. Trigger Rally draws
+its loading screen, which is as far as it was watched. Started the way a user does (setup-games.sh's launcher, with the
+desktop's LIBGL_ALWAYS_SOFTWARE=1), all five run and draw. The app's memory peaked at 1.3 GB, with no sign of a leak.
+A RISC-V machine was not tried on the iPad. So setup-games.sh puts all five on the GPU.
 
 In October (an M4 iPad, the RISC-V "Devuan Ultimate") Neverball, Armagetron, Chromium B.S.U., Blobby
 Volley and Trigger Rally drew black windows on virgl: virglrenderer wrote a vertex shader with an input

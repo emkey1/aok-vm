@@ -7,7 +7,7 @@ D=$1; L=$2; W=$HOME/aok-vm-work/gl-test; R=/Users/mke/git/aok-vm/aok
 B=$(cd "$(dirname "$0")" && pwd)
 N="GL Test ARM64"; V="$W/$N.utm"
 mkjob() {
-    rm -rf $W/job && mkdir -p $W/job && command cp $B/gljob.sh $W/job/run.sh &&
+    rm -rf $W/job && mkdir -p $W/job && command cp ${JOB:-$B/gljob.sh} $W/job/run.sh &&
         tar -cf "$V/Data/job.img" -C $W/job run.sh && dd if=/dev/zero bs=512 count=64 >> "$V/Data/job.img" 2>/dev/null
     dd if=/dev/zero of="$V/Data/out.img" bs=1m count=16 2>/dev/null
 }

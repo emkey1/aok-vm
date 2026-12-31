@@ -13,6 +13,7 @@
 * **Power Macs that stopped at a `0 >` prompt**: now and then a Mac OS 9 or Mac OS X machine stopped at a white screen with that prompt instead of starting, more often on a busy device, because its firmware had missed the hard disk. Starting it again helped. It no longer happens.
 * **A saved machine is not forgotten when it cannot be brought back**: if restoring it fails, the saved state is kept and the message says so. Start the machine to try again, or stop it to discard the state and start from its disk.
 * **The Linux desktop's Applications menu opens on a tap**: in the ready-made Linux machines' desktop (labwc), a tap on "Applications" closed the menu instead. This is in the machine, not the app: run `sudo aok-update` in a machine you already have, then start the desktop again.
+* **Five more Linux games use the GPU**: Neverball, Trigger Rally, Chromium B.S.U., Armagetron and Blobby Volley were drawn by the processor. In a machine you already have, run `sudo aok-update` and then `sudo sh /AOK/tools/setup-games.sh`.
 * **PowerPC instructions a CPU does not have**: on a 603, 604, G3 or e500 machine, instructions that CPU lacks (`fsqrt` for one) ran instead of raising an exception.
 * **QEMU 11.1.5**: the engine has QEMU 11.1.4's and 11.1.5's fixes, and two of UTM's: for the sound of a beige Power Mac G3, and for quitting while a saved state is being written.
 ## New in build 17

@@ -16,10 +16,8 @@
 #
 # The same script serves a machine of its own (a VM made from these tools,
 # no /proc/ish): there sound is the machine's ALSA card, and "the GPU" is the
-# GL driver of its display device (virgl on a virtio-gpu) for what draws with
-# GLES or SDL's renderer, and zink on its Vulkan device for the games named in
-# AOK_GAMES_ZINK: the ones that draw with OpenGL's fixed pipeline, which
-# virgl on a GLES host cannot (UTM's: every draw is dropped, a black window).
+# GL driver of its display device (virgl on a virtio-gpu), or zink on its
+# Vulkan device for the games named in AOK_GAMES_ZINK (setup-games.sh --zink).
 # AOK_GAMES_GL=virgl or =zink picks one of the two for a run.
 name=${0##*/}
 if [ "$name" = aok-sdl-game ]; then

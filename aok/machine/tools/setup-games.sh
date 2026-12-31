@@ -23,16 +23,15 @@
 # On a machine of its own (a VM made from these tools: no /proc/ish) the same
 # games are installed; sound is the machine's ALSA card (give the VM one). The
 # GPU there is two things: the display device's own GL driver (virgl on a
-# virtio-gpu), which runs what draws with GLES or SDL's renderer (Doom,
-# ScummVM), and its Vulkan device (venus), which Warzone 2100 uses directly.
-# The games that draw with OpenGL's fixed pipeline (Neverball, Armagetron,
-# Chromium B.S.U., Blobby Volley, Trigger Rally) have no GPU path under UTM
-# yet and draw in software: virgl on UTM's GLES host drops every draw of
-# theirs (black windows), and zink on its Vulkan device fails at the first
-# pipeline with UTM's MoltenVK (an M4 iPad, 2026-10-13: the Metal shader made
-# for zink's uniform buffer does not compile, the game hangs or aborts).
-# --zink sends them through zink all the same, to try another Vulkan driver
-# (UTM's settings: Vulkan Driver).
+# virtio-gpu), which runs everything that draws with OpenGL, and its Vulkan
+# device (venus), which Warzone 2100 uses directly. In October 2026 the games
+# that draw with OpenGL's fixed pipeline (Neverball, Armagetron, Chromium
+# B.S.U., Blobby Volley, Trigger Rally) were black windows on virgl, and this
+# script kept them in software; on AOK VM build 18 they draw (an M4 iPad,
+# 2026-12-31). If a window stays black, --software is the way out.
+# --zink sends those five through zink on the Vulkan device instead, to try
+# another Vulkan driver (UTM's settings: Vulkan Driver); with UTM's MoltenVK
+# zink fails at the first pipeline (2026-10-13).
 #
 # The GPU is used where it works: an arm64 or amd64 root, the GPU device, and
 # a GPU zink can draw on (A9 and newer; the A10X needs MoltenVK 67d3f726).
@@ -348,21 +347,20 @@ if [ "$GL_CHOICE" != gpu ]; then
     gpu_list=""
 elif [ "$IN_AOK" = 1 ]; then
     gpu_list="$GPU_GAMES $MORE_GPU"
-elif venus_device; then
-    # (Warzone 2100 too: its own Vulkan, and not Mesa's software device)
-    gpu_list="$GPU_GAMES warzone2100"
-    if [ "$USE_ZINK" = 1 ]; then
-        gpu_list="$gpu_list $MORE_GPU"
-        zink_list="$MORE_GPU"
-        note "--zink: the fixed-pipeline OpenGL games go through zink on the Vulkan device"
-    else
-        note "Doom, ScummVM and Warzone 2100 on the GPU; the fixed-pipeline OpenGL games"
-        note "in software (no GPU path for them here yet; --zink tries zink on Vulkan)"
-    fi
 else
-    gpu_list="$GPU_GAMES"
-    note "no Vulkan device (venus): Doom and ScummVM on the GPU, the rest in software."
-    note "In UTM: the app's settings, Vulkan Driver, anything but Disabled."
+    gpu_list="$GPU_GAMES $MORE_GPU"
+    if venus_device; then
+        # (its own Vulkan, and not Mesa's software device)
+        gpu_list="$gpu_list warzone2100"
+        if [ "$USE_ZINK" = 1 ]; then
+            zink_list="$MORE_GPU"
+            note "--zink: the fixed-pipeline OpenGL games go through zink on the Vulkan device"
+        fi
+    else
+        note "no Vulkan device (venus): Warzone 2100 in software, the rest on the GPU."
+        note "In UTM: the app's settings, Vulkan Driver, anything but Disabled."
+        [ "$USE_ZINK" = 1 ] && note "--zink needs that device too: ignored"
+    fi
 fi
 {
     echo "# Written by /AOK/tools/setup-games.sh; /usr/local/bin/aok-sdl-game reads it."
