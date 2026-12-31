@@ -31,7 +31,8 @@ B="-b build:use-vbo=true -b texture:texture-filter=linear -b shading:shading=pho
    -b terrain"
 for mode in on off; do
     t glmark2 $mode
-    o=""; [ $mode = off ] && o=--off-screen
+    # (alpha=0: the guest's virtio-gpu shows XR24 only, and glmark2 takes AR24, "Failed to set crtc: -22")
+    o="--visual-config red=8:green=8:blue=8:alpha=0"; [ $mode = off ] && o=--off-screen
     /usr/bin/time -f "GL time %e s wall %U s user %S s sys" glmark2-es2-drm $o $B 2>&1 |
         grep -E "^\[|Score|GL_RENDERER|GL_VERSION|time|rror" | uniq -c
 done

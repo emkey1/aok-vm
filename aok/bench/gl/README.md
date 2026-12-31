@@ -13,8 +13,10 @@ two small disks), starts it, waits for the job's tar on the output disk and prin
 root): the guest's renderer (eglinfo), kmscube, nine glmark2-es2-drm scenes on screen and with
 `--off-screen` (glmark2 finishes each frame off screen, so a frame there is its round trip to the host's GPU),
 and three scenes with `LIBGL_ALWAYS_SOFTWARE=1`, which glmark2's GBM path ignores (still virgl: not a
-software reference). On screen glmark2-drm prints "Failed to set crtc: -22" for every frame and still scores;
-not looked into.
+software reference). On screen glmark2-drm printed "Failed to set crtc: -22" for every frame and still scored, so
+its frames were not shown, here and in the tables below. Not ours (2026-12-31): Linux's virtio-gpu takes only XR24
+for its screen (`modetest -s ...@AR24` fails too, on Homebrew's QEMU as well), and glmark2 asks for a surface with
+alpha. `--visual-config red=8:green=8:blue=8:alpha=0` has none and shows them; `gljob.sh` passes it since.
 
 ## Fences waited 10 ms (engine ab5f9df6b9)
 
