@@ -14,7 +14,8 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   now it is logged and dropped. The fix is in `Tools/qapi/events.py`, and the event files are its output from 8.0.0's
   schema, which gave the old ones byte for byte. Its tests send nine bad events (the old code aborts on the first) and
   good ones after them; clean under ASan, UBSan and `leaks`. In the simulator ReactOS was saved (which waits for
-  JOB_STATUS_CHANGE) and came back, RISC-V, ARM64 and x86-64 ran, and no event was dropped; not on a device yet. The app takes the package from the fork; to follow UTM's
+  JOB_STATUS_CHANGE) and came back, RISC-V, ARM64 and x86-64 ran, and no event was dropped. On the M4 iPad
+  (2027-01-01) the same, and PowerPC; Alpine ARM64 and ReactOS saved and came back. The app takes the package from the fork; to follow UTM's
   QEMUKit, merge utmapp's `main` into `aok-vm`. Not fixed: an error message with an accent in it is shown garbled
   ("MÃ¼ller"), as `errorForQerror:` reads it as ASCII.
 - **PowerPC insns a CPU model lacks (2026-12-31): left to TCG to trap, emkey1/qemu 57752c470b.** fsqrt ran on a 603, 604,
