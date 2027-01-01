@@ -86,7 +86,15 @@ struct VMWindowView: View {
                                 }
                             } else {
                                 Button {
+                                    #if WITH_SOLO_VM
+                                    // QEMU runs once in the app's life, so a stopped VM starts again in a new one
+                                    showPendingError()
+                                    if state.alert == nil {
+                                        session.stop()
+                                    }
+                                    #else
                                     session.vm.requestVmStart()
+                                    #endif
                                 } label: {
                                     Label("Start", systemImage: "play.circle.fill")
                                 }
@@ -178,6 +186,9 @@ struct VMWindowView: View {
         .onChange(of: session.nonfatalError) { newValue in
             if session.activeWindow == state.id, let message = newValue {
                 state.alert = .nonfatalError(message)
+            } else if newValue == nil, case .nonfatalError(_) = state.alert {
+                // dismissed in another window
+                state.alert = nil
             }
         }
         .onChange(of: session.fatalError) { newValue in
@@ -214,6 +225,9 @@ struct VMWindowView: View {
             }
         }
         .onChange(of: scenePhase) { newValue in
+            if newValue == .active {
+                becomeActiveWindow()
+            }
             guard session.activeWindow == state.id else {
                 return
             }
@@ -227,6 +241,9 @@ struct VMWindowView: View {
         .onAppear {
             vmStateUpdated(from: nil, to: session.vmState)
             session.registerWindow(state.id, isExternal: !isInteractive)
+            if scenePhase == .active {
+                becomeActiveWindow()
+            }
             if !isInteractive {
                 session.externalWindowBinding = $state
             }
@@ -238,12 +255,7 @@ struct VMWindowView: View {
                     state.alert = .deviceConnected(device)
                 }
                 #endif
-                if let nonfatalError = session.nonfatalError {
-                    state.alert = .nonfatalError(nonfatalError)
-                }
-                if let fatalError = session.fatalError {
-                    state.alert = .fatalError(fatalError)
-                }
+                showPendingError()
             }
         }
         .onDisappear {
@@ -257,6 +269,26 @@ struct VMWindowView: View {
         }
     }
     
+    /// The window the user is in takes the alerts, and follows the app to the background. The app can have
+    /// several windows, and the first one to show the VM may be out of sight: an error that only it showed left
+    /// the others with a stopped VM and a Start button, and no word of why.
+    private func becomeActiveWindow() {
+        guard isInteractive, session.activeWindow != state.id else {
+            return
+        }
+        session.activeWindow = state.id
+        showPendingError()
+    }
+
+    private func showPendingError() {
+        if let nonfatalError = session.nonfatalError {
+            state.alert = .nonfatalError(nonfatalError)
+        }
+        if let fatalError = session.fatalError {
+            state.alert = .fatalError(fatalError)
+        }
+    }
+
     private func vmStateUpdated(from oldState: UTMVirtualMachineState?, to vmState: UTMVirtualMachineState) {
         if oldState == .started {
             saveWindow()

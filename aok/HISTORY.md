@@ -8,6 +8,18 @@ One entry a subject, newest thinking first within it; moved here from iSH-AOK's 
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
+- **How a second machine got onto one engine (2027-01-01; build 10's crash, refused since build 11): found and fixed.**
+  The app can have several windows on an iPad. A command QEMU does not answer in 10 s fails the start, and the machine was
+  then called stopped, but on iOS QEMU is a thread of the app and only the app's exit ends it. The alert that ends the app
+  was shown only in the first window to have shown the machine, also when that one was out of sight; the window in front
+  had a bare Start button, and a tap on it started QEMU again on top of itself. Reproduced in the simulator
+  (`bench/stall`: QEMU's main thread held for 14 s, two windows). It fits the report (QEMU in its main loop, 31 s after
+  launch) but the report cannot say whether it was this. Now: the window in front takes the alerts; nothing starts a
+  stopped machine in the same run of the app. Three more faults found on the way, also fixed: **opening a second window
+  over a running machine paused it** and left it so (the first window went to the background, and the app was taken to
+  have gone); **a pause, resume or reset that QEMU did not answer in time** called the running machine stopped, and the
+  app exited; **a late reply** was taken for the answer to the next command (emkey1/QEMUKit efe3e88: each command has an
+  id; its test fails on the old code). Checked in the simulator, old and new side by side; not yet on an iPad.
 - **QEMUKit ended the app on an event it could not read (2026-12-31): fixed in our fork, emkey1/QEMUKit `aok-vm`
   7f45264 (the user: "fork QEMUKit and fix it there"; clone in `~/git/QEMUKit`).** An event it knows by name with a
   member missing, of another type, or an enum value newer than its schema (QEMU 8.0.0's) went through `&error_abort`;

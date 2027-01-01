@@ -131,9 +131,11 @@ struct VMDisplayHostedView: UIViewControllerRepresentable {
         }
         
         func displayDidAppear() {
+            #if !WITH_SOLO_VM
             if vm.state == .stopped {
                 vm.requestVmStart()
             }
+            #endif
         }
         
         func display(_ display: CSDisplay, didResizeTo size: CGSize) {

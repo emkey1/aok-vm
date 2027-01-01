@@ -122,7 +122,8 @@ import SwiftUI
             primaryWindow = windows.first?.windowID
         }
         if activeWindow == window {
-            activeWindow = windows.first?.windowID
+            // an external display shows no alerts
+            activeWindow = windows.first(where: { $0.windowID != externalWindowBinding?.wrappedValue.id })?.windowID
         }
         windowDeviceMap.removeValue(forKey: window)
     }
@@ -506,7 +507,16 @@ extension VMSessionState {
     func powerDown(isKill: Bool = false) {
         Task {
             try? await vm.deleteSnapshot(name: nil)
-            try await vm.stop(usingMethod: isKill ? .kill : .force)
+            do {
+                try await vm.stop(usingMethod: isKill ? .kill : .force)
+            } catch {
+                #if WITH_SOLO_VM
+                // QEMU did not answer: it ends with the app
+                logger.error("error stopping: \(error)")
+                #else
+                throw error
+                #endif
+            }
             self.stop()
         }
     }

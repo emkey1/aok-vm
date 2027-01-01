@@ -18,7 +18,6 @@ pointer fixes.
 
 ## Bugs
 
-- **A second machine started on one engine** (build 10's crash) is refused now; how the app got there is not known.
 - **Vulkan programs that present** fail on venus unless Mesa copies (MESA_VK_WSI_DEBUG=sw): buffers are shared as
   dma-bufs, which Darwin lacks. An IOSurface handle would be the fix.
 - **IRETD to 32-bit code** with a null DS does not fault as the hardware does (x86; QEMU's own TCG neither). It needs

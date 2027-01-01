@@ -9,6 +9,8 @@
 * **Smoother 2D screens**: a machine's screen without GL is refreshed up to 60 times a second, where it was about 30.
 * **Port forwards**: several connections to a forwarded port at the same moment were mostly refused on iPadOS and iOS 27 (seen in the simulator); they all get through now. And the fix that build 16's notes announced, for connections from a computer on the device's USB cable, was left out of builds 16 and 17 by mistake; it is in this one.
 * **Low memory**: when the device runs short of memory, the app now pauses the machine before it saves it, and asks whether to resume it or leave it paused. It used to run on, and lost what it did after the save if iOS then ended the app.
+* **A second AOK VM window no longer pauses the machine**: opening another window of the app over a running machine paused it. And an error is now shown in the window you are in.
+* **A busy machine is not ended**: when a machine took more than 10 seconds to answer a pause or reset, the app took it for stopped and closed.
 * **Vulkan machines in the background**: a machine that uses Vulkan and keeps running in the background no longer loses its graphics device.
 * **Power Macs that stopped at a `0 >` prompt**: now and then a Mac OS 9 or Mac OS X machine stopped at a white screen with that prompt instead of starting, more often on a busy device, because its firmware had missed the hard disk. Starting it again helped. It no longer happens.
 * **A saved machine is not forgotten when it cannot be brought back**: if restoring it fails, the saved state is kept and the message says so. Start the machine to try again, or stop it to discard the state and start from its disk.

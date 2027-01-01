@@ -575,16 +575,31 @@ extension UTMQemuVirtualMachine {
         try await monitor.qemuReset()
     }
     
+    /// Go back to the state before an operation that failed.
+    ///
+    /// The VM is stopped only if QEMU is gone. One that did not answer in time still runs, and on iOS, where it
+    /// is a thread of the app, nothing but the app's exit ends it: called stopped, it could be started again on
+    /// top of itself.
+    private func revertState(to prev: UTMVirtualMachineState) async {
+        if await monitor != nil {
+            state = prev
+        }
+        if await monitor == nil {
+            state = .stopped
+        }
+    }
+
     func restart() async throws {
         guard state == .started || state == .paused else {
             throw UTMQemuVirtualMachineError.invalidVmState
         }
+        let prev = state
         state = .stopping
         do {
             try await _restart()
             state = .started
         } catch {
-            state = .stopped
+            await revertState(to: prev)
             throw error
         }
     }
@@ -608,7 +623,9 @@ extension UTMQemuVirtualMachine {
             try await _pause()
             state = .paused
         } catch {
-            state = .stopped
+            // QEMU may yet carry out a request it did not answer in time
+            try? await monitor?.qemuResume()
+            await revertState(to: .started)
             throw error
         }
     }
@@ -750,7 +767,9 @@ extension UTMQemuVirtualMachine {
             try await _resume()
             state = .started
         } catch {
-            state = .stopped
+            // QEMU may yet carry out a request it did not answer in time, and run past a saved state
+            try? await monitor?.qemuStop()
+            await revertState(to: .paused)
             throw error
         }
     }
