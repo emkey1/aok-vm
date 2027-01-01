@@ -15,7 +15,8 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   check as well. `cputest/src/x86/null_data_seg.c`, 25 checks: all pass on a real Ryzen and on the new engine, 20 fail on
   the old. The whole CPU set (160 tests, gadgets and TCG alone), old against new: only that test and `amd64_iret` changed,
   both from fail to pass; the eight x86 gates are identical. In the simulator with the new engines: ReactOS saved and
-  restored, TinyCore to its desktop as on the old engine, x86 32-bit and 64-bit, RISC-V and PowerPC. Not yet on an iPad.
+  restored, TinyCore to its desktop as on the old engine, x86 32-bit and 64-bit, RISC-V and PowerPC. On the M4 (build 18, the same day) the test
+  machines of all five run, x86-64's four-CPU stress with equal sums; the new test itself has not been run there.
 - **Vulkan programs in the machines' desktop (2027-01-01): they present on the M4 as it is; the copy was a mistake.** vkcube
   crashed in the simulator, and the A10X had failed on 2026-12-20, so b717fe1d made Mesa copy each frame by default. On the
   M4 it then turned out to work without, twice as fast, and the default was taken out the same day (9353ae5a). What
