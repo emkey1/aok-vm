@@ -593,14 +593,6 @@ AOK_WL_OWN_RENDERER=0
 if [ "$AOK_WL_DISPLAY" = 1 ] && [ "${WLR_RENDERER:-}" != pixman ]; then
     AOK_WL_OWN_RENDERER=1
 fi
-# A Vulkan program cannot show a buffer it shares with the compositor here: the
-# card's Vulkan (venus) takes no dma-buf from its OpenGL (virgl) on an Apple
-# host. A Wayland program ended at its first swapchain (vkcube: an assertion),
-# an X program took the CPU device. With Mesa copying each frame instead, both
-# draw on the GPU (vkcube's 300 frames in X: 4.6 s against 11.8, 2027-01-01).
-if [ "$AOK_WL_DISPLAY" = 1 ]; then
-    export MESA_VK_WSI_DEBUG="${MESA_VK_WSI_DEBUG-sw}"
-fi
 # X programs draw through Xwayland, and beside a GL compositor Xwayland draws
 # with GL itself (glamor). That is also what gives an X program the GPU: with
 # no glamor there is no DRI3, an X11 game is drawn by llvmpipe, and vkcube
