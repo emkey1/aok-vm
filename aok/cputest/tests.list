@@ -164,6 +164,7 @@ i386     i386_string_ops          x86/i386_string_ops.c              S
 i386     x86_fp_env               x86/x86_fp_env.c                   S
 i386     avx32_smoke              x86/avx32_smoke.c                  S     -O1 -mavx2 -nostdlib
 i386     fused_alu_regs           x86/fused_alu_regs.c               D     -O1
+i386     null_data_seg            x86/null_data_seg.c                S
 aarch64  atomics64                arm64/atomics64.c                  S
 aarch64  arm64_lse_gadgets        arm64/arm64_lse_gadgets.c          S
 aarch64  arm64_vldst_gadgets      arm64/arm64_vldst_gadgets.c        S
