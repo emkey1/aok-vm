@@ -8,6 +8,16 @@ One entry a subject, newest thinking first within it; moved here from iSH-AOK's 
 with the rest of the project. "The user" is the maintainer; "the plug-in" is the AOK gadgets engine in
 emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs, MBP5 cross-builds QEMU).
 
+- **A null DS or ES in 32-bit x86 code faults now (2027-01-01; emkey1/qemu 721cde3a12).** The case known was an IRETD to
+  32-bit code with a null DS; QEMU checked no access through a null segment at all, in TCG or the gadgets. No new hflags bit
+  was needed: ADDSEG, which says that DS, ES and SS are not all flat, is set for a null DS or ES too, so only code that has
+  one pays for the check. Not checked: FS and GS (it would cost every thread-local access). 16-bit protected mode gets the
+  check as well. `cputest/src/x86/null_data_seg.c`, 25 checks: all pass on a real Ryzen and on the new engine, 20 fail on
+  the old. The whole CPU set (160 tests, gadgets and TCG alone), old against new: only that test and `amd64_iret` changed,
+  both from fail to pass; the eight x86 gates are identical. In the simulator with the new engines: ReactOS saved and
+  restored, TinyCore to its desktop as on the old engine, x86 32-bit and 64-bit, RISC-V and PowerPC. Not yet on an iPad.
+- **Vulkan programs in the machines' desktop (2027-01-01): Mesa copies each frame, by default.** `bench/gl/README.md`, "The
+  copy, by default": both vkcubes crashed in the desktop before, and draw on the GPU now.
 - **How a second machine got onto one engine (2027-01-01; build 10's crash, refused since build 11): found and fixed.**
   The app can have several windows on an iPad. A command QEMU does not answer in 10 s fails the start, and the machine was
   then called stopped, but on iOS QEMU is a thread of the app and only the app's exit ends it. The alert that ends the app

@@ -16,6 +16,8 @@
 * **A saved machine is not forgotten when it cannot be brought back**: if restoring it fails, the saved state is kept and the message says so. Start the machine to try again, or stop it to discard the state and start from its disk.
 * **The Linux desktop's Applications menu opens on a tap**: in the ready-made Linux machines' desktop (labwc), a tap on "Applications" closed the menu instead. This is in the machine, not the app: run `sudo aok-update` in a machine you already have, then start the desktop again.
 * **Five more Linux games use the GPU**: Neverball, Trigger Rally, Chromium B.S.U., Armagetron and Blobby Volley were drawn by the processor. In a machine you already have, run `sudo aok-update` and then `sudo sh /AOK/tools/setup-games.sh`.
+* **Vulkan programs show their picture**: in the ready-made Linux machines' desktop, a Vulkan program in a window stopped with an error. It draws on the GPU now (seen in the simulator with `vkcube`). In a machine you already have, run `sudo aok-update`, then start the desktop again.
+* **x86 programs that use an empty segment register**: 32-bit code that reads or writes through a null DS or ES gets the fault a real processor gives; the access used to go through.
 * **PowerPC instructions a CPU does not have**: on a 603, 604, G3 or e500 machine, instructions that CPU lacks (`fsqrt` for one) ran instead of raising an exception.
 * **QEMU 11.1.5**: the engine has QEMU 11.1.4's and 11.1.5's fixes, and two of UTM's: for the sound of a beige Power Mac G3, and for quitting while a saved state is being written.
 ## New in build 17

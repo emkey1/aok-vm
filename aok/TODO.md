@@ -18,10 +18,9 @@ pointer fixes.
 
 ## Bugs
 
-- **Vulkan programs that present** fail on venus unless Mesa copies (MESA_VK_WSI_DEBUG=sw): buffers are shared as
-  dma-bufs, which Darwin lacks. An IOSurface handle would be the fix.
-- **IRETD to 32-bit code** with a null DS does not fault as the hardware does (x86; QEMU's own TCG neither). It needs
-  hflags bits there are too few of, or a check on every access; only a test is known to notice.
+- **Vulkan programs that present** draw on the GPU in the machines' desktop since 2027-01-01, each frame copied (Mesa's
+  `MESA_VK_WSI_DEBUG=sw`, set by `start-wayland.sh`). To see on an iPad. Without the copy it takes an IOSurface handle
+  through virglrenderer (`bench/gl/README.md`): large. A program started outside that desktop must set it itself.
 - **"Arch is slow after Welcome"** (Discord, iPhone 11): not reproduced; waiting for the build, cores and timings.
 
 ## Mac OS X graphics (`macosx-virtio/README.md`)

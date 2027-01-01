@@ -157,6 +157,21 @@ With every ICD offered (a10x-vksw), the programs pick llvmpipe instead (vkmark 2
 in a machine's environment would give its Vulkan programs the iPad's GPU on screen, by a CPU copy a frame.
 vkcube's stall looks like the fence waits below.
 
+### The copy, by default (2027-01-01)
+
+`machine/tools/start-wayland.sh` sets `MESA_VK_WSI_DEBUG=sw` for the desktop on the machine's own display, unless it is
+already set (empty turns it off). `vkdesk.sh` runs that desktop and vkcube in it, with the environment its terminal has;
+the GL test machine (Mesa 25.0.7) in the iOS simulator on MBP5, one run each, 300 frames:
+
+| | the script before | with the copy |
+|---|---|---|
+| vkcube, Wayland | aborts (demo_prepare_buffers) | venus, 2.9 s |
+| vkcube, X (Xwayland) | aborts (demo_prepare_buffers) | venus, 4.5 s |
+
+Beside a compositor that draws in software (no DRI3), vkcube in X took llvmpipe before, 11.8 s, and venus with the copy,
+4.6 s. vkcube ran with `--use_staging`: without it the simulator's Metal ends the app ("Linear texture can only be created
+on buffers with MTLStorageModePrivate in the simulator"). The message limits that to the simulator; a device is still to be tried.
+
 ## The 5-second fence waits: venus' fence feedback (2026-12-20)
 
 `vkfence.sh` on the A10X (a10x-vkfence2), vkloop for 60 s in each of Mesa's modes:
