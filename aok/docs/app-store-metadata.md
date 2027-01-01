@@ -130,7 +130,7 @@ Answer every content question **None** / **No**, except:
         3. Start the Alpine machine the same way: it boots to a login prompt in a terminal window.
         4. Tap + and Get a Ready-Made Machine for the downloadable machines (free, open-source operating systems hosted on GitHub, each checked against a SHA-256 before it is added). ReactOS (159 MB) shows a Windows-compatible desktop.
 
-        No account is needed and the app collects no data. The ready-made machines are free software; their sources: https://github.com/emkey1/ish-AOK-rootfs/releases/tag/aok-vm-machines-1 . The app's source: https://github.com/emkey1/aok-vm
+        No account is needed and the app collects no data. The ready-made machines are free software; their sources: https://github.com/emkey1/aok-vm/releases/tag/aok-vm-machines-1 . The app's source: https://github.com/emkey1/aok-vm
 
   Before sending: check the machine names in step 1 against what the list
   shows in build 17, and add the Alpine login if one is needed.

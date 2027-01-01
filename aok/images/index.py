@@ -56,9 +56,9 @@ def sha256(path):
 def main():
     zips = sys.argv[1]
     base = sys.argv[2] if len(sys.argv) > 2 else \
-        "https://github.com/emkey1/ish-AOK-rootfs/releases/download/aok-vm-machines-1/"
+        "https://github.com/emkey1/aok-vm/releases/download/aok-vm-machines-1/"
     index = sys.argv[3] if len(sys.argv) > 3 else \
-        "https://raw.githubusercontent.com/emkey1/ish-AOK-rootfs/main/aok-vm/machines.json"
+        "https://raw.githubusercontent.com/emkey1/aok-vm/aok-vm/aok/machines.json"
     machines = []
     for mid, zipname, name, summary in MACHINES:
         path = os.path.join(zips, zipname)

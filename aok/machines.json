@@ -1,0 +1,124 @@
+{
+ "version": 1,
+ "indexURL": "https://raw.githubusercontent.com/emkey1/aok-vm/aok-vm/aok/machines.json",
+ "baseURL": "https://github.com/emkey1/aok-vm/releases/download/aok-vm-machines-1/",
+ "machines": [
+  {
+   "id": "alpine-aarch64",
+   "name": "Alpine 3.24.2 (aarch64)",
+   "architecture": "aarch64",
+   "summary": "AOK-Workstation's Alpine root on a machine of its own: busybox, apk, a terminal.",
+   "file": "alpine-3.24.2-aarch64.zip",
+   "size": 27323943,
+   "sha256": "620d4f14cea547a33ad4cf3dd68b440ee277ce7cc3f7a9d67e3e807fc3f08661"
+  },
+  {
+   "id": "devuan-aarch64",
+   "name": "Devuan 6 (aarch64)",
+   "architecture": "aarch64",
+   "summary": "AOK-Workstation's Devuan root on a machine of its own: sysvinit, apt, a terminal.",
+   "file": "devuan-6-aarch64.zip",
+   "size": 98413909,
+   "sha256": "b79dd18af2be7e98187f3e6d7b5d0da9a4c385484c8e9404cd0699c7037a6ef6"
+  },
+  {
+   "id": "reactos",
+   "name": "ReactOS",
+   "architecture": "i386",
+   "summary": "ReactOS 0.4.16, installed: a free system that runs Windows programs, on the x86 engine. Get Programs, on its desktop, installs 18 open-source programs from their makers' sites.",
+   "file": "reactos-0.4.16.zip",
+   "size": 159400021,
+   "sha256": "607137c26c726e0cd04c8d5a7217b4a4c7bbb5a0e00c7346a7693ef4d8dba911"
+  },
+  {
+   "id": "kolibrios",
+   "name": "KolibriOS",
+   "architecture": "x86_64",
+   "summary": "KolibriOS 0.7.7, a tiny and fast system written in assembly: a desktop, a web browser, an editor and games, from one floppy. Made by Mighty-Moth-Boy.",
+   "file": "kolibrios-0.7.7.0-8930.zip",
+   "size": 1337493,
+   "sha256": "d17e64eb49d06d3c9d5ec6067d84e30759ccfece1e103d397e788e7a76724c38"
+  },
+  {
+   "id": "kolibrios-extras",
+   "name": "KolibriOS with Extras",
+   "architecture": "x86_64",
+   "summary": "KolibriOS 0.7.7 with its CD of extras: Doom, Quake, Tyrian, DOSBox, ScummVM, NES, SNES and Game Boy emulators, Free Pascal, Tiny C, Lua, a web browser, a PDF reader and more.",
+   "file": "kolibrios-extras-0.7.7.0-8930.zip",
+   "size": 49835753,
+   "sha256": "e1bd2ef8e35a5b5c6262ba4cf12774e3b5caf225e9a5afef9ecbb3e062d13d06"
+  },
+  {
+   "id": "freedos",
+   "name": "FreeDOS 1.4",
+   "architecture": "x86_64",
+   "summary": "FreeDOS 1.4, installed in full from its LiveCD: DOS with its programs, compilers and games, Freedoom among them. Made by Mighty-Moth-Boy.",
+   "file": "freedos-1.4.zip",
+   "size": 141688789,
+   "sha256": "8e2fa96a8dd560d30d9890864967db94f5f6a83905b8fe0e2fcb9e90e2942c46"
+  },
+  {
+   "id": "alpine-x86_64",
+   "name": "Alpine 3.24.2 (x86_64)",
+   "architecture": "x86_64",
+   "summary": "AOK-Workstation's Alpine root on a machine of its own: busybox, apk, a terminal.",
+   "file": "alpine-3.24.2-x86_64.zip",
+   "size": 51587087,
+   "sha256": "b89188ae5cca701b9ced139bcbc3f9cf83fb878379d3c6ca95681dcde4955b7e"
+  },
+  {
+   "id": "alpine-x86",
+   "name": "Alpine 3.24.2 (x86)",
+   "architecture": "i386",
+   "summary": "AOK-Workstation's Alpine root on a machine of its own: busybox, apk, a terminal.",
+   "file": "alpine-3.24.2-x86.zip",
+   "size": 32933230,
+   "sha256": "b9113a8f5d7940d137d1121c74d02b9fae7047a374700262493564bd5fcd499c"
+  },
+  {
+   "id": "alpine-riscv64",
+   "name": "Alpine 3.24.2 (riscv64)",
+   "architecture": "riscv64",
+   "summary": "AOK-Workstation's Alpine root on a machine of its own: busybox, apk, a terminal.",
+   "file": "alpine-3.24.2-riscv64.zip",
+   "size": 27993460,
+   "sha256": "206bc8444ad92e24e6707a654ccff70efec20d4cc3f0d6d5d7dc82ea1c52b923"
+  },
+  {
+   "id": "devuan-x86_64",
+   "name": "Devuan 6 (x86_64)",
+   "architecture": "x86_64",
+   "summary": "AOK-Workstation's Devuan root on a machine of its own: sysvinit, apt, a terminal.",
+   "file": "devuan-6-x86_64.zip",
+   "size": 108165459,
+   "sha256": "e69f60513375f7ba123b6ed0220536b242275356fee6a734418a0136e201127c"
+  },
+  {
+   "id": "devuan-x86",
+   "name": "Devuan 6 (x86)",
+   "architecture": "i386",
+   "summary": "AOK-Workstation's Devuan root on a machine of its own: sysvinit, apt, a terminal.",
+   "file": "devuan-6-x86.zip",
+   "size": 90617877,
+   "sha256": "d42c14fdbc2407332179cdc9ef562a9a9eab28ab0e646a70173c200b580d2425"
+  },
+  {
+   "id": "devuan-riscv64",
+   "name": "Devuan 6 (riscv64)",
+   "architecture": "riscv64",
+   "summary": "AOK-Workstation's Devuan root on a machine of its own: sysvinit, apt, a terminal.",
+   "file": "devuan-6-riscv64.zip",
+   "size": 82657879,
+   "sha256": "537430ed0cd3f143b3693f942401adf043991c3cb7de44f8f1b109abee446d4c"
+  },
+  {
+   "id": "tinycore",
+   "name": "Tiny Core Linux 17.1",
+   "architecture": "i386",
+   "summary": "Tiny Core Linux 17.1, a small Linux with a desktop, on the x86 engine. Apps installs programs from its repository, LibreOffice and Firefox among them, and keeps them. Suggested by Mighty-Moth-Boy.",
+   "file": "tinycore-17.1.zip",
+   "size": 52905209,
+   "sha256": "90de38550971ebdb1f583eb31c2cdac957740c03c407960c1a99d4ed9fb1e0f7"
+  }
+ ]
+}

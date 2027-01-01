@@ -1,7 +1,7 @@
 {
  "version": 1,
- "indexURL": "https://raw.githubusercontent.com/emkey1/ish-AOK-rootfs/main/aok-vm/machines.json",
- "baseURL": "https://github.com/emkey1/ish-AOK-rootfs/releases/download/aok-vm-machines-1/",
+ "indexURL": "https://raw.githubusercontent.com/emkey1/aok-vm/aok-vm/aok/machines.json",
+ "baseURL": "https://github.com/emkey1/aok-vm/releases/download/aok-vm-machines-1/",
  "machines": [
   {
    "id": "alpine-aarch64",

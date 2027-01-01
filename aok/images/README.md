@@ -51,6 +51,16 @@ stays removed; one an update brings is added on the first start after it).
 "+" -> "Get a Ready-Made Machine..." lists all thirteen; the eleven it does
 not carry are downloaded from the list's `baseURL`,
 checked against their SHA-256, and a newer list is fetched from `indexURL`.
+
+Since build 18 both addresses are in this repository: the zips are assets of
+its release `aok-vm-machines-1` (never mark that one Latest: the app's
+install link follows Latest), and the list apps fetch is `aok/machines.json`.
+That file is live as soon as it is pushed, so upload the zips first, then
+copy `aok/images/machines.json` over it. Builds 4 to 17 read
+emkey1/ish-AOK-rootfs instead, its `aok-vm/machines.json` and its release of
+the same name. Keep both there while those builds are in use, and give them
+any change that they should see too.
+
 A machine added from the list gets no more memory than the device has room
 for, and no more CPUs than leave one core to the app
 (`UTMDownloadVMTask.fitToDevice`: UTM's own memory estimate, under 90% of

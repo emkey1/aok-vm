@@ -99,5 +99,5 @@ sources' are in their own repositories.
 
 The ready-made machines are other people's free software, each under its
 own licences. Their sources are in the release that hosts them:
-https://github.com/emkey1/ish-AOK-rootfs/releases/tag/aok-vm-machines-1
+https://github.com/emkey1/aok-vm/releases/tag/aok-vm-machines-1
 (`images/README.md`, "Sources").
