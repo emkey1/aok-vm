@@ -18,9 +18,9 @@ pointer fixes.
 
 ## Bugs
 
-- **Vulkan programs that present** draw on the GPU in the machines' desktop since 2027-01-01, each frame copied (Mesa's
-  `MESA_VK_WSI_DEBUG=sw`, set by `start-wayland.sh`). To see on an iPad. Without the copy it takes an IOSurface handle
-  through virglrenderer (`bench/gl/README.md`): large. A program started outside that desktop must set it itself.
+- **Vulkan programs that present** work on the M4 (2027-01-01), with no copy. Open: the A10X, where they failed on
+  2026-12-20 (not tried since), and the simulator, whose Metal cannot render to a linear image. There
+  `MESA_VK_WSI_DEBUG=sw` in the machine is the way round; it costs half the speed, so it is not the default.
 - **"Arch is slow after Welcome"** (Discord, iPhone 11): not reproduced; waiting for the build, cores and timings.
 
 ## Mac OS X graphics (`macosx-virtio/README.md`)

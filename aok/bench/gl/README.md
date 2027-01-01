@@ -157,20 +157,24 @@ With every ICD offered (a10x-vksw), the programs pick llvmpipe instead (vkmark 2
 in a machine's environment would give its Vulkan programs the iPad's GPU on screen, by a CPU copy a frame.
 vkcube's stall looks like the fence waits below.
 
-### The copy, by default (2027-01-01)
+### On the M4 they present, without the copy (2027-01-01)
 
-`machine/tools/start-wayland.sh` sets `MESA_VK_WSI_DEBUG=sw` for the desktop on the machine's own display, unless it is
-already set (empty turns it off). `vkdesk.sh` runs that desktop and vkcube in it, with the environment its terminal has;
-the GL test machine (Mesa 25.0.7) in the iOS simulator on MBP5, one run each, 300 frames:
+The section above is the A10X on 2026-12-20, and it does not hold for every device. In build 18 on an M4 iPad vkcube draws
+on venus in the machine's desktop (labwc on virgl), to Wayland and to X, with Mesa as it is (Mesa 25.0.7). The time 600
+more frames take (Wayland) or the whole run of 360 (X), at 1600x1000, FIFO:
 
-| | the script before | with the copy |
+| | as it is | MESA_VK_WSI_DEBUG=sw |
 |---|---|---|
-| vkcube, Wayland | aborts (demo_prepare_buffers) | venus, 2.9 s |
-| vkcube, X (Xwayland) | aborts (demo_prepare_buffers) | venus, 4.5 s |
+| Wayland, 3 runs | 1.34, 1.91, 1.81 s (about 355 fps) | 3.75, 3.19, 3.37 s (about 175 fps) |
+| X (Xwayland), 2 runs | 2.43, 2.73 s | 8.07, 8.34 s |
 
-Beside a compositor that draws in software (no DRI3), vkcube in X took llvmpipe before, 11.8 s, and venus with the copy,
-4.6 s. vkcube ran with `--use_staging`: without it the simulator's Metal ends the app ("Linear texture can only be created
-on buffers with MTLStorageModePrivate in the simulator"). The message limits that to the simulator; a device is still to be tried.
+In the iOS simulator both vkcubes abort (demo_prepare_buffers): the buffer is a linear image, and the host says
+"vkCreateImage() : This device does not support rendering to linear (VK_IMAGE_TILING_LINEAR) images". With the copy they
+draw there, given `--use_staging` (without it the simulator's Metal ends the app over a linear texture; the M4 needs no such
+option). Whether the A10X fails for the same reason now has not been looked at.
+
+`vkdesk.sh` is the job: the desktop (`start-wayland.sh`, put in the job's tar beside `run.sh`) and vkcube in it, with the
+environment its terminal has. Simulator results are no guide to a device here: try the device before changing a default.
 
 ## The 5-second fence waits: venus' fence feedback (2026-12-20)
 

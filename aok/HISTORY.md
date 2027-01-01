@@ -16,8 +16,10 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   the old. The whole CPU set (160 tests, gadgets and TCG alone), old against new: only that test and `amd64_iret` changed,
   both from fail to pass; the eight x86 gates are identical. In the simulator with the new engines: ReactOS saved and
   restored, TinyCore to its desktop as on the old engine, x86 32-bit and 64-bit, RISC-V and PowerPC. Not yet on an iPad.
-- **Vulkan programs in the machines' desktop (2027-01-01): Mesa copies each frame, by default.** `bench/gl/README.md`, "The
-  copy, by default": both vkcubes crashed in the desktop before, and draw on the GPU now.
+- **Vulkan programs in the machines' desktop (2027-01-01): they present on the M4 as it is; the copy was a mistake.** vkcube
+  crashed in the simulator, and the A10X had failed on 2026-12-20, so b717fe1d made Mesa copy each frame by default. On the
+  M4 it then turned out to work without, twice as fast, and the default was taken out the same day (9353ae5a). What
+  `aok-update` serves is the script before it. Figures and the cause: `bench/gl/README.md`, "On the M4".
 - **How a second machine got onto one engine (2027-01-01; build 10's crash, refused since build 11): found and fixed.**
   The app can have several windows on an iPad. A command QEMU does not answer in 10 s fails the start, and the machine was
   then called stopped, but on iOS QEMU is a thread of the app and only the app's exit ends it. The alert that ends the app
