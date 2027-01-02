@@ -50,7 +50,7 @@ and category are indexed anyway.
     • Every one is free, open-source software, and their sources are published.
 
     BRING YOUR OWN
-    • Make a machine from an ISO or a disk image: PCs (x86-64 and 32-bit), which install Windows 10 from your own install media, ARM64 and RISC-V boards, and Power Macs (G3 and G4), which start Mac OS 9 and Mac OS X 10.4 from yours, Mac OS X on up to four processors.
+    • Make a machine from an ISO or a disk image: PCs (x86-64 and 32-bit), which install Windows 10 from your own install media, ARM64 and RISC-V boards, and Power Macs (G3 and G4) with up to four processors.
     • Choose memory, processor cores, disks, display, sound, USB and network for each machine.
 
     MADE FOR A TABLET
