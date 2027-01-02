@@ -17,6 +17,17 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   mainland China's, Security Assessment and AI-Generated or Synthetic Content, on the App Compliance page and not in the
   API. The user chose to leave mainland China out instead, which cleared both. Submitted the same day, 11:54 UTC: waiting
   for review.
+- **"Arch is slow after Welcome", tried again (2027-01-02): still not reproduced; neither two CPUs nor the CPU model is the
+  cause.** The Arch 2026.10.01 ISO on MBP5, QEMU 11.1.5 with the gadgets or with QEMU_AOK=0 (TCTI alone), one run each, from
+  systemd's start in the real root to the login prompt, by the guest's journal:
+
+  | CPU model | gadgets, 1 / 2 / 4 CPUs | TCTI, 1 / 2 CPUs |
+  |---|---|---|
+  | max,-la57 (ours since build 9) | 61.3 / 51.3 / 45.5 s | 168.1 / 128.0 s |
+  | Skylake-Client (UTM's) | 87.1 / 60.4 s | 193.1 s |
+
+  Two or three machines ran at a time, so a few seconds mean nothing. Most of it is two jobs: systemd-nsresourced loading
+  five or so BPF programs, 2.9 s each (19 s; TCTI 60 s), and ldconfig. Not tried: an iPhone, its memory (4 GB) or its heat.
 - **A null DS or ES in 32-bit x86 code faults now (2027-01-01; emkey1/qemu 721cde3a12).** The case known was an IRETD to
   32-bit code with a null DS; QEMU checked no access through a null segment at all, in TCG or the gadgets. No new hflags bit
   was needed: ADDSEG, which says that DS, ES and SS are not all flat, is set for a null DS or ES too, so only code that has

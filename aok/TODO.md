@@ -4,11 +4,9 @@ Only what is open, one line or a few each; take an entry out when it is done. Ho
 `HISTORY.md` (search it for the words in **bold**), in the READMEs under `aok/bench` and in the commits. "The user" is
 the maintainer; MBP5 cross-builds the engines, the Air signs, the M4 and the A10X are the test iPads.
 
-## Build 18 (in progress; the user, 2026-12-31: "work through all of the bugs before doing the actual release")
+## Build 18 (submitted to the App Store 2027-01-02, waiting for review; on TestFlight the same day)
 
-Build 17 was archived 2026-12-18 and is replaced by this one. In it so far: the engine of `ENGINE` (QEMU 11.1.5, Mac OS X
-waking from sleep, four CPUs, the Core99 NVRAM, 60 Hz 2D), our libslirp, virglrenderer and MoltenVK (`LIBS`), and the
-pointer fixes.
+Released by hand once approved. Still to be looked at on an iPad:
 
 - **Checked on the M4 (2026-12-31, `bench/release-check`):** every engine's machine, save and restore, port forwards.
 - **Leopard's arrow gone** on the virtio display: the fixed driver (32ec3fb8) is on the M4's Leopard with
@@ -21,7 +19,8 @@ pointer fixes.
 - **Vulkan programs that present** work on the M4 (2027-01-01), with no copy. Open: the A10X, where they failed on
   2026-12-20 (not tried since), and the simulator, whose Metal cannot render to a linear image. There
   `MESA_VK_WSI_DEBUG=sw` in the machine is the way round; it costs half the speed, so it is not the default.
-- **"Arch is slow after Welcome"** (Discord, iPhone 11): not reproduced; waiting for the build, cores and timings.
+- **"Arch is slow after Welcome"** (Discord, iPhone 11): not reproduced, with two CPUs or UTM SE's CPU model either
+  (2027-01-02): here it is about three times as fast as without the gadgets. Waiting for the build, cores and timings.
 
 ## Mac OS X graphics (`macosx-virtio/README.md`)
 
