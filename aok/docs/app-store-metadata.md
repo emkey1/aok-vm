@@ -141,7 +141,9 @@ encryption only), so App Store Connect does not ask per build.
 
 ## Price and availability
 
-Free; every country but France (as AOK-Workstation: no declaration to ANSSI).
+Free; every country but France (as AOK-Workstation: no declaration to ANSSI) and
+mainland China (the user, 2027-01-02: its two declarations on the App Compliance page
+are unanswered, and a new app sold there cannot be submitted without them).
 Released by hand after approval.
 
 ## Screenshots

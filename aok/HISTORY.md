@@ -12,7 +12,11 @@ emkey1/qemu; "the Air" and "MBP5" are the two Macs it is built on (the Air signs
   f8487709 and uploaded with `altool` and the App Store Connect API key, which works where Xcode's account upload does not
   (4 minutes). The listing was filled in through the API from `docs/app-store-metadata.md`: text, categories, age rating
   (as AOK-Workstation's), free, every country but France, released by hand, four screenshots a device. The API cannot
-  answer App Privacy: that is done on the web page.
+  answer App Privacy: that is done on the web page, and its answers must be published, not only saved. Apple then refused
+  the version for two unanswered declarations (`SECURITYAS…` and `AIGENERATE…` in the errors' `meta.associatedErrors`):
+  mainland China's, Security Assessment and AI-Generated or Synthetic Content, on the App Compliance page and not in the
+  API. The user chose to leave mainland China out instead, which cleared both. Submitted the same day, 11:54 UTC: waiting
+  for review.
 - **A null DS or ES in 32-bit x86 code faults now (2027-01-01; emkey1/qemu 721cde3a12).** The case known was an IRETD to
   32-bit code with a null DS; QEMU checked no access through a null segment at all, in TCG or the gadgets. No new hflags bit
   was needed: ADDSEG, which says that DS, ES and SS are not all flat, is set for a null DS or ES too, so only code that has
