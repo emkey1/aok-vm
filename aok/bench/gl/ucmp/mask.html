@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><title>mask</title><style>body{margin:0;background:#fff;font:28px sans-serif}div.r{display:flex;gap:16px;padding:12px}
+.b{width:220px;height:150px;background:#3584e4}.m1{mask-image:linear-gradient(to right,#000,transparent)}.m2{mask-image:radial-gradient(circle,#000 40%,transparent 70%)}
+.t{width:456px;background:#222;color:#fff;padding:20px 0}.t span{mask-image:linear-gradient(to right,#000 60%,transparent);display:block}
+img{width:220px;height:150px;border-radius:40px}.m3{mask-image:linear-gradient(#000,transparent)}</style>
+<div class=r><div class=b></div><div class="b m1"></div><div class="b m2"></div></div>
+<div class=r><img id=a><img id=c class=m3><img id=d style="border-radius:50%"></div>
+<div class=r><div class=t><span>White text fading right</span></div><div class=b style="border-radius:40px;clip-path:circle(60px)"></div></div>
+<script>var c=document.createElement('canvas');c.width=220;c.height=150;var x=c.getContext('2d');var g=x.createLinearGradient(0,0,220,150);g.addColorStop(0,'#2a2');g.addColorStop(.5,'#fd2');g.addColorStop(1,'#d2d');x.fillStyle=g;x.fillRect(0,0,220,150);
+for(const i of ['a','c','d'])document.getElementById(i).src=c.toDataURL();</script>

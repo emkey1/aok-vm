@@ -14,6 +14,12 @@ Released by hand once approved. Still to be looked at on an iPad:
 - **Pointer:** the dot in a text console (filmed in the simulator, `bench/release-check`) with a real trackpad.
 - **Release notes** are written ("New in build 18"). Check on an iPad what they claim, and take out what does not hold.
 
+## Build 19 (in so far)
+
+- **Firefox's masked images and text** on the GPU, drawn dark red in build 18: fixed in virglrenderer (`bench/gl/ucmp`),
+  checked in the simulator. To do: Firefox on an iPad, and the release note.
+- **S3TC textures** need our ANGLE to offer them on iOS (`bench/gl/ucmp`); virglrenderer's half is in.
+
 ## Bugs
 
 - **Vulkan programs that present** work on the M4 (2027-01-01), with no copy. Open: the A10X, where they failed on
