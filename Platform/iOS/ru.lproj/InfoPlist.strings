@@ -2,7 +2,7 @@
 "CFBundleName" = "UTM";
 
 /* Privacy - Local Network Usage Description */
-"NSLocalNetworkUsageDescription" = "UTM использует собственную сеть для поиска и обмена данными с AltServer.";
+"NSLocalNetworkUsageDescription" = "AOK VM использует собственную сеть для поиска и обмена данными с AltServer.";
 
 /* Privacy - Location Always and When In Use Usage Description */
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Для фонового доступа к виртуальной машине требуются службы определения местоположения. Данные о местоположении не передаются за пределы устройства.";

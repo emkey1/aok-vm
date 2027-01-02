@@ -1,4 +1,4 @@
-# AOK VM 1.0 (release candidate 11)
+# AOK VM 1.0 (build 18)
 ## New in build 18
 * **Mac OS X wakes from sleep**: a Mac OS X machine that went to sleep stayed black until it was restarted (build 17's known problem). A tap wakes it now.
 * **Before you update, shut down your Mac machines**: a Mac OS 9 or Mac OS X machine that an older build saved (suspended) does not come back from that saved state in this build, because the emulated Mac's settings memory has changed. If you have one, stop it: that discards the saved state, and it then starts from its disk.

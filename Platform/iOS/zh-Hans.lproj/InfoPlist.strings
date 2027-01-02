@@ -2,7 +2,7 @@
 "CFBundleName" = "UTM";
 
 /* Privacy - Local Network Usage Description */
-"NSLocalNetworkUsageDescription" = "虚拟机可能会访问本地网络。UTM 也可能会使用本地网络与本地服务器通信。";
+"NSLocalNetworkUsageDescription" = "虚拟机可能会访问本地网络。AOK VM 也可能会使用本地网络与本地服务器通信。";
 
 /* Privacy - Location Always and When In Use Usage Description */
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "UTM 定期请求位置数据，以确保系统保持后台进程活跃。位置数据绝不会脱离设备。";

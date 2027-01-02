@@ -2,7 +2,7 @@
 "CFBundleName" = "UTM";
 
 /* Privacy - Local Network Usage Description */
-"NSLocalNetworkUsageDescription" = "UTM usa la red nativa para encontrar y comunicarse con AltServer.";
+"NSLocalNetworkUsageDescription" = "AOK VM usa la red nativa para encontrar y comunicarse con AltServer.";
 
 /* Privacy - Location Always and When In Use Usage Description */
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "El acceso en segundo plano a la máquina virtual requiere de los servicios de localización. Los datos de ubicación no se transfieren fuera del dispositivo.";

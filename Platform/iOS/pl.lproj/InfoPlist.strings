@@ -1,5 +1,5 @@
 /* Privacy - Local Network Usage Description */
-"NSLocalNetworkUsageDescription" = "UTM używa sieci lokalnej, aby znaleźć i połączyć się do zdalnych serwerów UTM.";
+"NSLocalNetworkUsageDescription" = "AOK VM używa sieci lokalnej, aby znaleźć i połączyć się do zdalnych serwerów AOK VM.";
 
 /* Privacy - Location Always and When In Use Usage Description */
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "UTM okazjonalnie prosi o dane lokalizacyjne, aby upewnić się, że system utrzymuje aktywny proces w tle. Dane o lokalizacji nigdy nie opuszczą urządzenia.";
