@@ -120,7 +120,11 @@ Answer every content question **None** / **No**, except:
 - **Contact:** the account holder's name, phone and email (fill in by hand).
 - **Notes** (4000):
 
-        AOK VM is a virtual machine app: a fork of UTM SE (the edition of UTM on the App Store that runs without a JIT), built on QEMU, with a faster translation engine of our own (the "AOK gadget engine"). It uses no JIT and no dynamic code signing: guest code is translated into chains of precompiled routines that are part of the signed binary, run by a threaded interpreter, as in UTM SE. Nothing it downloads runs as native code on the device; every program runs inside an emulated computer.
+        AOK VM is a virtual machine app: a fork of UTM SE (the edition of UTM on the App Store that runs without a JIT), built on QEMU, with a faster translation engine of our own (the "AOK gadget engine").
+
+        UTM SE is already approved and available on the App Store. AOK VM works the same way: the same kind of interpreter, with no JIT. What we add is a faster engine, ready-made machines, and better support for PowerPC machines.
+
+        It uses no JIT and no dynamic code signing: guest code is translated into chains of precompiled routines that are part of the signed binary, run by a threaded interpreter, as in UTM SE. Nothing it downloads runs as native code on the device; every program runs inside an emulated computer.
 
         To try it:
         1. Launch the app. Two machines are already in the list: Alpine Linux (an ARM64 console machine) and KolibriOS (a small graphical PC operating system).
